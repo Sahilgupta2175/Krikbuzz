@@ -109,7 +109,7 @@ erDiagram
 
 ## 2. Schema (DDL)
 
-> **Delivery note:** migrations are added feature by feature. `001_users.sql` (the `users` table below) shipped with auth, and `matches`, `innings`, `balls`, `predictions` and `chat_messages` follow in their own migrations. The runner creates `schema_migrations` itself. The combined DDL here is the target schema.
+> **Delivery note:** migrations are added feature by feature. `001_users.sql` shipped with auth and `002_matches_balls.sql` (`matches`, `innings`, `balls`) with the simulator. `predictions` and `chat_messages` follow in their own migrations. The runner creates `schema_migrations` itself. The combined DDL here is the target schema.
 
 ```sql
 -- target schema  (gen_random_uuid() is built into PostgreSQL 13+)
