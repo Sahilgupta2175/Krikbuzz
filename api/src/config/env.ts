@@ -21,6 +21,13 @@ const EnvSchema = z.object({
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
   SEED_ADMIN_PASSWORD: z.string().min(8),
   SEED_FAN_PASSWORD: z.string().min(8),
+
+  // The brief needs at least one ball every 3 seconds, so the ceiling is a hard 3000 ms
+  SIM_BALL_MIN_MS: z.coerce.number().int().min(100).default(2000),
+  SIM_BALL_MAX_MS: z.coerce.number().int().max(3000).default(2800),
+}).refine((e) => e.SIM_BALL_MIN_MS <= e.SIM_BALL_MAX_MS, {
+  path: ['SIM_BALL_MIN_MS'],
+  message: 'SIM_BALL_MIN_MS must not exceed SIM_BALL_MAX_MS',
 });
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -18,3 +18,19 @@ function sslOption(): pg.PoolConfig['ssl'] {
 
 // Small pool on purpose: Supabase's free pooler has a low connection cap.
 export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5, ssl: sslOption() });
+
+// Runs fn inside one transaction: commit on success, roll everything back on any error.
+export async function tx<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const result = await fn(client);
+    await client.query('commit');
+    return result;
+  } catch (err) {
+    await client.query('rollback');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
