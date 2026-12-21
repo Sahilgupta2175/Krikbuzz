@@ -18,3 +18,13 @@ export async function seed(
     email: SEED_FAN_EMAIL, name: 'Fan', role: 'fan', passwordHash: await bcrypt.hash(opts.fanPassword, opts.cost),
   });
 }
+
+// The two matches every environment has. `on conflict do nothing` so a restart never resets a live demo.
+export async function seedMatches(pool: Pool): Promise<void> {
+  await pool.query(
+    `insert into matches (id, title, team_a, team_b, is_demo, status) values
+       ('demo', 'Krikbuzz Demo League', 'Mumbai Monsoons', 'Delhi Dynamos', true, 'live'),
+       ('final-2026', 'Krikbuzz Final 2026', 'Chennai Cyclones', 'Kolkata Comets', false, 'scheduled')
+     on conflict (id) do nothing`,
+  );
+}

@@ -3,14 +3,17 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { migrate } from './db/migrate.js';
 import { pool } from './db/pool.js';
-import { seed } from './db/seed.js';
+import { seed, seedMatches } from './db/seed.js';
 import { logger } from './lib/logger.js';
+import { startRetention } from './modules/maintenance/retention.js';
+import { simulator } from './modules/simulator/manager.js';
 
 // Boot order: schema first, demo accounts second, only then accept traffic.
 try {
   const applied = await migrate(pool);
   if (applied.length) logger.info({ applied }, 'migrations applied');
   await seed(pool, { adminPassword: env.SEED_ADMIN_PASSWORD, fanPassword: env.SEED_FAN_PASSWORD, cost: env.BCRYPT_COST });
+  await seedMatches(pool);
 } catch (err) {
   logger.fatal({ err }, 'startup failed (database unreachable or migration error)');
   process.exit(1);
@@ -19,6 +22,10 @@ try {
 // One long-running process on purpose: later the ws hub and the simulator attach to this same server.
 const server = createServer(createApp());
 
+// The demo match runs from boot, one ball every SIM_BALL_MIN_MS..SIM_BALL_MAX_MS, and resumes from saved state
+simulator.startDemo();
+const stopRetention = startRetention(pool);
+
 server.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV, trustProxy: env.TRUST_PROXY }, 'api listening');
 });
@@ -26,8 +33,10 @@ server.listen(env.PORT, () => {
 // Render sends SIGTERM on every deploy. Stop accepting new connections, close the pool and exit cleanly.
 function shutdown(signal: string) {
   logger.info({ signal }, 'shutting down');
+  stopRetention();
   server.close(() => {
-    void pool.end().finally(() => process.exit(0));
+    // let a ball that is mid-write finish before the pool closes
+    void simulator.stopAll().finally(() => void pool.end().finally(() => process.exit(0)));
   });
   setTimeout(() => process.exit(1), 10_000).unref();
 }
