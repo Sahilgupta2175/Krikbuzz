@@ -59,7 +59,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | ID | Feature | Status |
 |---|---|---|
 | FND | Foundation: `/api/health`, web shell, CI, secret scan | ✅ On `main` (deploy pending) |
-| M1 | Auth and roles (fan/admin, server-enforced) | ⬜ Planned |
+| M1 | Auth and roles (fan/admin, server-enforced) | 🟨 Built and tested on `main`, goes live on the next Render deploy |
 | M2 | Live feed, sequenced balls, correct scoreboard | ⬜ Planned |
 | M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | ⬜ Planned |
 | M4 | Over predictions, locking, scoring, live leaderboard | ⬜ Planned |
@@ -89,8 +89,8 @@ Legend: ⬜ planned · 🟨 in progress · ✅ live on the link
 
 | Role | Email | Password |
 |---|---|---|
-| Fan | `fan@krikbuzz.live` | *set at seed time, published here* |
-| Admin | `admin@krikbuzz.live` | *set at seed time, published here* |
+| Fan | `fan@krikbuzz.live` | *the value of `SEED_FAN_PASSWORD` on the live API, to be published here* |
+| Admin | `admin@krikbuzz.live` | *the value of `SEED_ADMIN_PASSWORD` on the live API, to be published here* |
 
 These are intentional public demo accounts [PDF]. The admin account can only start, stop or step simulations ([security notes](docs/07-security-privacy.md#5-api-and-websocket-security)).
 
@@ -106,8 +106,9 @@ docs/   planning and design documents
 ## Setup
 
 ```bash
-# prerequisite: Node 24 (Postgres via Docker arrives with the database feature)
+# prerequisites: Node 24 and Docker (for the local Postgres)
 git clone https://github.com/Sahilgupta2175/Krikbuzz.git && cd Krikbuzz
+docker compose up -d                       # local Postgres (dev + test databases)
 cp api/.env.example api/.env && cp web/.env.example web/.env
 npm ci --prefix api && npm ci --prefix web
 npm run dev --prefix api                   # http://localhost:8080/api/health

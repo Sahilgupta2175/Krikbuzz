@@ -66,13 +66,32 @@ describe('CORS allow-list', () => {
 });
 
 describe('env validation', () => {
+  const valid = {
+    DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+    JWT_SECRET: 'x'.repeat(32),
+    SEED_ADMIN_PASSWORD: 'admin-password',
+    SEED_FAN_PASSWORD: 'fan-password',
+  };
+
   it('applies defaults', () => {
-    const env = loadEnv({});
+    const env = loadEnv(valid);
     expect(env.PORT).toBe(8080);
     expect(env.NODE_ENV).toBe('development');
+    expect(env.BCRYPT_COST).toBe(12);
+    expect(env.TRUST_PROXY).toBe(0);
   });
 
   it('rejects an invalid PORT with a readable message', () => {
-    expect(() => loadEnv({ PORT: 'abc' })).toThrow(/Invalid environment: PORT/);
+    expect(() => loadEnv({ ...valid, PORT: 'abc' })).toThrow(/Invalid environment: PORT/);
+  });
+
+  it('rejects a short JWT_SECRET', () => {
+    expect(() => loadEnv({ ...valid, JWT_SECRET: 'too-short' })).toThrow(/JWT_SECRET/);
+  });
+
+  it('requires a database url', () => {
+    const rest: Partial<typeof valid> = { ...valid };
+    delete rest.DATABASE_URL;
+    expect(() => loadEnv(rest)).toThrow(/DATABASE_URL/);
   });
 });

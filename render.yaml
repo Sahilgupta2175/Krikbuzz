@@ -26,3 +26,14 @@ services:
       # Asked for when the Blueprint is created, and editable later in the dashboard.
       - key: CORS_ORIGINS
         sync: false
+      # Supabase "Session pooler" connection string (keep it secret, never commit it)
+      - key: DATABASE_URL
+        sync: false
+      # Render creates a random 256-bit secret once. Rotating it logs everyone out.
+      - key: JWT_SECRET
+        generateValue: true
+      # The public demo logins listed in the README (fan@ and admin@krikbuzz.live)
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_FAN_PASSWORD
+        sync: false

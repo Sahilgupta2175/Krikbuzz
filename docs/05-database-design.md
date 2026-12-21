@@ -107,10 +107,12 @@ erDiagram
 
 ---
 
-## 2. Schema (DDL), migration `001_init.sql`
+## 2. Schema (DDL)
+
+> **Delivery note:** migrations are added feature by feature. `001_users.sql` (the `users` table below) shipped with auth, and `matches`, `innings`, `balls`, `predictions` and `chat_messages` follow in their own migrations. The runner creates `schema_migrations` itself. The combined DDL here is the target schema.
 
 ```sql
--- 001_init.sql  (gen_random_uuid() is built into PostgreSQL 13+)
+-- target schema  (gen_random_uuid() is built into PostgreSQL 13+)
 
 create table users (
   id            uuid primary key default gen_random_uuid(),
