@@ -11,7 +11,7 @@ Tags: **[PDF]** · **[REC]**. Requirements: live link works **in incognito** and
 | Local | `localhost:5173` (Vite) | `localhost:8080` (`tsx watch`) | Docker Postgres 16 | Development |
 | CI | — | in-process (Supertest) | Postgres service container | Tests |
 | Preview | Vercel preview per branch | (shares prod API; read-only use) | — | UI review |
-| **Production (live link)** | `https://krikbuzz-live.vercel.app` [ASM name] | `https://krikbuzz-api.up.railway.app` [ASM name] | Supabase (Singapore) | Judges + demo |
+| **Production (live link)** | `https://krikbuzz-live.vercel.app` [ASM name] | `https://krikbuzz-api.onrender.com` [ASM name] | Supabase (Singapore) | Judges + demo |
 
 ---
 
@@ -20,7 +20,7 @@ Tags: **[PDF]** · **[REC]**. Requirements: live link works **in incognito** and
 ```mermaid
 flowchart LR
   U[Browser / grader] -->|HTTPS| V[Vercel CDN<br/>web SPA + PWA]
-  U -->|HTTPS + WSS| R[Railway service: api<br/>Singapore · Hobby · 1 replica<br/>healthcheck /api/health]
+  U -->|HTTPS + WSS| R[Render service: api<br/>Singapore · Starter · 1 instance<br/>healthcheck /api/health]
   R -->|TLS session pooler :5432| S[(Supabase Postgres<br/>Singapore)]
   R -->|HTTPS| G[Groq]
   R -->|HTTPS| M[Gemini]
@@ -30,7 +30,7 @@ flowchart LR
   GH -->|auto deploy| R
 ```
 
-G1 variant: Railway `api` with **2 replicas** + Railway **Redis** service in the same project (private network).
+G1 variant: Render `api` scaled to **2 instances** + a Render **Key Value** (Redis-compatible) service (private network).
 
 ---
 
@@ -83,24 +83,17 @@ VITE_VAPID_PUBLIC_KEY=                            # B1 only (public key is safe)
 
 | Variable | Secret? | Where set |
 |---|---|---|
-| `DATABASE_URL`, `JWT_SECRET`, `LLM_*_API_KEY`, `VAPID_PRIVATE_KEY`, `SEED_*` | **Yes** | Railway variables only |
-| `CORS_ORIGINS`, `LLM_*_MODEL`, `SIM_*`, limits | No | Railway variables |
+| `DATABASE_URL`, `JWT_SECRET`, `LLM_*_API_KEY`, `VAPID_PRIVATE_KEY`, `SEED_*` | **Yes** | Render variables only |
+| `CORS_ORIGINS`, `LLM_*_MODEL`, `SIM_*`, limits | No | Render variables |
 | `VITE_*` | No (public) | Vercel env |
 
 The seed passwords become the README test logins. They're public by design and only protect demo accounts.
 
 ---
 
-## 4. Day-0 setup (Mon Dec 21 night) step by step
+## 4. Day-0 setup
 
-1. **GitHub:** create a public repo `krikbuzz-live` (after Dec 21 00:00 ✔). Enable secret scanning + push protection. First commit: `.gitignore` (with `.env*`, `!.env.example`), `README.md`, `docs/`.
-2. **Scaffold:** `api/` (Express 5 + TS + `/api/health`) and `web/` (Vite React TS + Tailwind v4 + shadcn init). Commit.
-3. **Supabase:** new project, region **Singapore**, strong DB password. Copy the **session pooler** connection string. Test with `psql` from your machine.
-4. **Railway:** new project → deploy from GitHub → root `api/` → region **Singapore** → **upgrade to Hobby** (no sleep) → set variables → build `npm ci && npm run build` → start `node dist/server.js` → healthcheck path `/api/health` → generate a public domain. Set a **usage limit** (~$10).
-5. **Vercel:** import the repo → root `web/` → framework Vite → set `VITE_API_URL`, `VITE_WS_URL` (`wss://…/ws`) → deploy. `vercel.json` has the SPA rewrite and security headers.
-6. Set `CORS_ORIGINS` on Railway to the Vercel production URL. Redeploy.
-7. **UptimeRobot:** HTTP monitor on `https://<api>/api/health` (5 min) + keyword monitor on `/api/status` for `"running":true` + HTTP monitor on the web URL. Alert to email.
-8. Open the web URL in **incognito** → see the health status. Commit `chore: deploy skeleton`.
+Step-by-step account setup (Supabase, Render, Vercel, UptimeRobot), exact field values and the verification checklist are in **[15-deploy-guide.md](15-deploy-guide.md)**. The API is described as code in the root [`render.yaml`](../render.yaml) and the web headers in [`web/vercel.json`](../web/vercel.json).
 
 ---
 
@@ -115,7 +108,7 @@ flowchart LR
   T --> B[build api + web]
   B --> S[gitleaks + npm audit]
   S -->|main only| D1[Vercel deploy web]
-  S -->|main only| D2[Railway deploy api]
+  S -->|main only| D2[Render deploy api]
   D2 --> H[healthcheck gate]
   H --> C[post-deploy: contract tests vs live]
 ```
@@ -156,10 +149,10 @@ jobs:
 | API up | UptimeRobot → `/api/health` | Email after 2 failures |
 | Simulator alive | UptimeRobot keyword on `/api/status` (`"running":true`, `last_ball_age_ms` < 5000 checked by script) | Email |
 | Web up | UptimeRobot → web URL | Email |
-| Errors | Railway logs (pino JSON). Search `level:50`. | Manual daily check |
+| Errors | Render logs (pino JSON). Search `level:50`. | Manual daily check |
 | LLM health | `/api/status.llm.circuit`, logs `outcome` | Manual |
 | DB size | Supabase dashboard | Weekly check (< 100 MB expected) |
-| Cost | Railway usage page + hard usage limit | Railway email |
+| Cost | Render billing page (Starter is a flat $7/month) | Render email |
 
 **Key log queries:** `msg:"sim.db_error"`, `msg:"llm" outcome:"429"`, `msg:"ws.close" code:4429`.
 
@@ -169,12 +162,12 @@ jobs:
 
 | Symptom | Likely cause | Action |
 |---|---|---|
-| `/api/health` down | Crash loop, deploy failed, Railway incident | Check deploy logs → **Redeploy previous** in Railway → check Railway status page |
+| `/api/health` down | Crash loop, deploy failed, Render incident | Check deploy logs → **Rollback** to the last good deploy in Render (service → Events) → check Render status page |
 | Health OK but no new balls | Simulator stuck / DB errors | `/api/status` → logs `sim.*` → restart service (it resumes from `sim_state`) |
 | Balls OK, commentary all templates | LLM circuit open / quota / model removed | Check logs `llm outcome`. Change `LLM_PRIMARY_MODEL` or swap providers via env → restart. |
 | Chat 422 false positives | Word list too broad | Edit `wordlist.ts` → deploy |
 | 429s for graders | IP limits too tight | Raise limits via env → restart |
-| WS clients flapping | Proxy idle timeout / heartbeat | Verify 25 s ping. Check Railway WS settings. Check `bufferedAmount` kills in logs. |
+| WS clients flapping | Proxy idle timeout / heartbeat | Verify 25 s ping. Check Render WS settings. Check `bufferedAmount` kills in logs. |
 | DB storage climbing | Retention job not running | Run the prune SQL from [05 §8](05-database-design.md#8-retention-consistency-and-integrity-operations) manually. Check job logs. |
 | Supabase paused (unlikely) | Inactivity detection | Restore in dashboard → restart API |
 | Secret leaked | Human error | **Rotate immediately** → update env → redeploy → purge history (`git filter-repo`) → force-push → note in README |
@@ -185,8 +178,8 @@ jobs:
 
 - Feature freeze after submission. Only fixes, each with CI green.
 - Nightly live contract run (GitHub Actions `schedule`) + UptimeRobot alerts.
-- Weekly 2-minute check: `/api/status`, Supabase size, Railway usage (< $10 cap), one `ws-load-test --clients 50 --duration 60`.
-- Railway Hobby renews monthly. Make sure the payment method stays valid through Jan.
+- Weekly 2-minute check: `/api/status`, Supabase size, Render billing (flat $7), one `ws-load-test --clients 50 --duration 60`.
+- Render Starter renews monthly. Make sure the payment method stays valid through Jan.
 - After Jan 31: export the DB (optional), scale down or move to Option B, and archive the repo with a final README note.
 
 ---
@@ -204,4 +197,4 @@ jobs:
 
 ## 10. Option B: $0 self-hosted fallback
 
-`deploy/docker-compose.prod.yml` (added only if needed): `api` (Node 24 image) + `caddy` (automatic HTTPS, WS proxy) on an always-free VM. DB stays on Supabase. Steps: create VM → open 80/443 → install Docker → `docker compose up -d` → point a free subdomain (e.g., DuckDNS) → set `VITE_API_URL`/`VITE_WS_URL` on Vercel → redeploy web. Restart policy `unless-stopped`. Takes ~3–4 h. Only used if Railway is unavailable or paying is a blocker.
+`deploy/docker-compose.prod.yml` (added only if needed): `api` (Node 24 image) + `caddy` (automatic HTTPS, WS proxy) on an always-free VM. DB stays on Supabase. Steps: create VM → open 80/443 → install Docker → `docker compose up -d` → point a free subdomain (e.g., DuckDNS) → set `VITE_API_URL`/`VITE_WS_URL` on Vercel → redeploy web. Restart policy `unless-stopped`. Takes ~3–4 h. Only used if Render is unavailable or paying is a blocker.

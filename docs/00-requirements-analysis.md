@@ -175,7 +175,7 @@ These are the gaps between the PDF and what a test harness might check. **Action
 
 | # | Challenge | Why it is hard | Our answer (doc) |
 |---|---|---|---|
-| 1 | **Hosting that never sleeps** for 6 weeks | Render free sleeps after 15 min. Koyeb free scales to zero after 1 h. Railway's free plan sleeps. | Paid Railway Hobby (~$5/mo) or a free always-on VM ([04](04-tech-stack.md), [14](14-deployment-operations.md)) |
+| 1 | **Hosting that never sleeps** for 6 weeks | Render free sleeps after 15 min. Koyeb free scales to zero after 1 h. | Paid Render Starter ($7/mo) or a free always-on VM ([04](04-tech-stack.md), [14](14-deployment-operations.md)) |
 | 2 | **DB that tolerates 24×7 writes** | Neon free: 100 CU-hours/month, but 24×7 at 0.25 CU needs ~186 | Supabase free (no scale-to-zero, 500 MB) with retention ([05](05-database-design.md)) |
 | 3 | **LLM free-tier quotas** | Commentary at ~24 balls/min alone approaches typical 15–30 RPM free limits. Model availability changes (Groq deprecations). | Budgeted LLM gateway, template fallback, models set in env ([12](12-ai-design-guardrails.md)) |
 | 4 | **Replay race** | A ball can land between the replay query and the live subscription | Subscribe → buffer → replay → flush with seq dedupe ([02](02-system-architecture.md)) |
@@ -185,7 +185,7 @@ These are the gaps between the PDF and what a test harness might check. **Action
 | 8 | **Public admin test login** | README must publish admin credentials | Admin can only start, stop or step sims. Cannot stop `demo`. Rate-limited. Nothing destructive. |
 | 9 | **Solo, 6 days** | 7 mandatory features + tests + docs + bonus | Vertical slices, daily deploys, explicit cut list ([10](10-roadmap-execution-plan.md)) |
 
-**External dependencies:** Vercel (web), Railway (API), Supabase (Postgres), Groq + Google Gemini (LLM), GitHub (repo + Actions), UptimeRobot (monitoring). Optional: Redis (G1).
+**External dependencies:** Vercel (web), Render (API), Supabase (Postgres), Groq + Google Gemini (LLM), GitHub (repo + Actions), UptimeRobot (monitoring). Optional: Redis (G1).
 
 ---
 

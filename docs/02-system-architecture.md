@@ -35,7 +35,7 @@ flowchart TB
     WEB[React SPA + PWA<br/>static assets, service worker]
   end
 
-  subgraph Railway["Railway Hobby (always on, Singapore)"]
+  subgraph Render["Render Starter (always on, Singapore)"]
     API[Krikbuzz API<br/>Node 24 · Express 5 · ws<br/>REST + WebSocket hub + Simulator + AI worker]
     REDIS[(Redis<br/>G1 only)]
   end
@@ -66,7 +66,7 @@ flowchart TB
 **Why this shape**
 
 - The **frontend is static** (Vercel CDN, free, instant global edge). It holds no secrets.
-- The **API is one stateful process**. It owns sockets, the simulator loop and the AI queue. Vercel serverless can't hold sockets [PDF], so the API lives on Railway.
+- The **API is one stateful process**. It owns sockets, the simulator loop and the AI queue. Vercel serverless can't hold sockets [PDF], so the API lives on Render.
 - **Postgres** gives unique constraints and row locks for seq and predictions [PDF suggestion]. Supabase free doesn't scale to zero, unlike Neon free whose compute quota can't cover 24×7 writes ([04](04-tech-stack.md)).
 - **Same region** (Singapore) for API and DB keeps insert latency at a few ms.
 
@@ -350,7 +350,7 @@ Entities: `users`, `matches`, `innings`, `balls`, `predictions`, `chat_messages`
 
 ```mermaid
 flowchart LR
-  LB[Railway load balancer] --> A1[API #1<br/>simulator LEADER]
+  LB[Render load balancer] --> A1[API #1<br/>simulator LEADER]
   LB --> A2[API #2]
   A1 -->|PUBLISH match:demo| R[(Redis)]
   R -->|SUBSCRIBE| A1
@@ -364,7 +364,7 @@ flowchart LR
 - **Publish path:** `balls.service` publishes to Redis channel `match:{id}`. Each instance's subscriber feeds its local hub. Ordering holds because a single publisher connection publishes to a single channel.
 - **Single simulator:** leader election with `pg_try_advisory_lock(<simulator key>)` held on a dedicated connection. If the leader dies, its session ends, the lock frees, and another instance takes over within ≤ 5 s (documented gap).
 - **Chat rate limit** moves from in-memory to Redis (`ZADD`/`ZREMRANGEBYSCORE` sliding window) so limits hold across instances.
-- **Why not Upstash free:** 500K commands/month, and 24×7 publishing at ~35k balls/day exceeds it. We use Railway Redis in the same project instead ([04](04-tech-stack.md)).
+- **Why not Upstash free:** 500K commands/month, and 24×7 publishing at ~35k balls/day exceeds it. We use Render Key Value (Redis-compatible) in the same project instead ([04](04-tech-stack.md)).
 
 ### 7.3 What breaks first at 100,000 fans (W3 answer) [PDF]
 
@@ -413,7 +413,7 @@ flowchart LR
 | D7 | Commentary as a separate WS message, async queue | Inline with ball | Brief requires never blocking the feed | Commentary arrives 0.2–3 s later |
 | D8 | Facts-in-code + LLM phrasing + number guard | RAG over tables, text-to-SQL | Deterministic, auditable, can't invent numbers | Narrower question coverage → refusals |
 | D9 | Budgeted LLM gateway (Groq → Gemini → template) | Single provider | Free-tier RPM/RPD limits, model deprecations | More code paths to test |
-| D10 | Railway Hobby for the API | Render/Koyeb free (sleep), Oracle VM (ops heavy) | Always-on, WS support, git deploy, ~$5/mo | Small cost |
+| D10 | Render Starter for the API | Render free and Koyeb free (both sleep), Oracle VM (ops heavy) | Always-on, WS support, git deploy, $7/mo | Small cost |
 | D11 | Retain the last 4 demo innings of balls | Keep all | Bounded storage and replay payload | `since` older than retention → replay from oldest retained |
 | D12 | snake_case JSON | camelCase | Matches the PDF data model names (`ball_in_over`, `runs_bat`) | Non-idiomatic in TS (accepted) |
 | D13 | JWT in localStorage | httpOnly cookie | Contract requires Bearer token in the JSON body | XSS exposure → strict CSP, no HTML injection |

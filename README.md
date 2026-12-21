@@ -16,7 +16,7 @@ Built for **India AI Open, Round 2** (Full Stack Developer · Build level). Subm
 | **Problem** | Live score apps lag or lose updates on flaky mobile networks, and AI sports assistants confidently invent stats. |
 | **Solution** | One realtime match centre where the server stores every ball with a sequence number, pushes it to every fan in under a second, replays anything missed on reconnect, and only lets the AI phrase facts that code has computed. |
 | **Users** | Mobile cricket fans, play-along predictors, newcomers asking questions, screen-reader users, league admins. |
-| **Stack** | React 19 + Vite + Tailwind v4 (Vercel) · Node 24 + Express 5 + `ws` (Railway, always on) · PostgreSQL (Supabase) · Groq/Gemini LLMs (server-side only) |
+| **Stack** | React 19 + Vite + Tailwind v4 (Vercel) · Node 24 + Express 5 + `ws` (Render, always on) · PostgreSQL (Supabase) · Groq/Gemini LLMs (server-side only) |
 | **Stand-out** | Visible proof: latency badge, "caught up N balls", fact chips on AI answers, number guard, DB-enforced prediction fairness, committed load-test report. |
 
 ```mermaid
@@ -47,7 +47,8 @@ flowchart LR
 | 11 | [Hackathon Strategy](docs/11-hackathon-strategy.md) | USP, rubric alignment, demo script, **walkthrough answers**, judge Q&A, submission text |
 | 12 | [AI Design & Guardrails](docs/12-ai-design-guardrails.md) | LLM gateway and budget, exact prompts, facts catalogue, **number guard**, moderation, evaluation |
 | 13 | [Cricket Domain & Simulator](docs/13-cricket-domain-simulator.md) | Scoring rules, overs maths, prediction buckets, simulator model, demo loop |
-| 14 | [Deployment & Operations](docs/14-deployment-operations.md) | Topology, env vars, day-0 setup, CI/CD, monitoring, incident runbook, uptime to Jan 31 |
+| 14 | [Deployment & Operations](docs/14-deployment-operations.md) | Topology, env vars, CI/CD, monitoring, incident runbook, uptime to Jan 31 |
+| 15 | [Deploy Guide](docs/15-deploy-guide.md) | **Step-by-step: Supabase, Render, Vercel, verification, troubleshooting** |
 
 Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]** = our recommendation · **[ASM]** = assumption to confirm.
 

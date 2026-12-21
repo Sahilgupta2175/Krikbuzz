@@ -1,0 +1,28 @@
+# Render Blueprint for the backend. Docs: https://render.com/docs/blueprint-spec
+# The frontend deploys on Vercel and the database lives on Supabase, so only the API is here.
+services:
+  - type: web
+    name: krikbuzz-api
+    runtime: node
+    region: singapore
+    # Starter is the cheapest plan that never spins down. The free plan sleeps after 15 idle
+    # minutes, which would stop the always-live demo match and drop every WebSocket.
+    plan: starter
+    rootDir: api
+    # --include=dev because TypeScript is a devDependency and must exist at build time
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # deploy only after the GitHub CI checks pass
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # The exact Vercel production URL, e.g. https://krikbuzz.vercel.app (no trailing slash).
+      # Asked for when the Blueprint is created, and editable later in the dashboard.
+      - key: CORS_ORIGINS
+        sync: false
