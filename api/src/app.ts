@@ -1,0 +1,41 @@
+import { randomUUID } from 'node:crypto';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { env } from './config/env.js';
+import { errorHandler, notFoundHandler } from './lib/errors.js';
+import { logger } from './lib/logger.js';
+
+const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req, res) => {
+        const id = req.headers['x-request-id']?.toString() ?? randomUUID();
+        res.setHeader('X-Request-Id', id);
+        return id;
+      },
+      // keep the log quiet for the uptime pinger
+      autoLogging: { ignore: (req) => req.url === '/api/health' },
+    }),
+  );
+  app.use(helmet());
+  // Bearer tokens in a header, no cookies, so no credentials mode needed
+  app.use(cors({ origin: allowedOrigins }));
+  app.use(express.json({ limit: '10kb' }));
+
+  // Contract C1: must return exactly { "status": "ok" }. Liveness only, no DB call.
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
