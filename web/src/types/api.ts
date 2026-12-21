@@ -1,0 +1,68 @@
+// Wire types. They mirror docs/06 and are guarded by the API's contract tests.
+export type Score = {
+  innings: number;
+  runs: number;
+  wickets: number;
+  overs: string;
+  legal_balls: number;
+  run_rate: number;
+  target: number | null;
+  required_run_rate: number | null;
+};
+
+export type ExtraType = 'wide' | 'noball' | 'bye' | 'legbye';
+
+export type Ball = {
+  type: 'ball';
+  match_id: string;
+  seq: number;
+  innings: number;
+  /** 0-based: the first over's deliveries are 0.1 to 0.6 */
+  over: number;
+  ball_in_over: number;
+  legal: boolean;
+  runs_bat: number;
+  extras: number;
+  extra_type: ExtraType | null;
+  wicket: boolean;
+  dismissal: string | null;
+  batter: string;
+  non_striker: string;
+  bowler: string;
+  commentary: string | null;
+  commentary_source: string | null;
+  created_at: string;
+  /** The score right after this ball, computed by the server */
+  score: Score;
+};
+
+export type MatchSummary = {
+  id: string;
+  title: string;
+  status: 'scheduled' | 'live' | 'completed';
+  is_demo: boolean;
+  format: string;
+  overs_per_innings: number;
+  team_a: string;
+  team_b: string;
+  current_innings: number;
+  last_seq: number;
+  score: (Score & { batting_team: string }) | null;
+};
+
+export type InningsItem = Score & {
+  number: number;
+  batting_team: string;
+  bowling_team: string;
+  status: 'live' | 'completed';
+  result: string | null;
+};
+
+export type MatchDetail = MatchSummary & { innings: InningsItem[] };
+
+// Messages the WebSocket sends (docs/06 section 5.2). Unknown types must be ignored.
+export type ServerMessage =
+  | Ball
+  | { type: 'replay_complete'; match_id: string; last_seq: number }
+  | { type: 'error'; code: string; message: string }
+  | { type: string; [key: string]: unknown };

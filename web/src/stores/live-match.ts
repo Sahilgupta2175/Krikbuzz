@@ -1,0 +1,77 @@
+import { create } from 'zustand';
+import { describeBall } from '../lib/ball';
+import type { ConnState } from '../lib/live-client';
+import type { Ball } from '../types/api';
+
+export type { ConnState };
+
+const MAX_BALLS = 300; // enough for the feed and the current over; keeps memory flat on a match that never ends
+
+type LiveState = {
+  matchId: string | null;
+  /** Oldest to newest, strictly increasing seq */
+  balls: Ball[];
+  lastSeq: number;
+  conn: ConnState;
+  /** True once the first replay finished, so the page can stop showing skeletons */
+  ready: boolean;
+  pingMs: number | null;
+  notice: string | null;
+  /** Text for the screen-reader live region. Changes on key moments only, not on every ball. */
+  announcement: string;
+  failure: string | null;
+
+  reset: (matchId: string, since: number) => void;
+  applyBall: (ball: Ball) => void;
+  setConn: (conn: ConnState) => void;
+  setPing: (ms: number | null) => void;
+  setNotice: (notice: string | null) => void;
+  markReady: () => void;
+  fail: (message: string) => void;
+};
+
+const scoreWords = (b: Ball) => `${b.score.runs} for ${b.score.wickets}, ${b.score.overs} overs`;
+
+// Key moments only: announcing every ball every 2.5 seconds would drown a screen-reader user (docs/03 section 11)
+function announce(prev: Ball | undefined, b: Ball): string | null {
+  if (b.wicket) return `${describeBall(b)}. ${scoreWords(b)}`;
+  if (prev && prev.innings !== b.innings) return `New innings. ${scoreWords(b)}`;
+  if (b.legal && b.ball_in_over === 6) return `End of over ${b.over + 1}. ${scoreWords(b)}`;
+  return null;
+}
+
+export const useLiveMatch = create<LiveState>((set) => ({
+  matchId: null,
+  balls: [],
+  lastSeq: 0,
+  conn: 'connecting',
+  ready: false,
+  pingMs: null,
+  notice: null,
+  announcement: '',
+  failure: null,
+
+  reset: (matchId, since) =>
+    set({ matchId, balls: [], lastSeq: since, conn: 'connecting', ready: false, pingMs: null, notice: null, announcement: '', failure: null }),
+
+  applyBall: (ball) =>
+    set((s) => {
+      if (ball.seq <= s.lastSeq) return s; // already have it
+      const balls = [...s.balls, ball];
+      if (balls.length > MAX_BALLS) balls.splice(0, balls.length - MAX_BALLS);
+      const said = announce(s.balls.at(-1), ball);
+      return { balls, lastSeq: ball.seq, announcement: said ?? s.announcement };
+    }),
+
+  setConn: (conn) => set({ conn }),
+  setPing: (pingMs) => set({ pingMs }),
+  setNotice: (notice) => set({ notice }),
+
+  markReady: () =>
+    set((s) => {
+      const last = s.balls.at(-1);
+      return { ready: true, announcement: s.announcement || (last ? scoreWords(last) : '') };
+    }),
+
+  fail: (failure) => set({ failure, conn: 'failed' }),
+}));
