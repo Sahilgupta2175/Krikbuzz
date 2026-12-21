@@ -1,0 +1,134 @@
+import type { Pool, PoolClient } from 'pg';
+import { scoreSnapshot, type ScoreSnapshot } from './scoreboard.js';
+
+type Db = Pool | PoolClient;
+
+export type MatchRow = {
+  id: string;
+  title: string;
+  team_a: string;
+  team_b: string;
+  format: string;
+  overs_per_innings: number;
+  status: 'scheduled' | 'live' | 'completed';
+  is_demo: boolean;
+  last_seq: string;
+  current_innings: number;
+  current_over: number;
+  sim_state: unknown;
+  created_at: Date;
+};
+
+export async function getMatchRow(db: Db, id: string): Promise<MatchRow | null> {
+  const { rows } = await db.query<MatchRow>('select * from matches where id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+type ListRow = MatchRow & {
+  batting_team: string | null;
+  target: number | null;
+  runs: number;
+  wickets: number;
+  legal_balls: number;
+};
+
+export type MatchListItem = {
+  id: string;
+  title: string;
+  status: MatchRow['status'];
+  is_demo: boolean;
+  format: string;
+  overs_per_innings: number;
+  team_a: string;
+  team_b: string;
+  current_innings: number;
+  last_seq: number;
+  score: (ScoreSnapshot & { batting_team: string }) | null;
+};
+
+// The current innings of every match with its totals, summed from the ball rows
+const LIST_SQL = `
+  select m.*, i.batting_team, i.target,
+         coalesce(t.runs, 0)::int as runs, coalesce(t.wickets, 0)::int as wickets, coalesce(t.legal_balls, 0)::int as legal_balls
+    from matches m
+    left join innings i on i.match_id = m.id and i.number = m.current_innings
+    left join lateral (
+      select sum(b.runs_bat + b.extras) as runs,
+             count(*) filter (where b.wicket) as wickets,
+             count(*) filter (where b.legal) as legal_balls
+        from balls b where b.match_id = m.id and b.innings = m.current_innings
+    ) t on true`;
+
+function toItem(r: ListRow): MatchListItem {
+  return {
+    id: r.id,
+    title: r.title,
+    status: r.status,
+    is_demo: r.is_demo,
+    format: r.format,
+    overs_per_innings: r.overs_per_innings,
+    team_a: r.team_a,
+    team_b: r.team_b,
+    current_innings: r.current_innings,
+    last_seq: Number(r.last_seq),
+    score:
+      r.current_innings > 0 && r.batting_team
+        ? {
+            batting_team: r.batting_team,
+            ...scoreSnapshot(
+              { runs: r.runs, wickets: r.wickets, legalBalls: r.legal_balls },
+              { innings: r.current_innings, target: r.target, oversPerInnings: r.overs_per_innings },
+            ),
+          }
+        : null,
+  };
+}
+
+// Live first with the demo pinned on top, then scheduled, then completed
+export async function listMatches(db: Db): Promise<MatchListItem[]> {
+  const { rows } = await db.query<ListRow>(
+    `${LIST_SQL} order by case m.status when 'live' then 0 when 'scheduled' then 1 else 2 end, m.is_demo desc, m.created_at desc`,
+  );
+  return rows.map(toItem);
+}
+
+export async function getMatchItem(db: Db, id: string): Promise<MatchListItem | null> {
+  const { rows } = await db.query<ListRow>(`${LIST_SQL} where m.id = $1`, [id]);
+  return rows[0] ? toItem(rows[0]) : null;
+}
+
+export type InningsItem = ScoreSnapshot & {
+  number: number;
+  batting_team: string;
+  bowling_team: string;
+  status: 'live' | 'completed';
+  result: string | null;
+  summary: unknown;
+};
+
+export async function listInnings(db: Db, matchId: string, oversPerInnings: number): Promise<InningsItem[]> {
+  const { rows } = await db.query<{
+    number: number; batting_team: string; bowling_team: string; target: number | null; status: 'live' | 'completed';
+    result: string | null; summary: unknown; runs: number; wickets: number; legal_balls: number;
+  }>(
+    `select i.number, i.batting_team, i.bowling_team, i.target, i.status, i.result, i.summary,
+            coalesce(t.runs, 0)::int as runs, coalesce(t.wickets, 0)::int as wickets, coalesce(t.legal_balls, 0)::int as legal_balls
+       from innings i
+       left join lateral (
+         select sum(b.runs_bat + b.extras) as runs, count(*) filter (where b.wicket) as wickets, count(*) filter (where b.legal) as legal_balls
+           from balls b where b.match_id = i.match_id and b.innings = i.number
+       ) t on true
+      where i.match_id = $1
+      order by i.number`,
+    [matchId],
+  );
+  return rows.map((r) => ({
+    number: r.number,
+    batting_team: r.batting_team,
+    bowling_team: r.bowling_team,
+    status: r.status,
+    result: r.result,
+    summary: r.summary,
+    ...scoreSnapshot({ runs: r.runs, wickets: r.wickets, legalBalls: r.legal_balls }, { innings: r.number, target: r.target, oversPerInnings }),
+  }));
+}

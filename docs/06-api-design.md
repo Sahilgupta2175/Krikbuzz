@@ -54,6 +54,8 @@ Tags: **[PDF]** contract (their tests call these exactly) · **[REC]** · **[ASM
 | 409 | `PREDICTION_EXISTS` | Second prediction for the same over [PDF] |
 | 409 | `OVER_LOCKED` | Over already started or in the past [PDF] |
 | 409 | `DEMO_ALWAYS_LIVE` | `stop` on `demo` |
+| 409 | `MATCH_COMPLETED` | `start` or `step` on a finished match |
+| 409 | `TOO_MANY_SIMULATIONS` | A 4th concurrent admin simulation |
 | 413 | `PAYLOAD_TOO_LARGE` | Body > 10 KB |
 | 422 | `MESSAGE_BLOCKED` | Chat moderation blocked the text [PDF] |
 | 429 | `RATE_LIMITED` | Chat > 5/10 s [PDF], or other limits. Includes `Retry-After` (seconds). |
@@ -216,9 +218,13 @@ An empty body is treated as `{ "action": "step", "balls": 1 }`. `balls` is 1–1
 
 `200`
 ```json
-{ "match_id": "final-2026", "status": "running", "last_seq": 34, "balls_added": 0 }
+{ "match_id": "final-2026", "status": "paused", "last_seq": 6, "balls_added": 6 }
 ```
-Errors: 400 · **401** (no token) · **403** (fan) [PDF] · 404 · 409 `DEMO_ALWAYS_LIVE` (stop on demo) · 429 (30/min).
+`status` is `running` (timer is producing balls), `paused` (stopped, can still be stepped) or `completed`. `balls_added` is how many balls a `step` actually recorded (fewer if the match ended mid-step).
+
+Actions: `start` begins one ball every 2–2.8 s (idempotent) · `stop` pauses · `step` records `balls` deliveries immediately. At most 3 non-demo simulations run at once.
+
+Errors: 400 `VALIDATION_ERROR` · **401** (no token) · **403** (fan) [PDF] · 404 `MATCH_NOT_FOUND` · 409 `DEMO_ALWAYS_LIVE` (`stop` on demo) · 409 `MATCH_COMPLETED` (`start` or `step` on a finished match) · 409 `TOO_MANY_SIMULATIONS` · 429 `RATE_LIMITED` (30/min per admin).
 
 ### `GET /api/matches/:id/summary?innings=<n>` [REC] (G2)
 `200 { "innings": 36, "summary": { "text": "...", "highlights": ["...","...","..."], "source": "llm" } }` · 404 if not ready.
