@@ -1,12 +1,26 @@
 import { z } from 'zod';
 
 // Validated once at boot. Crash early with a readable message instead of failing later.
-// Only variables needed so far are listed. Each feature branch adds its own (DB, JWT, LLM...).
+// Each feature branch adds the variables it needs (LLM keys, Redis...).
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  // How many reverse proxies sit in front of the API. 0 uses the socket address.
+  // Wrong values make every user share one rate-limit bucket (too high a number lets clients spoof IPs).
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+
+  DATABASE_URL: z.url(),
+  // auto = verify the server certificate except for localhost. no-verify = encrypted but unverified
+  // (only if the host's certificate chain cannot be verified). Do not add ?sslmode= to DATABASE_URL.
+  DATABASE_SSL: z.enum(['auto', 'verify', 'no-verify', 'disable']).default('auto'),
+
+  // docs/07: at least 32 random bytes. `openssl rand -base64 48`
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+  SEED_ADMIN_PASSWORD: z.string().min(8),
+  SEED_FAN_PASSWORD: z.string().min(8),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
