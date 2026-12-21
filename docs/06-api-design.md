@@ -232,9 +232,11 @@ Errors: 400 `VALIDATION_ERROR` · **401** (no token) · **403** (fan) [PDF] · 4
 ### `GET /api/status` [REC] (monitoring, public, no secrets)
 ```json
 { "status": "ok", "server_time": "2026-12-23T10:16:00.000Z", "uptime_s": 86400, "db": true,
-  "ws_clients": 53, "simulator": { "demo": { "running": true, "last_seq": 4821, "last_ball_age_ms": 1200 } },
-  "llm": { "circuit": "closed", "commentary_calls_last_min": 9 }, "version": "git-sha" }
+  "ws_clients": 53,
+  "simulator": { "demo": { "running": true, "finished": false, "last_ball_age_ms": 1200 } },
+  "version": "a1b2c3d" }
 ```
+`status` is `ok`, or `degraded` when the database does not answer within 2 s (the response is still `200`). `server_time` lets a client estimate its clock offset for latency measurements. `version` is the first 7 characters of `RENDER_GIT_COMMIT` when set, otherwise `dev`. An `llm` block is added with the AI feature. `/api/health` remains a bare liveness check with no database call.
 
 ### `POST /api/push/subscribe` [REC] (B1 only, Bearer)
 `{ "match_id": "demo", "subscription": { "endpoint": "...", "keys": { "p256dh": "...", "auth": "..." } } }` → 201.
@@ -250,7 +252,7 @@ wss://<api-host>/ws?matchId=demo&since=4800
 | Param | Rule |
 |---|---|
 | `matchId` | Required, must exist. Otherwise an `error` message, then close **4404**. |
-| `since` | Optional, default `0`, integer ≥ 0. Invalid → `error`, then close **4400**. |
+| `since` | Optional, default `0`, whole number ≥ 0. Anything else (including an empty `since=`) → `error` `BAD_SINCE`, then close **4400**. |
 | auth | None required (read-only stream) [ASM]. Clients never publish over WS. |
 
 ### 5.2 Server → client messages
@@ -278,11 +280,13 @@ Clients **must ignore unknown types** (forward compatibility).
 
 Guarantee: for each socket, `ball` messages are **gap-free (within retention), duplicate-free, in seq order, and all replayed balls arrive before any newer live ball.** Non-ball messages may interleave, but they never change ball order.
 
+Implementation: `api/src/modules/realtime/replay.ts` (the algorithm, independent of the socket library and unit-tested with 500 random interleavings) and `ws-server.ts` (sockets, caps, heartbeat). The replay is read in pages of 500 until a page comes back empty, so balls committed during a long replay are still picked up. If a fan's buffer overflows (5,000 live messages during one replay) the connection is dropped and the client reconnects.
+
 ### 5.4 Heartbeat, limits and close codes
 
 | Item | Value |
 |---|---|
-| Ping | Server WS-protocol ping every 25 s. No pong within 10 s → terminate. |
+| Ping | Server WS-protocol ping every 25 s. No pong within 10 s → close 4408, then terminate after 1 s. Browsers answer pings automatically. |
 | Backpressure | `bufferedAmount > 1 MB` → terminate (client reconnects and replays) |
 | Per-IP sockets | 200 (the grader harness opens 50 from one IP) |
 | Global sockets | 5,000 (MVP) |

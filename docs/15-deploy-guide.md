@@ -174,7 +174,15 @@ The brief requires the link to work in an incognito window.
    ```
 
    Expected: JSON with a `token` and a `user` whose `role` is `fan`. (`admin@krikbuzz.live` returns role `admin`.)
-6. **Check the demo match is ticking.** Open `https://krikbuzz-api.onrender.com/api/matches` twice, about 10 seconds apart. The `demo` match must be `live` and its `last_seq` must have grown by 3 or 4. (The simulator starts by itself when the API boots.)
+6. **Check the demo match is ticking and streaming.** Open `https://krikbuzz-api.onrender.com/api/matches` twice, about 10 seconds apart. The `demo` match must be `live` and its `last_seq` must have grown by 3 or 4. (The simulator starts by itself when the API boots.) Then watch the live stream:
+
+   ```powershell
+   npx wscat -c "wss://krikbuzz-api.onrender.com/ws?matchId=demo&since=0"
+   ```
+
+   You should see the stored balls arrive at once, then a `replay_complete` message, then a new `ball` message every 2–3 seconds. Press Ctrl+C, reconnect with `since=<last seq you saw>` and you will get exactly the balls you missed. `https://krikbuzz-api.onrender.com/api/status` shows `ws_clients`.
+
+   Render closes WebSockets whenever an instance is replaced (every deploy). That is expected: clients reconnect and replay what they missed.
 7. **Check the client IP the API sees** (this matters for rate limits). Send three wrong logins, then open Render → Logs and find the `login failed` lines:
 
    ```powershell
@@ -213,6 +221,7 @@ The brief requires the link to work in an incognito window.
 | Log: `self-signed certificate in certificate chain` | The database certificate can't be verified | Set `DATABASE_SSL=no-verify` in Render. The connection stays encrypted but the certificate isn't verified. |
 | Log: `Invalid environment: JWT_SECRET...` or `SEED_...` | A variable is missing | Render → Environment: add it. `JWT_SECRET` should have been generated, so re-apply the Blueprint if it is missing. |
 | Everyone gets `429 RATE_LIMITED` | `TRUST_PROXY` too low, so all users share one IP | See §5 step 7 |
+| `wscat` connects but closes at once with code 4404 / 4400 | Wrong `matchId` or a malformed `since` | The error message printed just before the close says which. Use `matchId=demo&since=0`. |
 | `last_seq` of `demo` is not growing | The API restarted into a crash loop, or the host is sleeping (free plan) | Check Render → Logs for `sim.db_error` or `startup failed`. Confirm the plan is **Starter**. |
 | Page shows "We can't reach the live service" | Wrong `VITE_API_URL`, API down, or CORS | DevTools → Network → click the `health` request. CORS error → fix `CORS_ORIGINS`. Wrong host → fix `VITE_API_URL` and **redeploy** Vercel. |
 | Browser: "blocked by CORS policy" | `CORS_ORIGINS` doesn't match exactly | Match scheme and host exactly, with no trailing slash, then wait for the redeploy |
