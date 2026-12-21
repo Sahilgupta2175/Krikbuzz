@@ -1,0 +1,258 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LiveClient, type ConnState } from '../src/lib/live-client';
+import type { Ball } from '../src/types/api';
+import { FakeSocket, makeBall } from './helpers';
+
+const flush = async () => {
+  for (let i = 0; i < 60; i++) await Promise.resolve(); // let the client's message queue drain
+};
+
+function setup(o: { since?: number; fetchBalls?: (since: number) => Promise<Ball[]> } = {}) {
+  const balls: number[] = [];
+  const states: ConnState[] = [];
+  const caughtUp: number[] = [];
+  let ready = 0;
+  const client = new LiveClient({
+    matchId: 'demo',
+    since: o.since ?? 0,
+    wsUrl: (id, since) => `ws://test/ws?matchId=${id}&since=${since}`,
+    fetchBalls: o.fetchBalls ?? (async () => []),
+    onBall: (b) => balls.push(b.seq),
+    onState: (s) => states.push(s),
+    onCaughtUp: (n) => caughtUp.push(n),
+    onReady: () => ready++,
+    createSocket: (url) => new FakeSocket(url),
+    random: () => 0.5, // no jitter, so delays are exact
+  });
+  client.start();
+  return { client, balls, states, caughtUp, ready: () => ready };
+}
+const deliver = async (...seqs: number[]) => {
+  for (const s of seqs) FakeSocket.last.send(makeBall(s));
+  await flush();
+};
+const replayComplete = async (last: number) => {
+  FakeSocket.last.send({ type: 'replay_complete', match_id: 'demo', last_seq: last });
+  await flush();
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  FakeSocket.reset();
+});
+afterEach(() => vi.useRealTimers());
+
+describe('LiveClient', () => {
+  it('connects with the since it was given and goes live on replay_complete', async () => {
+    const { states, ready } = setup({ since: 40 });
+    expect(FakeSocket.last.url).toBe('ws://test/ws?matchId=demo&since=40');
+    FakeSocket.last.open();
+    await deliver(41, 42);
+    await replayComplete(42);
+    expect(states).toEqual(['connecting', 'live']);
+    expect(ready()).toBe(1);
+  });
+
+  it('hands balls to the page in order and ignores a repeat', async () => {
+    const { balls } = setup();
+    FakeSocket.last.open();
+    await deliver(1, 2, 3, 3, 2, 4);
+    expect(balls).toEqual([1, 2, 3, 4]);
+  });
+
+  it('ignores messages it does not know and malformed frames', async () => {
+    const { balls } = setup();
+    FakeSocket.last.open();
+    FakeSocket.last.send({ type: 'commentary', seq: 1, text: 'x' });
+    FakeSocket.last.onmessage?.({ data: '{not json' });
+    await deliver(1);
+    expect(balls).toEqual([1]);
+  });
+
+  it('reconnects with its last seq after a drop, with the 0.5 s backoff', async () => {
+    const { states } = setup();
+    FakeSocket.last.open();
+    await deliver(1, 2, 3);
+    await replayComplete(3);
+    FakeSocket.last.drop();
+    expect(states.at(-1)).toBe('reconnecting');
+    expect(FakeSocket.all).toHaveLength(1);
+
+    vi.advanceTimersByTime(499);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(FakeSocket.last.url).toContain('since=3');
+  });
+
+  it('backs off 0.5, 1, 2, 5, 5 seconds while the server stays unreachable', async () => {
+    setup();
+    const delays: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const before = FakeSocket.all.length;
+      FakeSocket.last.drop();
+      let waited = 0;
+      while (FakeSocket.all.length === before && waited < 10_000) {
+        vi.advanceTimersByTime(50);
+        waited += 50;
+      }
+      delays.push(waited);
+    }
+    expect(delays).toEqual([500, 1000, 2000, 5000, 5000]);
+  });
+
+  it('applies jitter within plus or minus 20%', async () => {
+    const lows: number[] = [];
+    for (const r of [0, 1]) {
+      FakeSocket.reset();
+      const c = new LiveClient({
+        matchId: 'demo', since: 0, wsUrl: () => 'ws://x', fetchBalls: async () => [], onBall: () => undefined, onState: () => undefined,
+        createSocket: (u) => new FakeSocket(u), random: () => r,
+      });
+      c.start();
+      FakeSocket.last.drop();
+      let waited = 0;
+      while (FakeSocket.all.length === 1) {
+        vi.advanceTimersByTime(10);
+        waited += 10;
+      }
+      lows.push(waited);
+      c.close();
+    }
+    expect(lows).toEqual([400, 600]); // 500 ms +/- 20%
+  });
+
+  it('resets the backoff once a connection has stayed up for 30 seconds', async () => {
+    setup();
+    FakeSocket.last.drop();
+    vi.advanceTimersByTime(500);
+    FakeSocket.last.drop();
+    vi.advanceTimersByTime(1000);
+    FakeSocket.last.open();
+    vi.advanceTimersByTime(30_000);
+    FakeSocket.last.drop();
+    const before = FakeSocket.all.length;
+    vi.advanceTimersByTime(500); // back to the first step, not 2 s
+    expect(FakeSocket.all.length).toBe(before + 1);
+  });
+
+  it('reports "catching up" then "Caught up N balls" after a reconnect', async () => {
+    const { states, caughtUp } = setup();
+    FakeSocket.last.open();
+    await deliver(1, 2, 3);
+    await replayComplete(3);
+    expect(caughtUp).toEqual([]); // the first load is not a catch-up
+
+    FakeSocket.last.drop();
+    vi.advanceTimersByTime(500);
+    FakeSocket.last.open();
+    expect(states.at(-1)).toBe('catching_up');
+    await deliver(4, 5, 6, 7);
+    await replayComplete(7);
+    expect(states.at(-1)).toBe('live');
+    expect(caughtUp).toEqual([4]);
+  });
+
+  it('says nothing about catching up when no ball was missed', async () => {
+    const { caughtUp } = setup();
+    FakeSocket.last.open();
+    await replayComplete(0);
+    FakeSocket.last.drop();
+    vi.advanceTimersByTime(500);
+    FakeSocket.last.open();
+    await replayComplete(0);
+    expect(caughtUp).toEqual([]);
+  });
+
+  it('backfills a gap over REST before delivering the ball that skipped ahead', async () => {
+    const fetchBalls = vi.fn(async (since: number) => [makeBall(since + 1), makeBall(since + 2), makeBall(since + 3)]);
+    const { balls } = setup({ fetchBalls });
+    FakeSocket.last.open();
+    await deliver(1, 2);
+    await deliver(6); // 3, 4, 5 never arrived
+    expect(fetchBalls).toHaveBeenCalledWith(2);
+    expect(balls).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('keeps order when messages arrive while a backfill is running', async () => {
+    let release!: (b: Ball[]) => void;
+    const fetchBalls = () => new Promise<Ball[]>((r) => (release = r));
+    const { balls } = setup({ fetchBalls });
+    FakeSocket.last.open();
+    await deliver(1);
+    FakeSocket.last.send(makeBall(4));
+    FakeSocket.last.send(makeBall(5));
+    await flush();
+    expect(balls).toEqual([1]); // waiting for the backfill, nothing delivered out of order
+    release([makeBall(2), makeBall(3)]);
+    await flush();
+    expect(balls).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('reconnects to let the server replay if the REST backfill fails', async () => {
+    const { balls } = setup({ fetchBalls: async () => Promise.reject(new Error('offline')) });
+    FakeSocket.last.open();
+    await deliver(1);
+    await deliver(5);
+    expect(balls).toEqual([1]);
+    expect(FakeSocket.all[0]?.closeCalled).toBe(true);
+  });
+
+  it.each([4404, 4400])('gives up for good on close %s', async (code) => {
+    const { states } = setup();
+    FakeSocket.last.drop(code);
+    vi.advanceTimersByTime(60_000);
+    expect(states.at(-1)).toBe('failed');
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it('backs off hard on 4429 (too many connections)', async () => {
+    setup();
+    FakeSocket.last.drop(4429);
+    vi.advanceTimersByTime(4999);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('close() stops everything: no reconnect, no late balls', async () => {
+    const { client, balls } = setup();
+    FakeSocket.last.open();
+    await deliver(1);
+    client.close();
+    expect(FakeSocket.all[0]?.closedWith).toBe(1000);
+    FakeSocket.all[0]?.drop();
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    FakeSocket.all[0]?.send(makeBall(2));
+    await flush();
+    expect(balls).toEqual([1]);
+  });
+
+  it('ignores events from a socket it has already replaced', async () => {
+    const { balls } = setup();
+    const old = FakeSocket.last;
+    old.drop();
+    vi.advanceTimersByTime(500);
+    expect(FakeSocket.all).toHaveLength(2);
+    old.send(makeBall(1)); // a late message from the dead socket
+    await flush();
+    expect(balls).toEqual([]);
+  });
+
+  it('reconnectNow() skips the wait once the browser is back online', async () => {
+    const { client, states } = setup();
+    FakeSocket.last.drop();
+    client.notifyOffline();
+    expect(states.at(-1)).toBe('offline');
+    client.reconnectNow();
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('reconnectNow() does nothing while a socket is already connected', async () => {
+    const { client } = setup();
+    FakeSocket.last.open();
+    client.reconnectNow();
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+});
