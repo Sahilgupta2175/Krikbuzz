@@ -61,7 +61,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | FND | Foundation: `/api/health`, web shell, CI, secret scan | ✅ On `main` (deploy pending) |
 | M1 | Auth and roles (fan/admin, server-enforced) | 🟨 Built and tested on `main`, goes live on the next Render deploy |
 | M2 | Live feed, sequenced balls, correct scoreboard | 🟨 Built and tested (REST). Live push arrives with the WebSocket feature |
-| M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | ⬜ Planned |
+| M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | 🟨 Server built and tested (50 clients, replay race). Browser client and live UI next |
 | M4 | Over predictions, locking, scoring, live leaderboard | ⬜ Planned |
 | M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | ⬜ Planned |
 | M6 | AI commentary per ball + grounded "Ask the match" | ⬜ Planned |

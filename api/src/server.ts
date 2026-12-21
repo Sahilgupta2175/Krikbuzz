@@ -6,6 +6,7 @@ import { pool } from './db/pool.js';
 import { seed, seedMatches } from './db/seed.js';
 import { logger } from './lib/logger.js';
 import { startRetention } from './modules/maintenance/retention.js';
+import { attachWebSocketServer } from './modules/realtime/ws-server.js';
 import { simulator } from './modules/simulator/manager.js';
 
 // Boot order: schema first, demo accounts second, only then accept traffic.
@@ -21,6 +22,7 @@ try {
 
 // One long-running process on purpose: later the ws hub and the simulator attach to this same server.
 const server = createServer(createApp());
+const wsServer = attachWebSocketServer(server);
 
 // The demo match runs from boot, one ball every SIM_BALL_MIN_MS..SIM_BALL_MAX_MS, and resumes from saved state
 simulator.startDemo();
@@ -30,15 +32,17 @@ server.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV, trustProxy: env.TRUST_PROXY }, 'api listening');
 });
 
-// Render sends SIGTERM on every deploy. Stop accepting new connections, close the pool and exit cleanly.
-function shutdown(signal: string) {
+// Render sends SIGTERM on every deploy. Tell every fan to reconnect (close 1001: they replay what they missed),
+// let a ball that is mid-write finish, then close the pool and exit cleanly.
+async function shutdown(signal: string) {
   logger.info({ signal }, 'shutting down');
+  setTimeout(() => process.exit(1), 10_000).unref();
   stopRetention();
+  await wsServer.close();
   server.close(() => {
-    // let a ball that is mid-write finish before the pool closes
     void simulator.stopAll().finally(() => void pool.end().finally(() => process.exit(0)));
   });
-  setTimeout(() => process.exit(1), 10_000).unref();
+  server.closeIdleConnections();
 }
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
