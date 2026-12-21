@@ -42,12 +42,15 @@ G1 variant: Render `api` scaled to **2 instances** + a Render **Key Value** (Red
 NODE_ENV=development
 PORT=8080
 CORS_ORIGINS=http://localhost:5173            # prod: https://krikbuzz-live.vercel.app
+TRUST_PROXY=0                                 # proxies in front of the API, see docs/15 section 5
 
 # --- database (Supabase session pooler string in prod) ---
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/krikbuzz
+DATABASE_SSL=auto                                 # auto | verify | no-verify | disable
 
 # --- auth ---
 JWT_SECRET=replace-with-48-random-bytes-base64     # openssl rand -base64 48
+BCRYPT_COST=12
 SEED_ADMIN_PASSWORD=change-me-admin
 SEED_FAN_PASSWORD=change-me-fan
 
