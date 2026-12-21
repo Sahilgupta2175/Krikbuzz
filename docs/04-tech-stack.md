@@ -4,7 +4,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 
 > **Version policy [REC]:** this doc names **major versions** only. Exact versions are pinned in `package.json` and lockfiles at scaffold time (Dec 21) and recorded in the README. That keeps the docs from going stale and avoids guessing patch numbers.
 >
-> **Free-tier facts were checked on Dec 21 2026** against the providers' docs (sources at the end). Pricing pages change, so re-check the two money-relevant ones (Railway, Supabase) on the day you sign up.
+> **Free-tier facts were checked on Dec 21 2026** against the providers' docs (sources at the end). Pricing pages change, so re-check the two money-relevant ones (Render, Supabase) on the day you sign up.
 
 ---
 
@@ -20,12 +20,12 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | Database | **PostgreSQL** on **Supabase free**, accessed with **`pg`** + plain SQL migrations | [PDF] Postgres + [REC] |
 | Auth | **bcryptjs** + **jsonwebtoken** (HS256), role middleware | [PDF] |
 | LLM | **Groq** (primary) + **Gemini** (fallback) via their **OpenAI-compatible** HTTP APIs using built-in `fetch`, plus templates | [PDF] + [REC] |
-| Realtime scale (G1) | **Redis** pub/sub via `ioredis`, on Railway | [PDF] Redis + [REC] host |
+| Realtime scale (G1) | **Redis** pub/sub via `ioredis`, on Render | [PDF] Redis + [REC] host |
 | Logging | **pino** + `pino-http` (JSON logs) | [REC] |
 | Testing | **Vitest**, **Supertest**, **Testing Library**, **Playwright** + **@axe-core/playwright**, a custom `ws` load script | [REC] |
-| Hosting | **Vercel Hobby** (web) · **Railway Hobby** (API, always on) · **Supabase free** (DB) | [PDF] Vercel + [REC] |
-| CI/CD | **GitHub Actions** (lint, typecheck, tests, gitleaks) + Vercel/Railway Git auto-deploy | [REC] |
-| Monitoring | **UptimeRobot** free + `/api/status` + Railway logs | [REC] |
+| Hosting | **Vercel Hobby** (web) · **Render Starter** (API, always on) · **Supabase free** (DB) | [PDF] Vercel + [REC] |
+| CI/CD | **GitHub Actions** (lint, typecheck, tests, gitleaks) + Vercel/Render Git auto-deploy | [REC] |
+| Monitoring | **UptimeRobot** free + `/api/status` + Render logs | [REC] |
 
 ---
 
@@ -53,7 +53,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 
 | Tech | Problem it solves | Alternatives | Why |
 |---|---|---|---|
-| **Node.js 24 LTS** | Runtime | Bun, Deno | LTS, host support everywhere, built-in `fetch`, `--env-file`, `node:test`. (Node 26 is also LTS by now. Use it only if Railway's builder supports it on day 1.) |
+| **Node.js 24 LTS** | Runtime | Bun, Deno | LTS, host support everywhere, built-in `fetch`, `--env-file`, `node:test`. (Node 26 is also LTS by now. Use it only if Render's builder supports it on day 1.) |
 | **Express 5** | HTTP routing, middleware | Fastify, Hono | [PDF]. Familiar. Express 5 forwards async errors to the error handler natively, so no wrapper is needed. |
 | **`ws`** | WebSocket server on the same HTTP server | socket.io, uWebSockets.js | [PDF] names `ws`. Raw protocol matches the contract. Battle-tested. Enough for thousands of sockets. |
 | **zod** | Validate bodies, query params, env, LLM JSON outputs | Joi, ajv | One lib for runtime validation + TS types |
@@ -63,7 +63,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **jsonwebtoken** | JWT sign/verify, algorithm pinned to HS256 | jose | Simple, ubiquitous. `jose` is fine too. |
 | **helmet**, **cors** | Security headers, origin allow-list | manual | Standard, tiny |
 | **express-rate-limit** | IP limits for auth/ask | custom | Well known. The **chat** limiter is custom because its exact semantics are scored and unit-tested. |
-| **pino / pino-http** | Fast structured logs, request ids, redaction | winston, morgan | JSON logs readable on Railway. `redact` hides tokens/passwords. |
+| **pino / pino-http** | Fast structured logs, request ids, redaction | winston, morgan | JSON logs readable on Render. `redact` hides tokens/passwords. |
 | **ioredis** (G1 only) | Redis pub/sub + rate-limit store | node-redis | Stable pub/sub API |
 | **web-push** (B1 only) | VAPID Web Push | FCM | Standards-based, no Google account needed |
 | **tsx** (dev) / **tsc** (build) | Run TS in dev, compile for prod | ts-node, esbuild | Simple. Prod runs plain `node dist/server.js`. |
@@ -79,9 +79,9 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **Supabase Postgres (free)** | Postgres semantics (unique, row locks). 500 MB per project. **Doesn't scale to zero.** Pauses only after a week without activity, and our simulator writes every 2–3 s. | **Chosen** [REC] |
 | Neon (free) | Great DX, but free compute is **100 CU-hours/month** and scales to zero after 5 min. 24×7 writes at 0.25 CU ≈ 186 CU-h → **compute suspended mid-month**. | Rejected for 24×7 |
 | MongoDB Atlas M0 | Familiar (MERN). Unique compound indexes work, but seq counters, aggregation-based scoreboards and transactional locking are clunkier. | Viable alternative |
-| Railway Postgres | Same project, private network | Fallback if Supabase connectivity is a problem. Adds ~$2–4/mo usage. |
+| Render Postgres | Same host, private network | Fallback if Supabase connectivity is a problem. Paid add-on (check Render pricing). |
 
-**Connection [REC]:** from Railway, use Supabase's **session pooler** connection string (IPv4-compatible, port 5432) with `pg.Pool({ max: 5 })`. The direct connection may be IPv6-only. **Verify on setup day.**
+**Connection [REC]:** from Render, use Supabase's **session pooler** connection string (IPv4-compatible, port 5432) with `pg.Pool({ max: 5 })`. The direct connection may be IPv6-only. **Verify on setup day.**
 
 **Storage budget:** ~126 deliveries per innings × ~300 B (incl. index) ≈ 38 KB per innings. Keeping the last 4 demo innings + other matches + users/predictions/chat stays **well under 50 MB**. Without retention, 41 days ≈ 1.2 M balls ≈ 350 MB+ (too close to 500 MB), so retention is mandatory ([05 §8](05-database-design.md)).
 
@@ -133,9 +133,9 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | Piece | Host | Plan | Sleeps? | Notes |
 |---|---|---|---|---|
 | Web (SPA/PWA) | **Vercel** | Hobby (free) | No (static CDN) | Git auto-deploy. SPA rewrite to `index.html`. |
-| API + WS + simulator | **Railway**, Singapore region | **Hobby $5/mo (includes $5 usage)** | **No** on Hobby | Healthcheck `/api/health`. Rolling deploys. WS supported. |
+| API + WS + simulator | **Render**, Singapore region | **Starter $7/mo** (flat, per service) | **No** on paid plans | Health check `/api/health`. Zero-downtime deploys. WS supported. Config as code: `render.yaml`. |
 | Postgres | **Supabase**, Singapore region | Free | Pauses only after a week of inactivity (never, with our writes) | 500 MB, 2 active projects |
-| Redis (G1) | Railway Redis | Usage-based (within/near $5) | No | Only if G1 is attempted |
+| Redis (G1) | Render Key Value (Redis-compatible) | Paid (check Render pricing) | No | Only if G1 is attempted |
 | Monitoring | UptimeRobot | Free | — | 5-min `/api/health` check + `/api/status` keyword check |
 
 **Rejected hosts for the API (sleep rules)**
@@ -144,7 +144,6 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 |---|---|---|
 | Render free | Spins down after **15 min** without inbound traffic, ~1 min wake | Simulator stops. The 50-client test may hit a cold host. |
 | Koyeb free | Scales to zero after **1 h** without traffic, can't be disabled | Simulator stops |
-| Railway Free plan | Services sleep after minutes without outbound traffic | Not guaranteed always-on |
 | Vercel Functions | No long-lived WebSockets | Contract requires WS [PDF] |
 
 **$0 alternative [REC, Option B]:** an Oracle Cloud Always Free VM (or a cloud free-tier VM you already have) running Docker Compose: `api` + `caddy` (auto-TLS), with the DB still on Supabase. It's always on and free, but needs card verification, ~3–4 h of ops setup, and you own patching and restarts. Use it only if paying ~$5 is a blocker.
@@ -184,7 +183,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 
 - **GitHub Actions** on every push/PR: install → lint → typecheck → unit → integration/contract (Postgres service container) → build → gitleaks.
 - **Vercel** builds `web/` on push to `main` (preview deploys on branches).
-- **Railway** builds `api/` on push to `main`. Healthcheck gate. `npm run migrate` runs at boot before listen (advisory-locked, idempotent).
+- **Render** builds `api/` on push to `main`. Healthcheck gate. `npm run migrate` runs at boot before listen (advisory-locked, idempotent).
 - Post-deploy smoke: GitHub Action runs `test:contract` against the live URL (manual trigger + nightly until Jan 31).
 
 ---
@@ -194,14 +193,14 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | Item | Plan | Monthly | Total (≈ 1.5 months) |
 |---|---|---|---|
 | Vercel | Hobby | $0 | $0 |
-| Railway (API, plus Redis for G1) | Hobby | **$5** (usage ≈ $2–5 for one small Node service; G1 may add ~$1–3) | **≈ $10–13** |
+| Render (API) | Starter | **$7** flat per service (G1 adds a second instance plus Key Value) | **≈ $10** (≈ $20+ with G1) |
 | Supabase | Free | $0 | $0 |
 | Groq / Gemini | Free keys | $0 | $0 |
 | UptimeRobot | Free | $0 | $0 |
-| Domain | Optional, use `*.vercel.app` / `*.up.railway.app` | $0 | $0 |
-| **Total** | | | **≈ $10–13 (≈ ₹900–1,200)**. $0 with Option B. |
+| Domain | Optional, use `*.vercel.app` / `*.onrender.com` | $0 | $0 |
+| **Total** | | | **≈ $10 (≈ ₹900)**. $0 with Option B. |
 
-Cost guardrails: set a **Railway usage limit** (hard cap) at ~$10/month. LLM spend is $0 by design (free keys + budget gate + templates), and **no paid LLM key is ever configured**.
+Cost guardrails: Starter is a flat $7/month per service, so there is no usage surprise. Do not add extra services unless G1 is built. LLM spend is $0 by design (free keys + budget gate + templates), and **no paid LLM key is ever configured**.
 
 ---
 
@@ -211,7 +210,7 @@ Cost guardrails: set a **Railway usage limit** (hard cap) at ~$10/month. LLM spe
 |---|---|---|---|
 | Vercel Hobby | Yes | Non-commercial use, bandwidth caps | Static SPA, tiny |
 | Supabase | Yes | 500 MB DB, 2 active projects, weekly-inactivity pause | < 50 MB with retention. Constant activity. |
-| Railway | $5 Hobby (trial credit for new accounts) | Usage-based beyond $5 | ~$2–5 |
+| Render | No. Starter is $7/mo (the free plan sleeps) | Flat price per instance | $7 |
 | Groq | Yes | Per-model RPM/RPD, model churn | Budget gate ≤ ~10 commentary/min |
 | Gemini | Yes | Per-project RPM/RPD | Fallback only |
 | Upstash Redis | Yes | **500K commands/month** → too few for 24×7 pub/sub (~1M/month) | **Not used** |
@@ -223,7 +222,7 @@ Cost guardrails: set a **Railway usage limit** (hard cap) at ~$10/month. LLM spe
 ## Sources (checked Dec 21 2026)
 
 - Render free instance behaviour: [render.com/docs/free](https://render.com/docs/free)
-- Railway plans and sleep behaviour: [docs.railway.com/pricing/plans](https://docs.railway.com/pricing/plans), [docs.railway.com/pricing/free-plan](https://docs.railway.com/pricing/free-plan.md)
+- Render pricing and Blueprint spec: [render.com/pricing](https://render.com/pricing), [render.com/docs/blueprint-spec](https://render.com/docs/blueprint-spec)
 - Neon free plan quotas: [neon.com/faqs/free-plan-limits-and-quotas](https://neon.com/faqs/free-plan-limits-and-quotas)
 - Supabase pausing and limits: [supabase.com/docs/guides/platform/free-project-pausing](https://supabase.com/docs/guides/platform/free-project-pausing), [supabase.com/pricing](https://supabase.com/pricing.md)
 - Groq rate limits: [console.groq.com/docs/rate-limits](https://console.groq.com/docs/rate-limits) (exact daily caps unverified, so read the response headers)

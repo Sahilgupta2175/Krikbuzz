@@ -82,7 +82,7 @@ krikbuzz-live/
         └── e2e/                 # playwright specs + axe
 ```
 
-**Why no npm workspaces / shared package:** Vercel and Railway each build one folder with zero monorepo config. The server sends computed `score`, so the client needs no cricket maths. Wire types are small and guarded by contract tests. Trade-off: `web/src/types/api.ts` is maintained by hand.
+**Why no npm workspaces / shared package:** Vercel and Render each build one folder with zero monorepo config. The server sends computed `score`, so the client needs no cricket maths. Wire types are small and guarded by contract tests. Trade-off: `web/src/types/api.ts` is maintained by hand.
 
 ---
 
@@ -226,7 +226,7 @@ Node 24 loads `.env` with `node --env-file=.env` in dev, so there's no dotenv de
 ## 8. Git branching and commit conventions
 
 ### 8.1 Branching (trunk-based, solo-friendly)
-- `main` is always deployable (auto-deploys to Vercel + Railway).
+- `main` is always deployable (auto-deploys to Vercel + Render).
 - Short-lived branches `feat/<thing>` for anything > 1 hour. Merge via PR (CI must pass), squash or rebase.
 - Tiny fixes may go directly to `main` **only** if CI is green locally.
 - Tag `v1.0.0-submission` at submission time.

@@ -71,9 +71,9 @@ Admins exist only by seed (or a manual SQL update). No API ever grants admin.
 | Data | At rest | In transit | Notes |
 |---|---|---|---|
 | Passwords | bcrypt hashes only | TLS | Never logged (pino `redact`) |
-| JWT secret, DB URL, LLM keys, VAPID private key | Host env vars (Railway/Vercel encrypted settings) | — | Never in repo, never sent to the browser |
+| JWT secret, DB URL, LLM keys, VAPID private key | Host env vars (Render/Vercel encrypted settings) | — | Never in repo, never sent to the browser |
 | Users, predictions, chat | Supabase Postgres (encrypted at rest by provider) | TLS (`sslmode=require`) | Least-privilege DB role for the app (no superuser) |
-| Logs | Railway log retention | TLS | No bodies logged for auth. Chat text not logged. Emails masked. |
+| Logs | Render log retention | TLS | No bodies logged for auth. Chat text not logged. Emails masked. |
 
 **Backups:** Supabase free includes basic daily backups (verify retention in the dashboard). The data is reproducible anyway (simulator + seed). Only users/predictions matter, and losing them is a low-impact incident for a demo.
 
@@ -113,7 +113,7 @@ Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatena
 
 | Control | Detail |
 |---|---|
-| TLS | HTTPS/WSS only (Vercel and Railway terminate TLS). HSTS via helmet. |
+| TLS | HTTPS/WSS only (Vercel and Render terminate TLS). HSTS via helmet. |
 | CORS | Allow-list origins from `CORS_ORIGINS` env. No cookies, so no CSRF surface. |
 | helmet | Default headers on the API |
 | Body limits | JSON 10 KB, `413` beyond |
@@ -132,7 +132,7 @@ Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatena
 | Never commit secrets | `.gitignore` contains `.env`, `.env.*` (except `.env.example`) **in the first commit, before any key exists** [PDF] |
 | Document every variable | `api/.env.example`, `web/.env.example` with placeholders and comments |
 | Validate at boot | `config/env.ts` parses `process.env` with zod. The process exits with a clear message if anything is missing or weak. |
-| Separate per environment | Local `.env`, Railway variables, Vercel env (web only has **public** values: `VITE_API_URL`, `VITE_WS_URL`) |
+| Separate per environment | Local `.env`, Render variables, Vercel env (web only has **public** values: `VITE_API_URL`, `VITE_WS_URL`) |
 | Scan | `gitleaks git` on the full history in CI and on Sunday before submission [PDF SUB2] |
 | Platform protection | Enable GitHub **secret scanning + push protection** on the public repo |
 | Rotation | If any secret leaks: rotate at the provider → update host env → redeploy → purge from history (`git filter-repo`) → force-push → note in README. Rotation is mandatory even after purging, because forks/clones may exist. |
@@ -161,7 +161,7 @@ Variables (full table in [14](14-deployment-operations.md#3-environment-variable
 | S2 | Public admin creds abused | High | Low | Capabilities intentionally tiny. Rate limits. Demo can't be stopped. |
 | S3 | JWT secret weak or default | Low | High | Boot-time zod check (≥ 32 chars). Generated with `openssl rand -base64 48`. |
 | S4 | Toxic chat bypasses moderation | Med | Med | Layered moderation, plus the ability to delete a message (admin SQL) |
-| S5 | DoS on the 1-instance API | Low | High | Limits, caps, Railway restart policy, uptime alerting |
+| S5 | DoS on the 1-instance API | Low | High | Limits, caps, Render restart policy, uptime alerting |
 | S6 | Vulnerable dependency | Med | Med | `npm audit` CI. Minimal deps. Dependabot alerts. |
 | S7 | LLM provider logs prompts | Med | Low | No personal data in prompts. Disclosed in the privacy notice. |
 

@@ -68,7 +68,7 @@ gantt
 |---|---|---|---|---|
 | **T0.1** | Create public GitHub repo, `.gitignore`, `.env.example` (before any key) | 0.3 h | — | First commit |
 | T0.2 | Scaffold `api/` (Express 5, TS, pino, health) and `web/` (Vite React TS, Tailwind v4, shadcn init, tokens) | 1.2 h | T0.1 | `npm run dev` both |
-| T0.3 | Supabase project (Singapore), Railway service (Singapore, Hobby), Vercel project, env vars | 0.8 h | T0.2 | Live URLs |
+| T0.3 | Supabase project (Singapore), Render service (Singapore, Hobby), Vercel project, env vars | 0.8 h | T0.2 | Live URLs |
 | T0.4 | CI workflow (lint, typecheck, test, gitleaks), UptimeRobot monitor | 0.5 h | T0.2 | Green badge |
 | T1.1 | `001_init.sql`, migrate runner, seed (admin, fan, demo, final-2026) | 2 h | T0.3 | Tables in Supabase |
 | T1.2 | Auth: signup/login/me, bcrypt, JWT, `requireUser/Admin`, rate limits, tests | 2 h | T1.1 | C2, C3 |
@@ -150,10 +150,10 @@ flowchart LR
 
 ## 7. Deployment strategy
 
-- **Continuous deployment from `main`:** Vercel (web) and Railway (api) auto-deploy on push. Railway waits on `/api/health` before switching traffic.
+- **Continuous deployment from `main`:** Vercel (web) and Render (api) auto-deploy on push. Render waits on `/api/health` before switching traffic.
 - **Daily deploy windows:** avoid large deploys late at night when graders might test. During deploys, WS clients reconnect and replay, so there's no visible loss.
 - **Migrations:** additive only, run at boot under an advisory lock.
-- **Rollback:** Railway "redeploy previous" and Vercel "promote previous" take one click. Keep the last known-good deployment noted in the README ops section.
+- **Rollback:** Render "redeploy previous" and Vercel "promote previous" take one click. Keep the last known-good deployment noted in the README ops section.
 - **After submission (Dec 28 → Jan 31):** feature-frozen. Only fixes. UptimeRobot alerts + a weekly check of `/api/status` and the contract suite (nightly GitHub Action).
 
 Details in [14-deployment-operations.md](14-deployment-operations.md).
@@ -165,9 +165,9 @@ Details in [14-deployment-operations.md](14-deployment-operations.md).
 | # | Risk | Prob. | Impact | Mitigation | Contingency (trigger → action) |
 |---|---|---|---|---|---|
 | R1 | Running out of time | High | High | Daily vertical slices, cut order (§4), freeze Sun 15:00 | Behind > 4 h on Thu evening → drop G1/B3/G2 immediately |
-| R2 | Host sleeps or dies before Jan 31 | Low (paid) | High | Railway Hobby, UptimeRobot alerts, usage cap | Down > 15 min → redeploy. Railway outage → Option B VM (Docker Compose ready in repo). |
+| R2 | Host sleeps or dies before Jan 31 | Low (paid) | High | Render Starter, UptimeRobot alerts, usage cap | Down > 15 min → redeploy. Render outage → Option B VM (Docker Compose ready in repo). |
 | R3 | LLM free quota exhausted or model removed | Med | Med | Budget gate, 2 providers, templates, model in env | 429 storm → circuit opens (templates). Model gone → change env var. |
-| R4 | Supabase connectivity (IPv6/pooler) issues | Med | High | Test on Mon night (T0.3) | Switch to Railway Postgres (same `DATABASE_URL` contract) |
+| R4 | Supabase connectivity (IPv6/pooler) issues | Med | High | Test on Mon night (T0.3) | Switch to Render Postgres (same `DATABASE_URL` contract) |
 | R5 | Contract mismatch with hidden tests (status codes, shapes) | Med | High | Assumptions table, one-line constants, check the official brief | Confirm before Tue. Adjust constants. |
 | R6 | WS latency > 1 s for graders far away | Low | High | Singapore region, serialize once, no awaits on the ball path | Measure from India and US with the load script. Consider Mumbai if available. |
 | R7 | Replay/lock race bugs | Med | High | Integration tests I1–I4 | Prioritise fix over features |
