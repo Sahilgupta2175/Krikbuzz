@@ -1,0 +1,175 @@
+// The browser half of the reconnect guarantee (docs/02 section 5.2, docs/06 section 5.5).
+//   - remembers the last seq it handed to the page and reconnects with `since=<lastSeq>`
+//   - backs off 0.5 s, 1 s, 2 s, then 5 s (plus or minus 20% jitter) and resets once a connection stays up 30 s
+//   - ignores any ball it already has (the server never repeats one, but a REST backfill could overlap)
+//   - if a ball ever skips ahead, it backfills the gap over REST before delivering anything newer
+//   - stops for good on close 4404 / 4400 (the match does not exist or the request is malformed)
+import type { Ball, ServerMessage } from '../types/api';
+
+export type ConnState = 'connecting' | 'live' | 'catching_up' | 'reconnecting' | 'offline' | 'failed';
+
+export type SocketLike = {
+  onopen: ((ev: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onclose: ((ev: { code: number }) => void) | null;
+  onerror: ((ev: unknown) => void) | null;
+  close: (code?: number, reason?: string) => void;
+};
+
+export type LiveClientOptions = {
+  matchId: string;
+  /** The last seq the page already has (or the start of the window it wants to show) */
+  since: number;
+  wsUrl: (matchId: string, since: number) => string;
+  fetchBalls: (since: number) => Promise<Ball[]>;
+  onBall: (ball: Ball) => void;
+  onState: (state: ConnState, detail?: { code?: number }) => void;
+  /** Fired after a reconnect, once the missed balls have been replayed */
+  onCaughtUp?: (count: number) => void;
+  /** Fired after every replay_complete (the first one means "the feed is loaded") */
+  onReady?: () => void;
+  createSocket?: (url: string) => SocketLike;
+  backoffMs?: readonly number[];
+  random?: () => number;
+};
+
+const DEFAULT_BACKOFF = [500, 1000, 2000, 5000] as const;
+const STABLE_AFTER_MS = 30_000;
+const FATAL_CODES = new Set([4400, 4404]);
+
+export class LiveClient {
+  private lastSeq: number;
+  private socket: SocketLike | null = null;
+  private generation = 0; // events from an older socket are ignored
+  private attempt = 0;
+  private closed = false;
+  private everLive = false;
+  private replaying = false;
+  private replayed = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private stableTimer: ReturnType<typeof setTimeout> | undefined;
+  private queue: Promise<void> = Promise.resolve(); // messages are handled strictly one after another
+
+  constructor(private readonly o: LiveClientOptions) {
+    this.lastSeq = o.since;
+  }
+
+  get seq(): number {
+    return this.lastSeq;
+  }
+
+  start(): void {
+    this.connect();
+  }
+
+  close(): void {
+    this.closed = true;
+    this.generation++;
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.stableTimer);
+    this.socket?.close(1000, 'page closed');
+    this.socket = null;
+  }
+
+  /** The browser came back online: do not wait for the backoff timer */
+  reconnectNow(): void {
+    if (this.closed || this.socket) return; // already connected or connecting
+    clearTimeout(this.retryTimer);
+    this.attempt = 0;
+    this.connect();
+  }
+
+  /** The browser went offline: say so, the socket close will follow */
+  notifyOffline(): void {
+    if (!this.closed) this.o.onState('offline');
+  }
+
+  private connect(): void {
+    const generation = ++this.generation;
+    this.o.onState(this.everLive ? 'reconnecting' : 'connecting');
+    const create = this.o.createSocket ?? ((url: string) => new WebSocket(url) as unknown as SocketLike);
+    const socket = create(this.o.wsUrl(this.o.matchId, this.lastSeq));
+    this.socket = socket;
+
+    socket.onopen = () => {
+      if (generation !== this.generation) return;
+      this.replaying = true;
+      this.replayed = 0;
+      if (this.everLive) this.o.onState('catching_up');
+      clearTimeout(this.stableTimer);
+      this.stableTimer = setTimeout(() => (this.attempt = 0), STABLE_AFTER_MS);
+    };
+    socket.onmessage = (ev) => {
+      if (generation !== this.generation) return;
+      const text = typeof ev.data === 'string' ? ev.data : String(ev.data);
+      this.queue = this.queue.then(() => this.handle(text, generation)).catch(() => undefined);
+    };
+    socket.onclose = (ev) => {
+      if (generation !== this.generation) return;
+      this.socket = null;
+      this.onClosed(ev.code);
+    };
+    socket.onerror = () => undefined; // a close event always follows
+  }
+
+  private onClosed(code: number): void {
+    clearTimeout(this.stableTimer);
+    this.replaying = false;
+    if (this.closed) return;
+    if (FATAL_CODES.has(code)) return this.o.onState('failed', { code });
+
+    if (code === 4429) this.attempt = Math.max(this.attempt, 3); // too many connections: back off hard
+    const steps = this.o.backoffMs ?? DEFAULT_BACKOFF;
+    const base = steps[Math.min(this.attempt, steps.length - 1)] as number;
+    const jitter = 1 + ((this.o.random ?? Math.random)() * 0.4 - 0.2);
+    this.attempt++;
+    this.o.onState(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'reconnecting');
+    this.retryTimer = setTimeout(() => this.connect(), Math.round(base * jitter));
+  }
+
+  private async handle(text: string, generation: number): Promise<void> {
+    let msg: ServerMessage;
+    try {
+      msg = JSON.parse(text) as ServerMessage;
+    } catch {
+      return;
+    }
+    if (generation !== this.generation) return;
+
+    if (msg.type === 'ball') return this.acceptBall(msg as Ball, generation);
+
+    if (msg.type === 'replay_complete') {
+      const wasReconnect = this.everLive;
+      this.everLive = true;
+      this.replaying = false;
+      this.o.onState('live');
+      this.o.onReady?.();
+      if (wasReconnect && this.replayed > 0) this.o.onCaughtUp?.(this.replayed);
+      this.replayed = 0;
+    }
+    // commentary, chat, leaderboard...: later features. Unknown types are ignored on purpose (docs/06 section 5.2).
+  }
+
+  private async acceptBall(ball: Ball, generation: number): Promise<void> {
+    if (ball.seq <= this.lastSeq) return;
+    if (ball.seq > this.lastSeq + 1) {
+      // Should never happen (the server replays in order). If it does, fill the hole over REST.
+      try {
+        const missing = await this.o.fetchBalls(this.lastSeq);
+        if (generation !== this.generation) return;
+        for (const m of missing) this.deliver(m);
+      } catch {
+        this.socket?.close(); // reconnect: the server replays from our lastSeq
+        return;
+      }
+    }
+    this.deliver(ball);
+  }
+
+  private deliver(ball: Ball): void {
+    if (ball.seq <= this.lastSeq) return;
+    this.lastSeq = ball.seq;
+    if (this.replaying) this.replayed++;
+    this.o.onBall(ball);
+  }
+}
