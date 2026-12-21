@@ -1,0 +1,69 @@
+@import 'tailwindcss';
+
+/* Design tokens from docs/03-ui-ux-design.md section 3 ("Floodlights", dark-first).
+   60% canvas, 30% surfaces + text, 10% accent and event colours.
+   Tailwind v4 turns each --color-* into utilities: bg-canvas, bg-surface-1, text-secondary, ring-accent... */
+@theme {
+  --color-canvas: #0a0f1c;
+  --color-surface-1: #121a2a;
+  --color-surface-2: #1a2336;
+  --color-surface-3: #232e45;
+  --color-border-subtle: #2a3650;
+  --color-border-control: #64748f; /* >= 3:1 on every surface (WCAG 1.4.11) */
+
+  --color-primary: #eaf0f8; /* main text and score */
+  --color-secondary: #a3b1c6;
+  --color-muted: #8593ab; /* not for use on surface-3 (4.37:1) */
+
+  --color-accent: #b6f24a;
+  --color-accent-hover: #c8f76e;
+  --color-on-accent: #0a0f1c;
+
+  --color-live: #ff5a5f; /* text on canvas/surface-1/2 only */
+  --color-four: #3db8f5;
+  --color-six: #a98bff;
+  --color-success: #3ddc84;
+  --color-warning: #ffb547;
+  --color-error: #ff6b6b;
+
+  --font-display: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Changing digits must not jitter */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* docs/03 section 11: visible 2px lime focus ring, never removed */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
