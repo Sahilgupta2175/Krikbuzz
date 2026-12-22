@@ -132,7 +132,8 @@ export function buildFacts(input: FactsInput): Facts {
   const last = balls.at(-1);
   if (last) batter(last.non_striker); // at the crease, even if yet to score
   facts.batters = [...batters.values()];
-  const top = [...facts.batters].sort((a, b) => b.runs - a.runs || a.balls - b.balls || a.name.localeCompare(b.name))[0];
+  // only batters who have faced a ball: a non-striker yet to bat must not top a 0-0 tie
+  const top = facts.batters.filter((b) => b.balls > 0).sort((a, b) => b.runs - a.runs || a.balls - b.balls || a.name.localeCompare(b.name))[0];
   if (top && balls.length > 0) facts.top_scorer = { name: top.name, runs: top.runs, balls: top.balls };
 
   // ---- bowlers (byes and leg-byes are not charged to the bowler; a run out is not his wicket) ----

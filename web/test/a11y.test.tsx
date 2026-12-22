@@ -34,6 +34,20 @@ describe('accessibility (M7)', () => {
     expect(await violationsIn(container)).toEqual([]);
   });
 
+  it('the live page has no axe violations with an innings summary card (AI-written)', async () => {
+    const base = detail().innings[0]!;
+    const done = { ...base, number: 1, status: 'completed' as const, summary: { text: 'Mumbai Monsoons made 167/6 in 20.0 overs.', highlights: ['A. Rao top scored with 64 off 41 balls', 'K. Mehta took 3 for 28', 'Over 14 was the biggest, going for 19 runs'] as [string, string, string], source: 'llm' as const } };
+    mockApi({
+      '/api/matches/demo': () => ({ match: detail({ innings: [done] }) }),
+      '/api/matches/demo/balls': () => ({ balls: [] }),
+      '/api/health': () => ({ status: 'ok' }),
+    });
+    const { container } = renderAt('/match/demo');
+    await goLive();
+    await screen.findByRole('region', { name: 'Innings summary' });
+    expect(await violationsIn(container)).toEqual([]);
+  });
+
   it('the live match page has no axe violations, with balls, wicket, extras and a chase', async () => {
     mockApi({
       '/api/matches/demo': () => ({ match: detail() }),

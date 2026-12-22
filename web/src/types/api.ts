@@ -50,12 +50,16 @@ export type MatchSummary = {
   score: (Score & { batting_team: string }) | null;
 };
 
+// The recap of a finished innings (G2). `source` says whether the LLM or a template wrote the wording.
+export type InningsSummary = { text: string; highlights: [string, string, string]; source: 'llm' | 'template' };
+
 export type InningsItem = Score & {
   number: number;
   batting_team: string;
   bowling_team: string;
   status: 'live' | 'completed';
   result: string | null;
+  summary?: InningsSummary | null;
 };
 
 export type MatchDetail = MatchSummary & { innings: InningsItem[] };

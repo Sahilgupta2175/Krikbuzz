@@ -11,6 +11,7 @@ import { PredictPanel } from '../predict/PredictPanel';
 import { useScoredNotices } from '../predict/use-scored-notices';
 import { Feed } from './Feed';
 import { ScoreHeader } from './ScoreHeader';
+import { SummaryCard } from './SummaryCard';
 import { ThisOver } from './ThisOver';
 import { useLiveFeed } from './use-live-feed';
 
@@ -67,6 +68,7 @@ export function LiveView({ match }: { match: MatchDetail }) {
             ) : (
               <>
                 <ThisOver />
+                <SummaryCard match={match} />
                 <Feed />
               </>
             )
