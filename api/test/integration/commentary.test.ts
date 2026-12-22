@@ -115,7 +115,8 @@ describe('commentary pipeline', () => {
     const complete = vi.fn(() => new Promise<string>((r) => releases.push(r)));
     const { c, published } = setup({ configured: true, complete: complete as never });
     for (const b of balls) c.enqueue(id, b);
-    await sleep(20);
+    // each template line needs a database write first, so wait for both rather than for a fixed time
+    for (let i = 0; i < 200 && published.length < 2; i++) await sleep(10);
     // balls 3 and 4 were pushed out of the full queue: template lines at once, while the LLM is still busy with 1 and 2
     expect(published.map((p) => p.seq).sort((a, b) => a - b)).toEqual([3, 4]);
     expect(published.every((p) => p.source === 'template')).toBe(true);
