@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from './lib/errors.js';
 import { logger } from './lib/logger.js';
 import { simulateRouter } from './modules/admin/simulate.routes.js';
 import { askRouter } from './modules/ai/ask.routes.js';
+import { summaryRouter } from './modules/ai/summary.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { matchesRouter } from './modules/matches/matches.routes.js';
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/matches', predictionsRouter);
   app.use('/api/matches', chatRouter);
   app.use('/api/matches', askRouter);
+  app.use('/api/matches', summaryRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -70,6 +70,13 @@ describe('buildFacts: players', () => {
   });
 });
 
+describe('buildFacts: top scorer needs a ball faced', () => {
+  it('a non-striker who has not faced yet is never the top scorer of a scoreless start', () => {
+    const balls = [fb({ over_no: 0, ball_in_over: 1, batter: 'A. Rao', non_striker: 'N. Desai' })];
+    expect(buildFacts({ ...INPUT, balls }).top_scorer).toEqual({ name: 'A. Rao', runs: 0, balls: 1 });
+  });
+});
+
 describe('buildFacts: overs and wickets', () => {
   const f = buildFacts(INPUT);
   it('the last completed over, with every delivery written out', () => {

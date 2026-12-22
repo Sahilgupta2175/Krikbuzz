@@ -1,11 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
 import { getMatchRow } from '../matches/matches.repo.js';
 import { formatOvers, sumBalls } from '../matches/scoreboard.js';
-import { buildFacts, type FactBall, type Facts } from './facts.js';
+import { buildFacts, type FactBall, type FactsInput, type Facts } from './facts.js';
 
 type Db = Pool | PoolClient;
 
-async function inningsBalls(db: Db, matchId: string, innings: number, upToSeq: number): Promise<FactBall[]> {
+export async function inningsBalls(db: Db, matchId: string, innings: number, upToSeq: number): Promise<FactBall[]> {
   const { rows } = await db.query<FactBall>(
     `select over_no, ball_in_over, legal, runs_bat, extras, extra_type, wicket, dismissal, batter, non_striker, bowler
        from balls where match_id = $1 and innings = $2 and seq <= $3 order by seq`,
@@ -47,4 +47,24 @@ export async function loadFacts(db: Db, matchId: string): Promise<{ facts: Facts
     previous,
   });
   return { facts, asOfSeq };
+}
+
+/** Everything the summary of one finished innings is built from. null if there is no such innings. */
+export async function loadSummaryInput(db: Db, matchId: string, innings: number): Promise<{ input: FactsInput; result: string | null; hasSummary: boolean } | null> {
+  const match = await getMatchRow(db, matchId);
+  if (!match) return null;
+  const inn = (
+    await db.query<{ batting_team: string; bowling_team: string; target: number | null; result: string | null; summary: unknown }>(
+      'select batting_team, bowling_team, target, result, summary from innings where match_id = $1 and number = $2', [matchId, innings])
+  ).rows[0];
+  if (!inn) return null;
+  const balls = await inningsBalls(db, matchId, innings, Number(match.last_seq));
+  return {
+    input: {
+      oversPerInnings: match.overs_per_innings, inningsInMatch: inn.target === null ? 1 : 2, battingTeam: inn.batting_team,
+      bowlingTeam: inn.bowling_team, target: inn.target, balls,
+    },
+    result: inn.result,
+    hasSummary: inn.summary !== null,
+  };
 }

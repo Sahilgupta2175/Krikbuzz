@@ -4,6 +4,7 @@ import { pool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { env } from '../../config/env.js';
 import { commentary } from '../ai/commentary.js';
+import { summaries } from '../ai/summary.service.js';
 import { leaderboard } from '../predictions/predictions.repo.js';
 import { settleOver } from '../predictions/predictions.service.js';
 import { hub } from '../realtime/hub.js';
@@ -62,7 +63,10 @@ export async function recordDelivery(matchId: string, step: Step, before: SimSta
 
   hub.publish(matchId, message.ball);
   // The line for this ball comes later, as its own message. It never holds the ball back.
-  if (env.COMMENTARY === 'on') commentary.enqueue(matchId, message.ball);
+  if (env.COMMENTARY === 'on') {
+    commentary.enqueue(matchId, message.ball);
+    if (step.inningsEnded) void summaries.generate(matchId, step.delivery.innings); // the recap of the innings that just ended
+  }
 
   // Push the new standings. The ball is already committed and published, so a failure here must not fail it.
   if (message.settled && message.settled.scored > 0) {
