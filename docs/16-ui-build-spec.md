@@ -488,6 +488,7 @@ It asks again when the browser says it is online, and every 10 s while the serve
 |---|---|
 | Unknown address | A large 0/1, "This page went for a duck.", **Back to matches** |
 | Unknown match | "Match not found", "It may have been removed, or the link is wrong.", **All matches** |
+| A bug in one section of a match | "This section stopped working.", "The score and the other sections still work.", **Load again**. The score, the section bar and the live connection carry on |
 | A bug in a page | "This page stopped working.", "The match goes on, and nothing you saved is lost.", **Load again** |
 
 ---
@@ -686,7 +687,6 @@ Overs, player figures, partnerships, the comparison and the headlines are all co
 
 | Gap | Effect | Fix |
 |---|---|---|
-| A crash in one section takes the whole page | A bug in Chat would hide the score until the page is loaded again | One `ErrorBoundary` around the section panel |
 | No sign of new chat messages on other sections | A fan has to open Chat to find out | A count in the section's name |
 | No test with a real screen reader | axe cannot judge how it sounds | Half an hour with TalkBack or NVDA |
 
@@ -725,6 +725,7 @@ Run it before the submission and again before the walkthrough. "Live link" means
 | Choose an old over while play goes on | Score and chase keep moving | Passed on the live link |
 | Network off for 10 s, then on | "Back online — catching up…", then "Caught up 5 balls", nothing missing | Passed on the live link: live again about a second after the network returned |
 | Short news arrives | Nothing on the page moves | Passed on the production build, on a phone, a tablet and a wide screen |
+| Chat, Board or Predict gets data it cannot read | Its own message, and the score keeps moving | Passed on the production build |
 | Network off, reload | Saved scorecard with its time, live again by itself | Passed on the live link |
 | Ask about the match and about one over | Facts match the squares | Passed on the live link |
 | Copy score | The match as it is now, and the link | Passed on the live link |

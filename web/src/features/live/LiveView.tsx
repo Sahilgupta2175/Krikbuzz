@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Banner } from '../../components/Banner';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { Page } from '../../components/Page';
 import { TabList, TabPanel, type TabDef } from '../../components/Tabs';
@@ -51,7 +52,8 @@ function Freshness() {
 }
 
 /** News that goes away by itself: "Caught up 5 balls", "You scored +10". It lies over the page and takes no room, so nothing moves. */
-function News() {
+function News({ matchId }: { matchId: string }) {
+  useScoredNotices(matchId);
   const notice = useLiveMatch((s) => s.notice);
   return (
     <div role="status" className="pointer-events-none sticky top-0 z-10 h-0">
@@ -64,7 +66,6 @@ export function LiveView({ match }: { match: MatchDetail }) {
   // Captured once when the page opens: later refetches of the match must not restart the connection
   const [since] = useState(() => Math.max(0, match.last_seq - WINDOW));
   useLiveFeed(match.id, since);
-  useScoredNotices(match.id);
   useSnapshotSaver(match);
 
   const failure = useLiveMatch((s) => s.failure);
@@ -110,36 +111,42 @@ export function LiveView({ match }: { match: MatchDetail }) {
         {/* Off the Live section the strip stays at the top, and the news hangs under it. On Live the news stays at the top by itself. */}
         <div className={tab === 'live' ? 'contents' : 'sticky top-0 z-10'}>
           <ChaseStrip current={current} withScore={tab !== 'live'} />
-          <News />
+          <ErrorBoundary around="extra" resetKey={match.id}>
+            <News matchId={match.id} />
+          </ErrorBoundary>
         </div>
         <div className="empty:hidden space-y-3 py-4">
           {failure && <Banner kind="error">{failure}</Banner>}
           {conn === 'offline' && <OfflineBanner state="offline" savedAt={asOf} />}
           {wasOffline && (conn === 'reconnecting' || conn === 'catching_up') && <OfflineBanner state="back" savedAt={asOf} />}
         </div>
-        {tab === 'live' && <SinceYouLeft match={match} onOpen={chooseOver} />}
         <TabPanel value={tab}>
-          {tab === 'scorecard' ? (
-            <Scorecard match={match} />
-          ) : tab === 'predict' ? (
-            <PredictPanel match={match} current={current} />
-          ) : tab === 'chat' ? (
-            <ChatPanel match={match} />
-          ) : tab === 'ask' ? (
-            <AskPanel match={match} />
-          ) : tab === 'board' ? (
-            <BoardPanel matchId={match.id} onPredict={() => open('predict')} />
-          ) : (
-            <LiveSection
-              match={match}
-              current={current}
-              onAsk={(ref) => open('ask', ref)}
-              onShare={(ref) => {
-                useChat.getState().attach(ref);
-                open('chat');
-              }}
-            />
-          )}
+          <ErrorBoundary around="section" resetKey={tab}>
+            {tab === 'scorecard' ? (
+              <Scorecard match={match} />
+            ) : tab === 'predict' ? (
+              <PredictPanel match={match} current={current} />
+            ) : tab === 'chat' ? (
+              <ChatPanel match={match} />
+            ) : tab === 'ask' ? (
+              <AskPanel match={match} />
+            ) : tab === 'board' ? (
+              <BoardPanel matchId={match.id} onPredict={() => open('predict')} />
+            ) : (
+              <>
+                <SinceYouLeft match={match} onOpen={chooseOver} />
+                <LiveSection
+                  match={match}
+                  current={current}
+                  onAsk={(ref) => open('ask', ref)}
+                  onShare={(ref) => {
+                    useChat.getState().attach(ref);
+                    open('chat');
+                  }}
+                />
+              </>
+            )}
+          </ErrorBoundary>
         </TabPanel>
       </main>
     </Page>
