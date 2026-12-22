@@ -1,0 +1,221 @@
+# Krikbuzz Live: architecture
+
+A live cricket match centre: a ball every 2 to 2.8 seconds, pushed to every fan over WebSocket, with over predictions, chat, AI commentary and "Ask the match", and a scorecard that still opens offline.
+
+This file describes the system **as built**. The planning documents in [`docs/`](docs/) record what was intended and why.
+
+## 1. The system
+
+```mermaid
+flowchart LR
+  FAN["Fan's browser<br/>React SPA + service worker"]
+  VERCEL["Vercel<br/>static files"]
+  subgraph RENDER["Render: one Node process"]
+    REST["REST API<br/>Express 5"]
+    HUB["WebSocket server + hub"]
+    SIM["Match simulator"]
+    AI["AI jobs<br/>commentary, summary, ask"]
+  end
+  PG[("PostgreSQL<br/>Supabase")]
+  LLM["LLM providers<br/>primary, fallback (optional)"]
+
+  FAN -- "page, JS, CSS" --> VERCEL
+  FAN -- "HTTPS /api" --> REST
+  HUB -- "WSS /ws" --> FAN
+  SIM -- "write first" --> PG
+  SIM -- "publish after commit" --> HUB
+  SIM -.-> AI
+  AI -.-> HUB
+  AI -.-> LLM
+  REST --> PG
+  HUB -- replay --> PG
+  AI --> PG
+```
+
+- **Frontend:** static React 19 + Vite + Tailwind build. It holds no secrets.
+- **Backend:** one long-running Node 24 process, because WebSockets and the simulator need one. A modular monolith: REST, WebSocket hub, simulator and AI jobs share it.
+- **Database:** PostgreSQL is the only source of truth. Its constraints enforce the rules that matter.
+- **LLM:** optional. With no keys, every AI feature answers from code and templates.
+
+## 2. Where to look
+
+| Concern | File |
+|---|---|
+| Store a ball, then publish it | [`api/src/modules/matches/balls.service.ts`](api/src/modules/matches/balls.service.ts) |
+| Reconnect replay | [`api/src/modules/realtime/replay.ts`](api/src/modules/realtime/replay.ts) |
+| WebSocket limits and heartbeat | [`api/src/modules/realtime/ws-server.ts`](api/src/modules/realtime/ws-server.ts) |
+| Cricket simulator (pure, seeded) | [`api/src/modules/simulator/engine.ts`](api/src/modules/simulator/engine.ts), [`runner.ts`](api/src/modules/simulator/runner.ts) |
+| Prediction lock and scoring | [`api/src/modules/predictions/`](api/src/modules/predictions/) |
+| AI facts, number guard, call budget | [`api/src/modules/ai/`](api/src/modules/ai/) |
+| Chat limit and moderation | [`api/src/modules/chat/`](api/src/modules/chat/) |
+| Browser side of reconnect | [`web/src/lib/live-client.ts`](web/src/lib/live-client.ts) |
+| Offline | [`web/sw/sw.js`](web/sw/sw.js), [`web/src/lib/offline-snapshot.ts`](web/src/lib/offline-snapshot.ts) |
+
+Backend code is layered routes, then services, then repositories (plain SQL through `pg`). The simulator engine, scoreboard, buckets, rate limiter, AI facts and number guard do no I/O, so they are tested directly.
+
+## 3. The ball pipeline
+
+```mermaid
+sequenceDiagram
+  participant S as Runner
+  participant DB as PostgreSQL
+  participant H as Hub
+  participant F as Fans
+  participant A as AI jobs
+  S->>DB: BEGIN
+  S->>DB: take next seq, save simulator state
+  S->>DB: insert ball, close innings if it ended
+  S->>DB: score predictions if the over or innings ended
+  S->>DB: COMMIT
+  S->>H: publish ball
+  H->>F: one JSON string, shared by every fan
+  S-->>A: queue commentary (does not wait)
+  A-->>F: commentary, as a later message
+```
+
+The order is the guarantee:
+
+- **A fan never sees a ball that is not stored.** Publishing happens only after `COMMIT`.
+- **`seq` has no gaps.** It is a counter on the match row, bumped in the same transaction as the insert, so a rollback returns the number.
+- **A ball and its points commit together**, or neither does.
+- **AI never delays a ball.** Commentary and summaries run afterwards and arrive as separate messages.
+- **A restart continues the match.** The simulator state is saved with every ball. The next delivery is scheduled after the write finishes, minus the time it took.
+
+## 4. Reconnect without gaps
+
+The client connects to `/ws?matchId=demo&since=<last seq it has>`. For each connection the server:
+
+1. subscribes to live messages **first** and holds them in a buffer;
+2. sends every stored ball with `seq > since`, in order;
+3. flushes the buffer, skipping any ball already sent;
+4. sends `replay_complete` and goes live.
+
+Subscribing before the query closes the window where a ball lands between the query and the subscription. Skipping by `seq` removes the duplicate that would otherwise appear. Steps 3 and 4 run with no `await` between them.
+
+The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead.
+
+## 5. Features
+
+### Predictions
+A fan picks a runs bucket (`0-5`, `6-10`, `11+`) for an over that has not started. The request takes `FOR SHARE` on the match row, which storing a ball must update, so PostgreSQL orders the two: the prediction commits first, or it waits, sees the ball and is refused (`409 OVER_LOCKED`). A unique constraint allows one prediction per fan per over. Scoring is 10 for the right bucket and 3 for an adjacent one. It only touches open rows, so running it twice changes nothing.
+
+### Chat
+Checks run in a fixed order: match exists, rate limit (5 messages per rolling 10 seconds, `429`), moderation (`422`), store, broadcast. Moderation is a word list, then a cache, then an LLM with a 1.5 s limit. If the LLM is missing or fails, the word list decides, so chat keeps working. Blocked text is never stored or logged.
+
+### AI: facts first, words second
+The model never does the cricket maths.
+
+- **Ask the match:** code computes a fact sheet from stored balls. The model only phrases it, within 4 s. Out-of-scope questions are refused without calling it.
+- **Commentary:** the model sees one ball's fields. **Innings summary:** code picks three highlights and the model rewords them.
+- **Number guard:** output containing a number that is not in the facts is thrown away. It also has to pass the word list.
+- **Fallback:** on any failure a deterministic answer or template is used (or the fixed refusal).
+- **Budget:** moderation and Ask are always served; commentary only gets the spare calls, and only while fans are watching. A provider that fails three times, or returns `429`, is skipped for a while.
+
+### Offline
+A hand-written service worker precaches the app shell and static files from its own origin. It never touches the API or the WebSocket. The last scorecard of each match (newest 12 balls) and the match list are kept in `localStorage`. They are shown with "You're offline" and the time they were saved, and the page goes live again by itself.
+
+## 6. Data model
+
+```mermaid
+erDiagram
+  users ||--o{ predictions : "makes"
+  users ||--o{ chat_messages : "writes"
+  matches ||--o{ innings : "has"
+  innings ||--o{ balls : "has"
+  matches ||--o{ predictions : "on"
+  matches ||--o{ chat_messages : "in"
+
+  users {
+    uuid id PK
+    text email UK
+    text password_hash
+    text role "fan or admin"
+  }
+  matches {
+    text id PK
+    text status
+    bool is_demo
+    bigint last_seq "seq allocator"
+    jsonb sim_state "resume point"
+  }
+  innings {
+    text match_id PK
+    int number PK
+    int target
+    jsonb summary
+  }
+  balls {
+    text match_id PK
+    bigint seq PK
+    int over_no
+    bool legal
+    smallint runs_bat
+    smallint extras
+    bool wicket
+    text commentary
+  }
+  predictions {
+    uuid user_id
+    int innings
+    int over_no
+    text bucket
+    smallint points
+    text status "open, scored, void"
+  }
+  chat_messages {
+    bigint id PK
+    uuid user_id
+    text text
+    text moderation
+  }
+```
+
+The database refuses impossible rows: a wide or no-ball marked legal, a wicket without a dismissal, two predictions for one over, points on an unscored prediction. Migrations are in [`api/migrations/`](api/migrations/) and run at boot.
+
+**Retention:** the demo never ends, so every 10 minutes it is pruned to the current innings and the three before it. Chat is kept for 48 hours.
+
+## 7. Security
+
+- Passwords: bcrypt, cost 12. Login gives the same error and takes similar time for an unknown email.
+- Sessions: JWT, HS256 pinned, 24 h. Signup can only create fans. Admin routes check the role on the server.
+- Input: every body is validated with zod and capped at 10 KB. SQL is parameterised.
+- Rate limits on signup, login, predictions, chat, Ask and simulate.
+- WebSocket is read-only, with per-IP and total connection caps, a heartbeat, and slow clients dropped.
+- Helmet and a CORS allow-list on the API; a Content Security Policy on the site.
+- CI scans the full git history for secrets and the web build for key-shaped strings.
+
+## 8. When things fail
+
+| Failure | What happens |
+|---|---|
+| Fan's network drops | Reconnect and replay from `since` |
+| API restarts or deploys | Sockets close with `1001`, clients reconnect and replay, the simulator resumes from saved state (see the known issue below) |
+| Database write fails | Transaction rolls back, the same ball is retried on the next tick |
+| LLM slow, down or out of quota | Template or computed answer; the feed is unaffected |
+| Fan goes offline | Saved scorecard with its time |
+
+## 9. Trade-offs and limits
+
+| Choice | Why | Cost |
+|---|---|---|
+| One API process | Simplest thing that meets 50 fans | Hub, rate limits, caches and AI budget live in memory. No horizontal scaling without a shared pub/sub and limiter (Redis, not built) |
+| Native `ws`, no Socket.IO | Contract is a plain WebSocket; replay is ours to prove | Reconnect logic is written by hand |
+| Plain SQL, no ORM | The locking and window queries are the interesting part | More hand-written mapping |
+| Simulated match | No licensed live feed | Not real cricket data |
+| Token in `localStorage` | The API returns a bearer token in JSON | Readable by script if the site had an XSS hole; the CSP limits that |
+| `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate |
+| Replay only covers stored balls | Bounded storage | A very old `since` replays from the oldest ball kept |
+
+### Known issue: two processes must not share a database
+The simulator keeps its match state in memory and saves it with each ball. **Two processes running it against one database produce duplicate balls and an inflated score** for that innings. `seq` stays unique, so replay still works. This can happen:
+
+- during a Render deploy, which keeps the old instance running until 60 seconds after traffic moves to the new one ([Render docs](https://render.com/docs/deploys)), while the new instance starts its own simulator at boot;
+- if a local `npm run dev` points at the production database.
+
+It was reproduced with two runners on one match. It is not fixed yet; the fix is to let only one process drive a match, decided in the database.
+
+## 10. Checks
+
+- Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. CI runs lint, type check, tests and build on every push to `main`.
+- [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine; it says nothing about internet or hosted-database delay.
+- Not verified: the AI features against a real LLM key, and these measurements against a hosted deployment.
