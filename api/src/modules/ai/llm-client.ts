@@ -3,6 +3,7 @@
 // returns null on any failure: callers always have a deterministic fallback and never wait on the LLM.
 import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
+import { LlmBudget } from './budget.js';
 
 export type Provider = { name: string; baseUrl: string; apiKey: string; model: string };
 
@@ -23,6 +24,14 @@ export type LlmClient = {
   complete(o: CompleteOptions): Promise<string | null>;
 };
 
+// Every call is counted here, so commentary can see how much of the minute moderation and Ask have used
+export const llmBudget = new LlmBudget({
+  maxRpm: env.LLM_MAX_RPM,
+  reserveRpm: env.LLM_RESERVE_RPM,
+  commentaryPerMin: env.LLM_COMMENTARY_PER_MIN,
+  maxPerDay: env.LLM_MAX_PER_DAY,
+});
+
 const FAILURES_TO_OPEN = 3;
 const OPEN_FOR_MS = 60_000;
 
@@ -41,6 +50,7 @@ export function createLlmClient(
     if (now() < state.openUntil) return null;
 
     const started = now();
+    llmBudget.record(o.purpose);
     let outcome = 'ok';
     try {
       const res = await fetchFn(`${p.baseUrl.replace(/\/$/, '')}/chat/completions`, {

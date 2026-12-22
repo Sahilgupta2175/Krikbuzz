@@ -2,6 +2,8 @@ import { tx } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
 import { pool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
+import { env } from '../../config/env.js';
+import { commentary } from '../ai/commentary.js';
 import { leaderboard } from '../predictions/predictions.repo.js';
 import { settleOver } from '../predictions/predictions.service.js';
 import { hub } from '../realtime/hub.js';
@@ -59,6 +61,8 @@ export async function recordDelivery(matchId: string, step: Step, before: SimSta
   });
 
   hub.publish(matchId, message.ball);
+  // The line for this ball comes later, as its own message. It never holds the ball back.
+  if (env.COMMENTARY === 'on') commentary.enqueue(matchId, message.ball);
 
   // Push the new standings. The ball is already committed and published, so a failure here must not fail it.
   if (message.settled && message.settled.scored > 0) {
