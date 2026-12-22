@@ -40,7 +40,7 @@ export function Feed({ reviewing }: { reviewing?: Over }) {
     return ready ? (
       <EmptyState title="Waiting for the first ball." hint="Every delivery appears here the moment it is bowled." />
     ) : (
-      <div aria-busy="true" aria-label="Loading the ball-by-ball feed" className="space-y-2 pt-7">
+      <div role="group" aria-busy="true" aria-label="Loading the ball-by-ball feed" className="space-y-2 pt-7">
         {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-14 w-full" />
         ))}

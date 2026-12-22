@@ -35,6 +35,27 @@ describe('accessibility (M7)', () => {
     expect(await violationsIn(container)).toEqual([]);
   });
 
+  it.each([
+    ['/', 'Loading matches'],
+    ['/match/demo', 'Loading the match'],
+    ['/match/demo', 'Loading the ball-by-ball feed'],
+    ['/match/demo?tab=chat', 'Loading the chat'],
+    ['/match/demo?tab=board', 'Loading the leaderboard'],
+  ])('%s while "%s" has no axe violations', async (path, label) => {
+    const never = () => new Promise<object>(() => undefined);
+    mockApi({
+      '/api/matches': never,
+      '/api/matches/demo': () => (label === 'Loading the match' ? never() : { match: detail() }),
+      '/api/matches/demo/balls': never,
+      '/api/matches/demo/chat': never,
+      '/api/matches/demo/leaderboard': never,
+      '/api/health': () => ({ status: 'ok' }),
+    });
+    const { container } = renderAt(path);
+    await screen.findByLabelText(label);
+    expect(await violationsIn(container)).toEqual([]);
+  });
+
   it('the offline scorecard page has no axe violations', async () => {
     saveMatchSnapshot(detail(), [makeBall(1), makeBall(2, { runs_bat: 4 }), makeBall(3, { wicket: true, dismissal: 'caught', runs_bat: 0 })], new Date(2026, 11, 22, 20, 14).getTime());
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
