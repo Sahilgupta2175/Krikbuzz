@@ -198,7 +198,7 @@ Both families are open source (SIL OFL) and self-hosted, so there is no font req
 | Solid blocks | One per page: the green chase strip |
 | Touch targets | At least 44 px tall (`btn`, `field`, `tap`). Predict buckets 96 px. Phone sections 56 px |
 | Hatching | Pale diagonal lines mean **"nothing here yet"**: balls and overs to come, and content still loading |
-| Layers | Chase strip 10, section bar 20, copy fallback 30, skip link 50 |
+| Layers | Chase strip and short news 10, section bar 20, copy fallback 30, skip link 50 |
 
 ### 5.4 Illustration and icons
 
@@ -287,6 +287,8 @@ The page keeps at most 600 balls, 200 chat messages and 30 answers, so it can st
 | `innings_start` | Nothing by itself: the first ball of a new innings makes the page read the match again |
 | `error` | An unknown match: "This match does not exist." |
 | Any other type | Ignored, so the server can add messages without breaking old pages |
+
+Short news ("Caught up 12 balls", "You scored +10") hangs over the page as a small sage tag under the green strip, or at the top of the screen once the strip has scrolled away. It takes no room, so nothing moves, and taps go through it. Offline and error notes stay in the page: they last, so they must not cover anything.
 
 ### 6.3 Connection states
 
@@ -684,7 +686,6 @@ Overs, player figures, partnerships, the comparison and the headlines are all co
 
 | Gap | Effect | Fix |
 |---|---|---|
-| Short news ("Caught up 12 balls", "You scored +10") appears **in the page** | Everything below moves down by 35 px or more, then back up after 4 to 6 s | Show it over the page, under the green strip |
 | A crash in one section takes the whole page | A bug in Chat would hide the score until the page is loaded again | One `ErrorBoundary` around the section panel |
 | No sign of new chat messages on other sections | A fan has to open Chat to find out | A count in the section's name |
 | No test with a real screen reader | axe cannot judge how it sounds | Half an hour with TalkBack or NVDA |
@@ -702,7 +703,7 @@ These were in the first version of this spec. Each was weighed again for the sco
 | Icons in the section bar | Six short words are clearer than six icons |
 | Medals and rank arrows on the board | Decoration. The rank and the points already say it |
 | Glows and badges for 4, 6 and W | The squares and the over headline say it without covering the score |
-| Pop-up messages for everything | See the first gap above: only short news needs them |
+| Pop-up messages for everything | Only short news that goes away by itself lies over the page (§6.2) |
 
 ### 14.3 Optional bonuses
 
@@ -723,6 +724,7 @@ Run it before the submission and again before the walkthrough. "Live link" means
 | Load, with a processor four times slower | Main content under 2.5 s, layout shift under 0.1, first JavaScript under 200 kB compressed | 272 ms or less, 0.008 or less, 125 kB. Local server, so without network time |
 | Choose an old over while play goes on | Score and chase keep moving | Passed on the live link |
 | Network off for 10 s, then on | "Back online — catching up…", then "Caught up 5 balls", nothing missing | Passed on the live link: live again about a second after the network returned |
+| Short news arrives | Nothing on the page moves | Passed on the production build, on a phone, a tablet and a wide screen |
 | Network off, reload | Saved scorecard with its time, live again by itself | Passed on the live link |
 | Ask about the match and about one over | Facts match the squares | Passed on the live link |
 | Copy score | The match as it is now, and the link | Passed on the live link |

@@ -128,6 +128,7 @@ describe('Match centre (S2)', () => {
     await open();
     for (const s of [1, 2, 3]) await send(makeBall(s));
     await replayComplete(3);
+    const regions = screen.getAllByRole('status');
 
     await act(async () => FakeSocket.last.drop());
     expect(within(connection()).getByText('Reconnecting…')).toBeTruthy();
@@ -142,7 +143,8 @@ describe('Match centre (S2)', () => {
     await replayComplete(5);
 
     expect(within(connection()).getByText('Live')).toBeTruthy();
-    expect(await screen.findByText('Caught up 2 balls')).toBeTruthy();
+    const news = await screen.findByText('Caught up 2 balls');
+    expect(regions.some((r) => r.contains(news))).toBe(true); // a region that was already there is read out reliably
     expect(within(feed()).getAllByRole('listitem')).toHaveLength(5); // nothing lost, nothing repeated
   });
 
