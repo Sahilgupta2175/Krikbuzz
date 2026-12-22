@@ -184,9 +184,8 @@ describe('losing the connection while the page is open', () => {
     expect(await screen.findByText(`You're offline — showing scorecard saved at ${lastUpdate}.`)).toBeTruthy();
     expect(screen.getByText('Offline')).toBeTruthy();
 
-    // the socket closes, the network comes back and the page connects again
+    // the network comes back and the page connects again, without waiting for the old socket to report a close
     setOnline(true);
-    await act(async () => FakeSocket.last.drop());
     await act(async () => void window.dispatchEvent(new Event('online')));
     expect(await screen.findByText('Back online — catching up…')).toBeTruthy();
     expect(screen.queryByText(/You're offline/)).toBeNull();
