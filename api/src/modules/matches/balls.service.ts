@@ -1,5 +1,9 @@
 import { tx } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
+import { pool } from '../../db/pool.js';
+import { logger } from '../../lib/logger.js';
+import { leaderboard } from '../predictions/predictions.repo.js';
+import { settleOver } from '../predictions/predictions.service.js';
 import { hub } from '../realtime/hub.js';
 import { inningsInfo, matchTeams, type SimState, type Step } from '../simulator/engine.js';
 import { ballsSince, insertBall } from './balls.repo.js';
@@ -44,10 +48,29 @@ export async function recordDelivery(matchId: string, step: Step, before: SimSta
       await client.query(`update matches set status = 'completed' where id = $1`, [matchId]);
     }
 
+    // The 6th legal ball completes an over, and an innings can also end mid-over: score the predictions
+    // in this same transaction so the ball and its points commit together or not at all
+    const d = step.delivery;
+    const overComplete = d.legal && d.ball_in_over === 6;
+    const settled = overComplete || step.inningsEnded ? await settleOver(client, matchId, d.innings, d.over_no, step.inningsEnded) : null;
+
     const [stored] = await ballsSince(client, matchId, seq - 1, 1);
-    return stored as BallMessage;
+    return { ball: stored as BallMessage, settled };
   });
 
-  hub.publish(matchId, message);
-  return message;
+  hub.publish(matchId, message.ball);
+
+  // Push the new standings. The ball is already committed and published, so a failure here must not fail it.
+  if (message.settled && message.settled.scored > 0) {
+    try {
+      const top = await leaderboard(pool, matchId, 10);
+      hub.publish(matchId, {
+        type: 'leaderboard', match_id: matchId, innings: step.delivery.innings, over: step.delivery.over_no,
+        actual_runs: message.settled.actualRuns, leaderboard: top,
+      });
+    } catch (err) {
+      logger.error({ err, match_id: matchId }, 'leaderboard push failed');
+    }
+  }
+  return message.ball;
 }
