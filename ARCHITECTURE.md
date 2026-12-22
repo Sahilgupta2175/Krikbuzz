@@ -76,7 +76,7 @@ The order is the guarantee:
 - **A fan never sees a ball that is not stored.** Publishing happens only after the write has committed.
 - **`seq` has no gaps.** It is a counter on the match row, bumped in the same statement as the insert, so a failure returns the number.
 - **A ball and its points commit together**, or neither does.
-- **Delay does not grow with the distance to the database.** The whole write is one SQL function, [`record_ball`](api/migrations/005_record_ball.sql), on a connection of its own, so it never waits behind fans' replays.
+- **Distance to the database is paid once per ball, not once per statement.** The whole write is one SQL function, [`record_ball`](api/migrations/005_record_ball.sql), on a connection of its own, so it never waits behind fans' replays.
 - **AI never delays a ball.** Commentary and summaries run afterwards and arrive as separate messages.
 - **A restart continues the match.** The simulator state is saved with every ball. The next delivery is scheduled after the write finishes, minus the time it took.
 
@@ -223,4 +223,5 @@ While following, fans see a ball about half a second later than the driver's fan
 - Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. CI runs lint, type check, tests and build on every push to `main`.
 - [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
 - [The same test with a slow database](docs/reports/load-2026-12-22-slow-db.md) (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
-- Not verified: the AI features against a real LLM key, and these measurements against a hosted deployment.
+- [The same test against the live API](docs/reports/load-2026-12-22-live.md) (Render in Singapore, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
+- Not verified: the AI features against a real LLM key.
