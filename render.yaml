@@ -29,6 +29,9 @@ services:
       # Supabase "Session pooler" connection string (keep it secret, never commit it)
       - key: DATABASE_URL
         sync: false
+      # Supabase's pooler cert chain isn't in Node's CA store; encrypt but skip verification.
+      - key: DATABASE_SSL
+        value: no-verify
       # Render creates a random 256-bit secret once. Rotating it logs everyone out.
       - key: JWT_SECRET
         generateValue: true
