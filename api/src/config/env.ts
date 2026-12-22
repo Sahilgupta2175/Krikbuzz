@@ -33,6 +33,13 @@ const EnvSchema = z.object({
   LLM_FALLBACK_BASE_URL: optional(z.url()),
   LLM_FALLBACK_API_KEY: optional(z.string().min(8)),
   LLM_FALLBACK_MODEL: optional(z.string().min(1)),
+  // Free-tier budget (docs/12 section 2.1). Commentary gets what is left after moderation and Ask are served.
+  LLM_MAX_RPM: z.coerce.number().int().min(1).default(25),
+  LLM_RESERVE_RPM: z.coerce.number().int().min(0).default(8),
+  LLM_COMMENTARY_PER_MIN: z.coerce.number().int().min(0).default(10),
+  LLM_MAX_PER_DAY: z.coerce.number().int().min(1).default(8000),
+  // Per-ball commentary (LLM when budget allows, template otherwise). Off = no commentary at all.
+  COMMENTARY: z.enum(['on', 'off']).default('on'),
 
   // The brief needs at least one ball every 3 seconds, so the ceiling is a hard 3000 ms
   SIM_BALL_MIN_MS: z.coerce.number().int().min(100).default(2000),

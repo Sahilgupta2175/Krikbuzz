@@ -22,13 +22,17 @@ const EXACT_RE = new RegExp(`^(?:${EXACT.map(letters).join('|')})(?:s|ed|er|ing)
 // Innocent words that happen to start with an abusive stem
 const ALLOW = /^(?:shi+takes?)$/;
 
-// "f*ck" and "f@ck": a symbol standing in for a letter. A token with symbols matches a word of the same length.
+// "f*ck", "f@ck" and "f*cking": a symbol standing in for a letter. A token with symbols is compared with each
+// word letter by letter, a symbol matching anything. Strong words match as a prefix (like STRONG_RE, so
+// "f*cking" is caught); the short exact words must be the same length.
 const SYMBOLS = '*@#$%&!';
-const SAME_SHAPE = [...STRONG, ...EXACT];
+function shapeMatches(clean: string[], w: string): boolean {
+  return clean.length >= w.length && [...w].every((ch, i) => SYMBOLS.includes(clean[i] as string) || clean[i] === ch);
+}
 function wildcardHit(token: string): boolean {
   if (![...token].some((c) => SYMBOLS.includes(c))) return false;
   const clean = [...token].filter((c) => SYMBOLS.includes(c) || /[\p{L}\p{N}]/u.test(c));
-  return SAME_SHAPE.some((w) => w.length === clean.length && clean.every((c, i) => SYMBOLS.includes(c) || c === w[i]));
+  return STRONG.some((w) => shapeMatches(clean, w)) || EXACT.some((w) => clean.length === w.length && shapeMatches(clean, w));
 }
 
 const THREAT_RE = /\b(?:kill|murder|rape|hurt|beat)\s+(?:you|yourself|him|her|them|u)\b|\bkys\b|\bi\s+will\s+(?:kill|find)\b/;

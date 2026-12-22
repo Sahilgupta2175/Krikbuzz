@@ -7,6 +7,7 @@ describe('wordlist moderation: what it blocks', () => {
   it.each([
     'fuck you', 'FUCK', 'what the f*ck', 'f@ck this', 'fuuuuuck', 'f u c k', 'f.u.c.k', 'sh1t umpire', 'you are a bitch', 'bastards!',
     'BHENCHOD', 'madarchod umpire', 'chutiya hai ye', 'gandu bowler', 'motherfucker', 'what an asshole', 'ass', 'you dick', 'fuckoff',
+    'f*cking umpire', 'sh*tty bowling', 'f@cked', 'b!tch',
   ])('abuse: %j', (t) => expect(wordlistVerdict(t)).toEqual({ blocked: true, reason: 'abuse' }));
 
   it.each(['kill yourself', 'I will kill you', 'kys', 'i will find you', 'rape him'])('threat: %j', (t) =>
@@ -22,6 +23,7 @@ describe('wordlist moderation: what it must allow (football chat is passionate, 
     'ye over kamaal tha', 'kya shot hai', 'Mumbai ki jeet pakki', 'प्रिया ज़िंदाबाद', '🏏🔥🔥', 'Come on Delhi!!!', 'wide ball again??', 'we need 11+ this over',
     '455 for 3 is huge', '5 runs off 4 balls', 'scoring at 8.5 an over', 'a classic innings', 'passing the strike nicely', 'the assassin of the pitch',
     'cocktail party', 'Scunthorpe', 'shiitake', 'Dixit scored 50', 'bass guitar', 'assistant coach', 'assess the pitch', 'dickens novel', 'hello. how are you?',
+    'what a *great* shot', '**Run rate** is 8.5', 'a *classic* knock', 'rate = 8.5*2', 'pass*ing',
   ])('%j', (t) => expect(blocked(t)).toBe(false));
 
   it('does not turn plain numbers into letters', () => {
