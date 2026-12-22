@@ -11,7 +11,7 @@ const Rate = ({ label, value }: { label: string; value: number }) => (
 );
 
 // The one solid block on the page: what the batting side needs, in a sentence. On the sections without the big
-// score (`withScore`) it carries the score too and stays at the top, so the match is never out of sight.
+// score (`withScore`) it carries the score too, and the page keeps it at the top, so the match is never out of sight.
 export function ChaseStrip({ current, withScore = false }: { current: Current; withScore?: boolean }) {
   const conn = useLiveMatch((s) => s.conn);
   const { score, batting, result } = current;
@@ -20,7 +20,7 @@ export function ChaseStrip({ current, withScore = false }: { current: Current; w
   return (
     <section
       aria-label={score?.target ? 'The chase' : 'The innings so far'}
-      className={`on-ink bg-ink px-3 pt-[13px] pb-3 text-paper sm:px-4 tab:flex tab:items-center tab:justify-between tab:gap-[18px] tab:px-5 tab:py-[18px] desk:px-7 desk:py-5 ${withScore ? 'sticky top-0 z-10' : ''}`}
+      className="on-ink bg-ink px-3 pt-[13px] pb-3 text-paper sm:px-4 tab:flex tab:items-center tab:justify-between tab:gap-[18px] tab:px-5 tab:py-[18px] desk:px-7 desk:py-5"
     >
       {withScore && (
         <div className="flex items-baseline justify-between gap-4 max-tab:mb-1.5 tab:border-r tab:border-[#66877d] tab:pr-[18px] desk:pr-7">

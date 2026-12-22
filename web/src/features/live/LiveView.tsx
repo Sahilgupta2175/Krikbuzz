@@ -50,6 +50,16 @@ function Freshness() {
   );
 }
 
+/** News that goes away by itself: "Caught up 5 balls", "You scored +10". It lies over the page and takes no room, so nothing moves. */
+function News() {
+  const notice = useLiveMatch((s) => s.notice);
+  return (
+    <div role="status" className="pointer-events-none sticky top-0 z-10 h-0">
+      {notice && <p className="mx-auto w-fit max-w-full animate-fade border border-t-0 border-ink bg-sage px-3 py-1 text-sm font-bold tabular-nums">{notice}</p>}
+    </div>
+  );
+}
+
 export function LiveView({ match }: { match: MatchDetail }) {
   // Captured once when the page opens: later refetches of the match must not restart the connection
   const [since] = useState(() => Math.max(0, match.last_seq - WINDOW));
@@ -57,7 +67,6 @@ export function LiveView({ match }: { match: MatchDetail }) {
   useScoredNotices(match.id);
   useSnapshotSaver(match);
 
-  const notice = useLiveMatch((s) => s.notice);
   const failure = useLiveMatch((s) => s.failure);
   const announcement = useLiveMatch((s) => s.announcement);
   const conn = useLiveMatch((s) => s.conn);
@@ -98,12 +107,15 @@ export function LiveView({ match }: { match: MatchDetail }) {
       </div>
       <main id="main" tabIndex={-1} className="outline-none">
         {tab === 'live' && <ScoreHero match={match} current={current} />}
-        <ChaseStrip current={current} withScore={tab !== 'live'} />
+        {/* Off the Live section the strip stays at the top, and the news hangs under it. On Live the news stays at the top by itself. */}
+        <div className={tab === 'live' ? 'contents' : 'sticky top-0 z-10'}>
+          <ChaseStrip current={current} withScore={tab !== 'live'} />
+          <News />
+        </div>
         <div className="empty:hidden space-y-3 py-4">
           {failure && <Banner kind="error">{failure}</Banner>}
           {conn === 'offline' && <OfflineBanner state="offline" savedAt={asOf} />}
           {wasOffline && (conn === 'reconnecting' || conn === 'catching_up') && <OfflineBanner state="back" savedAt={asOf} />}
-          {notice && <Banner kind="info">{notice}</Banner>}
         </div>
         {tab === 'live' && <SinceYouLeft match={match} onOpen={chooseOver} />}
         <TabPanel value={tab}>
