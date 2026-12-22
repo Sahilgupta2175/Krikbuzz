@@ -97,3 +97,13 @@ export type ChatMessage = { id: number; match_id: string; user: { id: string; na
 // POST /api/matches/:id/ask. `facts_used` are the figures the answer was built from, shown as chips.
 export type FactChip = { key: string; label: string; value: string };
 export type AskAnswer = { answer: string; refused: boolean; facts_used: FactChip[]; as_of_seq: number };
+
+// GET /api/status, and what POST /api/matches/:id/simulate returns. Only the admin page uses them.
+export type ServerStatus = {
+  db: boolean;
+  uptime_s: number;
+  ws_clients: number;
+  version: string;
+  simulator: Record<string, { running: boolean; finished: boolean; last_ball_age_ms: number | null }>;
+};
+export type SimResult = { match_id: string; status: 'running' | 'paused' | 'completed'; last_seq: number; balls_added: number };

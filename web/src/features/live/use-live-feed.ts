@@ -9,8 +9,11 @@ import type { Ball, ChatMessage, MatchDetail } from '../../types/api';
 
 const PING_EVERY_MS = 20_000;
 const NOTICE_MS = 4000;
+const HISTORY_WITHIN_MS = 5000; // a slow history request must not hold up the live connection
 
-// Connects the store to the live WebSocket for as long as the match page is open.
+// Keeps the store live for as long as the match page is open. The history the over chart and the scorecard need
+// comes over REST first (compressed, one response); the WebSocket then carries on from its last ball. If that
+// request fails, the socket replays the history instead, so nothing depends on it.
 export function useLiveFeed(matchId: string, since: number): void {
   const queryClient = useQueryClient();
 
@@ -25,20 +28,36 @@ export function useLiveFeed(matchId: string, since: number): void {
       measurePing().then(store.setPing, () => store.setPing(null));
     };
 
-    const client = new LiveClient({
+    const apply = (balls: Ball[]) => {
+      const last = balls.at(-1);
+      if (!last) return;
+      store.applyBall(...balls);
+      // A new innings started: re-read the match so the header shows the right batting team
+      const known = queryClient.getQueryData<MatchDetail>(['match', matchId]);
+      if (known && !known.innings.some((i) => i.number === last.innings)) {
+        void queryClient.invalidateQueries({ queryKey: ['match', matchId] });
+      }
+    };
+    const fetchBalls = (after: number, signal?: AbortSignal) =>
+      apiGet<{ balls: Ball[] }>(`/api/matches/${encodeURIComponent(matchId)}/balls?since=${after}`, signal).then((r) => r.balls);
+
+    // Balls that arrive before the connection is live again are a replay: held back and applied together
+    let live = false;
+    let held: Ball[] = [];
+
+    const connect = (from: number) => new LiveClient({
       matchId,
-      since,
+      since: from,
       wsUrl,
-      fetchBalls: (after) => apiGet<{ balls: Ball[] }>(`/api/matches/${encodeURIComponent(matchId)}/balls?since=${after}`).then((r) => r.balls),
+      fetchBalls,
       onBall: (ball) => {
-        store.applyBall(ball);
-        // A new innings started: re-read the match so the header shows the right batting team
-        const known = queryClient.getQueryData<MatchDetail>(['match', matchId]);
-        if (known && !known.innings.some((i) => i.number === ball.innings)) {
-          void queryClient.invalidateQueries({ queryKey: ['match', matchId] });
-        }
+        if (live) apply([ball]);
+        else held.push(ball);
       },
       onState: (state, detail) => {
+        live = state === 'live';
+        apply(held);
+        held = [];
         if (state === 'failed') {
           store.fail(detail?.code === 4404 ? 'This match does not exist.' : 'The live connection was refused.');
         } else {
@@ -63,16 +82,32 @@ export function useLiveFeed(matchId: string, since: number): void {
         noticeTimer = setTimeout(() => store.setNotice(null), NOTICE_MS);
       },
     });
-    client.start();
+
+    let client: LiveClient | undefined;
+    let left = false;
+    const history = new AbortController();
+    const tooSlow = setTimeout(() => history.abort(), HISTORY_WITHIN_MS);
+    void fetchBalls(since, history.signal)
+      .catch(() => [])
+      .then((balls) => {
+        clearTimeout(tooSlow);
+        if (left) return;
+        apply(balls);
+        client = connect(balls.at(-1)?.seq ?? since);
+        client.start();
+      });
 
     const pingTimer = setInterval(ping, PING_EVERY_MS);
-    const goOnline = () => client.reconnectNow();
-    const goOffline = () => client.notifyOffline();
+    const goOnline = () => client?.reconnectNow();
+    const goOffline = () => client?.notifyOffline();
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
 
     return () => {
-      client.close();
+      left = true;
+      clearTimeout(tooSlow);
+      history.abort();
+      client?.close();
       clearInterval(pingTimer);
       clearTimeout(noticeTimer);
       window.removeEventListener('online', goOnline);

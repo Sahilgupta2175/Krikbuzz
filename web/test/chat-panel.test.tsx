@@ -26,7 +26,7 @@ function api() {
 const box = () => screen.getByLabelText('Message') as HTMLInputElement;
 const sendButton = () => screen.getByRole('button', { name: /^(Send|Sending…|Wait \d+s)$/ }) as HTMLButtonElement;
 const log = () => screen.getByRole('log', { name: 'Chat messages' });
-const texts = () => within(log()).queryAllByRole('listitem').map((li) => [...li.querySelectorAll('p')].map((p) => p.textContent).join(' | '));
+const texts = () => within(log()).queryAllByRole('listitem').map((li) => `${li.querySelector('strong')?.textContent} | ${li.querySelector('p:last-child')?.textContent}`);
 const pushChat = (m: ChatMessage) => send({ type: 'chat', match_id: 'demo', message: m });
 
 beforeEach(() => {
@@ -47,8 +47,8 @@ async function open(loggedIn = true) {
 describe('Chat tab (S5)', () => {
   it('shows a loading skeleton, then the empty state', async () => {
     await open();
-    expect(await screen.findByText('No chat yet')).toBeTruthy();
-    expect(screen.getByText('Say hi 👋')).toBeTruthy();
+    expect(await screen.findByText('No one has said a word yet.')).toBeTruthy();
+    expect(screen.getByText('Start with the last over.')).toBeTruthy();
   });
 
   it('lists history oldest to newest with names, as plain text', async () => {
@@ -68,10 +68,10 @@ describe('Chat tab (S5)', () => {
 
   it('shows a message that arrives over the WebSocket', async () => {
     await open();
-    await screen.findByText('No chat yet');
+    await screen.findByText('No one has said a word yet.');
     await pushChat(msg(5, 'live hello'));
     expect(await screen.findByText('live hello')).toBeTruthy();
-    expect(screen.queryByText('No chat yet')).toBeNull();
+    expect(screen.queryByText('No one has said a word yet.')).toBeNull();
   });
 
   it('keeps messages that arrived live while it was on another tab', async () => {

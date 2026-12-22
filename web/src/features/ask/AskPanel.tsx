@@ -1,20 +1,36 @@
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { Banner } from '../../components/Banner';
-import { EmptyState } from '../../components/EmptyState';
+import { Composer } from '../../components/Composer';
+import { DeliveryStrip } from '../../components/Delivery';
 import { ApiError, apiPost } from '../../lib/api';
+import { inningsInMatch } from '../../lib/format';
+import { overParam, type OverRef } from '../../lib/over-ref';
+import { headline, overTally } from '../../lib/story';
+import { ordinal } from '../../lib/words';
+import { useCooldown } from '../../lib/use-cooldown';
 import { useAsk, type AskEntry } from '../../stores/ask';
-import type { AskAnswer } from '../../types/api';
+import type { AskAnswer, MatchDetail } from '../../types/api';
+import { useOverHistory } from '../live/use-over-history';
 
 const MAX = 300;
 
-// Label on the chip, and the full question that is sent
-const SUGGESTIONS: { label: string; question: string }[] = [
+// Label on the button, and the full question that is sent
+type Suggestion = { label: string; question: string };
+const ABOUT_MATCH: Suggestion[] = [
   { label: 'Run rate?', question: "What's the run rate?" },
   { label: 'Top scorer?', question: 'Who is the top scorer?' },
-  { label: 'Last over?', question: 'What happened in the last over?' },
-  { label: 'Wickets?', question: 'How many wickets have fallen?' },
+  { label: 'Best bowler?', question: 'Who is the best bowler?' },
+  { label: 'Last wicket?', question: 'What was the last wicket?' },
   { label: 'Extras?', question: 'How many extras so far?' },
+];
+const ABOUT_OVER: Suggestion[] = [
+  { label: 'What happened?', question: 'What happened in this over?' },
+  { label: 'Who scored?', question: 'Who scored the runs?' },
+  { label: 'Any wickets?', question: 'Were there any wickets?' },
+  { label: 'Boundaries?', question: 'How many fours and sixes?' },
+  { label: 'Who bowled it?', question: 'Who bowled this over?' },
 ];
 
 type Problem = { kind: 'warning' | 'error'; text: string };
@@ -28,84 +44,90 @@ function explain(err: unknown): Problem {
       return { kind: 'error', text: err.details[0]?.message ?? 'That question is not valid.' };
     case 'MATCH_NOT_FOUND':
       return { kind: 'error', text: 'This match no longer exists.' };
+    case 'OVER_NOT_FOUND':
+      return { kind: 'warning', text: 'That over is no longer kept. Ask about the whole match instead.' };
     default:
       return { kind: 'error', text: 'Ask is busy. Try again in a moment.' };
   }
 }
 
+const scopeOf = (about: OverRef | undefined) => (about ? `About over ${about.over + 1}` : 'About the whole match');
+
+function Question({ text, about }: { text: string; about?: OverRef }) {
+  return (
+    <>
+      <p className="text-[13px] text-quiet">
+        <span>You asked</span>, {scopeOf(about).toLowerCase()}
+      </p>
+      <p className="headline mt-0.5 text-xl break-words italic">{text}</p>
+    </>
+  );
+}
+
 function Entry({ entry }: { entry: AskEntry }) {
   return (
-    <li className="space-y-2">
-      <p className="text-sm font-medium text-secondary">You asked</p>
-      <p className="break-words text-primary">{entry.question}</p>
+    <li className="animate-fade border-b border-rule py-4 first:pt-0">
+      <Question text={entry.question} about={entry.about} />
       {entry.refused ? (
-        // Not an error: the match data simply does not contain this, so the card is neutral
-        <div className="rounded-md border border-dashed border-border-control bg-surface-2 p-3">
-          <p className="text-sm font-medium text-secondary">Not in this match&apos;s data</p>
-          <p className="text-primary">{entry.answer}</p>
+        // Not an error: the match data simply does not contain this
+        <div className="mt-2 border-l-4 border-rule pl-3">
+          <p className="text-[13px] font-bold text-quiet">Not in this match&apos;s data</p>
+          <p>{entry.answer}</p>
         </div>
       ) : (
-        <div className="space-y-2 rounded-md border border-border-subtle bg-surface-2 p-3">
-          <p className="text-sm font-medium text-accent">Answer</p>
-          <p className="break-words text-primary">{entry.answer}</p>
+        <>
+          <p className="mt-2 max-w-prose break-words">{entry.answer}</p>
           {entry.facts_used.length > 0 && (
-            <div>
-              <p className="text-xs text-secondary">Facts used</p>
-              <ul className="mt-1 flex flex-wrap gap-2">
+            <div className="mt-3 text-[13px]">
+              <p className="text-quiet">Facts used</p>
+              <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
                 {entry.facts_used.map((f) => (
-                  <li key={f.key} className="tabular rounded-full border border-border-control bg-surface-1 px-3 py-1 text-sm text-primary">
-                    <span className="text-secondary">{f.label}</span> {f.value}
+                  <li key={f.key}>
+                    <span className="text-quiet">{f.label}</span> <strong>{f.value}</strong>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          {entry.as_of_seq > 0 && <p className="tabular text-xs text-secondary">As of ball {entry.as_of_seq}</p>}
-        </div>
+          <p className="mt-1 flex flex-wrap items-center gap-x-5 text-[13px] text-quiet tabular-nums">
+            {entry.as_of_seq > 0 && <span>As of ball {entry.as_of_seq}</span>}
+            {entry.about && (
+              <Link to={`?over=${overParam(entry.about)}`} replace className="link tap text-ink">
+                See over {entry.about.over + 1}
+              </Link>
+            )}
+          </p>
+        </>
       )}
     </li>
   );
 }
 
-export function AskPanel({ matchId }: { matchId: string }) {
+export function AskPanel({ match }: { match: MatchDetail }) {
   const entries = useAsk((s) => s.entries);
+  const history = useOverHistory(match);
+  const chosen = history && !history.following ? history.over : null; // the over being reviewed, if there is one
+  const [wholeMatch, setWholeMatch] = useState(false);
+  const about: OverRef | undefined = chosen && !wholeMatch ? { innings: chosen.innings, over: chosen.over } : undefined;
+
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [until, setUntil] = useState(0); // end of a rate-limit cooldown
-  const [now, setNow] = useState(() => Date.now());
-  const wait = Math.max(0, Math.ceil((until - now) / 1000));
-
-  useEffect(() => {
-    if (until <= Date.now()) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [until]);
+  const [wait, cooldown] = useCooldown();
 
   const ask = useMutation({
-    mutationFn: (question: string) => apiPost<AskAnswer>(`/api/matches/${encodeURIComponent(matchId)}/ask`, { question }),
+    mutationFn: (q: { question: string; over?: OverRef }) => apiPost<AskAnswer>(`/api/matches/${encodeURIComponent(match.id)}/ask`, q),
     onMutate: () => setProblem(null),
-    onSuccess: (answer, question) => {
-      useAsk.getState().add(question, answer);
+    onSuccess: (answer, q) => {
+      useAsk.getState().add(q.question, answer, q.over);
       setText('');
     },
     onError: (err) => {
       setProblem(explain(err)); // the question stays in the box
-      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
-        setUntil(Date.now() + (err.retryAfter ?? 30) * 1000);
-        setNow(Date.now());
-      }
+      if (err instanceof ApiError && err.code === 'RATE_LIMITED') cooldown(err.retryAfter ?? 30);
     },
   });
   const busy = ask.isPending || wait > 0;
-
-  const submit = (question: string) => {
-    const q = question.trim();
-    if (q && !busy) ask.mutate(q);
-  };
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    submit(text);
-  };
+  const send = (question: string) => ask.mutate({ question: question.trim(), over: about });
 
   // New answers scroll into view
   const listRef = useRef<HTMLDivElement>(null);
@@ -116,73 +138,83 @@ export function AskPanel({ matchId }: { matchId: string }) {
   }, [count, ask.isPending]);
 
   return (
-    <section aria-label="Ask the match" className="space-y-3">
-      <div ref={listRef} role="log" aria-label="Questions and answers" tabIndex={0} className="h-[40vh] min-h-64 overflow-y-auto rounded-md border border-border-subtle bg-surface-1 p-4">
-        {entries.length === 0 && !ask.isPending ? (
-          <EmptyState title="Ask about this match" hint="Answers come only from this match's recorded balls. Try a suggestion below." />
-        ) : (
-          <ol className="space-y-5">
+    <section aria-label="Ask the match" className="grid gap-x-14 gap-y-6 pt-6 pb-10 desk:grid-cols-[1.25fr_1fr]">
+      <div>
+        <h2 className="headline text-[26px] tab:text-[33px]">Ask about {chosen && !wholeMatch ? `over ${chosen.over + 1}` : 'this match'}</h2>
+        <p className="mt-1 text-quiet">Answers come only from the recorded balls. If it isn&apos;t recorded, the answer says so.</p>
+
+        {chosen && (
+          <div role="group" aria-label="What to ask about" className="mt-3 flex flex-wrap gap-x-6">
+            {[false, true].map((whole) => (
+              <button
+                key={String(whole)}
+                type="button"
+                aria-pressed={wholeMatch === whole}
+                onClick={() => setWholeMatch(whole)}
+                className={`tap text-sm ${wholeMatch === whole ? 'font-bold text-red underline decoration-2 underline-offset-[6px]' : 'text-quiet hover:text-ink'}`}
+              >
+                {whole ? 'The whole match' : `Over ${chosen.over + 1}, ${ordinal(match.is_demo ? inningsInMatch(chosen.innings) : chosen.innings)} innings`}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div ref={listRef} role="log" aria-label="Questions and answers" tabIndex={0} className={`mt-3 max-h-[46vh] overflow-y-auto border-t border-rule pt-4 ${count === 0 && !ask.isPending ? 'sr-only' : ''}`}>
+          <ol>
             {entries.map((e) => (
               <Entry key={e.id} entry={e} />
             ))}
             {ask.isPending && (
-              <li aria-busy="true" className="space-y-2">
-                <p className="text-sm font-medium text-secondary">You asked</p>
-                <p className="break-words text-primary">{ask.variables}</p>
-                <p className="text-secondary">Checking the match data…</p>
+              <li aria-busy="true" className="py-4">
+                <Question text={ask.variables.question} about={ask.variables.over} />
+                <p className="mt-2 animate-wait text-quiet">Checking the match data…</p>
               </li>
             )}
           </ol>
+        </div>
+
+        <ul aria-label="Suggested questions" className="mt-4 flex flex-wrap gap-2">
+          {(about ? ABOUT_OVER : ABOUT_MATCH).map((s) => (
+            <li key={s.label}>
+              <button type="button" disabled={busy} onClick={() => send(s.question)} className="btn btn-line px-3.5 text-sm font-normal">
+                {s.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {problem && (
+          <div className="mt-4">
+            <Banner kind={problem.kind}>{problem.text}</Banner>
+          </div>
         )}
+        <div className="mt-4">
+          <Composer
+            id="ask-text"
+            label="Your question"
+            placeholder={about ? `Ask about over ${about.over + 1}` : 'Ask about this match'}
+            value={text}
+            onChange={setText}
+            onSubmit={() => send(text)}
+            max={MAX}
+            wait={wait}
+            pending={ask.isPending}
+            action={{ idle: 'Ask', busy: 'Asking…', waiting: 'You can ask again' }}
+          />
+        </div>
       </div>
 
-      {problem && <Banner kind={problem.kind}>{problem.text}</Banner>}
-
-      <ul aria-label="Suggested questions" className="flex flex-wrap gap-2">
-        {SUGGESTIONS.map((s) => (
-          <li key={s.label}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => submit(s.question)}
-              className="min-h-11 rounded-full border border-border-control bg-surface-2 px-4 text-sm text-primary hover:bg-surface-3 disabled:opacity-60"
-            >
-              {s.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <form onSubmit={onSubmit} className="space-y-1">
-        <label htmlFor="ask-text" className="sr-only">
-          Your question
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="ask-text"
-            value={text}
-            maxLength={MAX}
-            autoComplete="off"
-            placeholder="Ask about this match"
-            onChange={(e) => setText(e.target.value)}
-            aria-describedby="ask-count"
-            className="min-h-11 min-w-0 flex-1 rounded-sm border border-border-control bg-surface-2 px-3 text-base text-primary placeholder:text-muted"
-          />
-          <button
-            type="submit"
-            disabled={!text.trim() || busy}
-            className="tabular min-h-11 shrink-0 rounded-sm bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-60"
-          >
-            {wait > 0 ? `Wait ${wait}s` : ask.isPending ? 'Asking…' : 'Ask'}
-          </button>
-        </div>
-        <p id="ask-count" className={`tabular text-right text-xs ${text.length >= MAX - 20 ? 'text-warning' : 'text-secondary'}`}>
-          {text.length}/{MAX}
-        </p>
-        <p role="status" aria-live="polite" className="sr-only">
-          {wait > 0 ? `Slow down. You can ask again in ${wait} seconds.` : ''}
-        </p>
-      </form>
+      {history && (
+        <aside aria-label={`Over ${history.over.over + 1} at a glance`} className="desk:pt-14">
+          <p className="kicker text-red">
+            Over {history.over.over + 1}, {overTally(history.over)}
+          </p>
+          <p className="headline mt-1.5 mb-4 text-2xl italic">{headline(history.over)}</p>
+          <DeliveryStrip balls={history.over.balls} toCome={history.over.complete ? 0 : 6 - history.over.balls.filter((b) => b.legal).length} />
+          <Link to={`?over=${overParam(history.over)}`} replace className="link tap mt-1 text-sm">
+            Open the over chart
+          </Link>
+        </aside>
+      )}
     </section>
   );
 }

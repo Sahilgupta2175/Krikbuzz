@@ -38,7 +38,8 @@ describe('innings summary card', () => {
     match = detail({ innings: [innings(1, { summary: S1 })] });
     await open();
     const c = await screen.findByRole('region', { name: 'Innings summary' });
-    expect(within(c).getByRole('heading').textContent).toBe('Innings summary · Mumbai Monsoons 167/6');
+    expect(within(c).getByRole('heading').textContent).toBe('Innings report');
+    expect(within(c).getByText('Mumbai Monsoons 167/6')).toBeTruthy();
     expect(within(c).getByText(S1.text)).toBeTruthy();
     expect(within(c).getAllByRole('listitem').map((li) => li.textContent)).toEqual(S1.highlights);
   });

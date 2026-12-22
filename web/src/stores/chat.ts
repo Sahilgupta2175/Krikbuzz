@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { OverRef } from '../lib/over-ref';
 import type { ChatMessage } from '../types/api';
 
 const MAX_MESSAGES = 200; // a busy match never grows the page's memory without limit
@@ -7,11 +8,17 @@ type ChatState = {
   matchId: string | null;
   /** Oldest to newest. Ids only grow, so id order is time order. */
   messages: ChatMessage[];
+  /** What the fan is writing. Kept here so looking at another section does not lose it. */
+  draft: string;
+  /** The over the message is about, if they chose to share one */
+  about: OverRef | null;
   reset: (matchId: string) => void;
   /** Adds a message from the live socket or from a send. A message already known (same id) is ignored. */
   add: (message: ChatMessage) => void;
   /** Adds the history loaded over REST, mixing it with anything that arrived live meanwhile */
   merge: (messages: ChatMessage[]) => void;
+  setDraft: (draft: string) => void;
+  attach: (about: OverRef | null) => void;
 };
 
 function combine(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
@@ -25,7 +32,11 @@ function combine(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[]
 export const useChat = create<ChatState>((set) => ({
   matchId: null,
   messages: [],
-  reset: (matchId) => set({ matchId, messages: [] }),
+  draft: '',
+  about: null,
+  reset: (matchId) => set({ matchId, messages: [], draft: '', about: null }),
   add: (message) => set((s) => (s.matchId !== null && message.match_id !== s.matchId ? s : { messages: combine(s.messages, [message]) })),
   merge: (messages) => set((s) => ({ messages: combine(s.messages, messages) })),
+  setDraft: (draft) => set({ draft }),
+  attach: (about) => set({ about }),
 }));

@@ -2,18 +2,13 @@ import type { ReactNode } from 'react';
 
 type Props = { kind: 'error' | 'warning' | 'info'; children: ReactNode; action?: ReactNode };
 
-const STYLE = {
-  error: 'border-error text-error',
-  warning: 'border-warning text-warning',
-  info: 'border-four text-four',
-} as const;
-
-// Errors are announced at once (role=alert); information and warnings wait politely (role=status)
+// A scorer's margin note: a rule down the left edge, thicker and red when something went wrong.
+// Errors are announced at once (role=alert); information and warnings wait politely (role=status).
 export function Banner({ kind, children, action }: Props) {
   return (
     <div
       role={kind === 'error' ? 'alert' : 'status'}
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-surface-1 p-3 ${STYLE[kind]}`}
+      className={`flex animate-fade flex-wrap items-center justify-between gap-x-6 gap-y-2 py-1 pl-4 ${kind === 'error' ? 'border-l-4 border-red font-bold text-red' : 'border-l-4 border-ink'}`}
     >
       <p>{children}</p>
       {action}
@@ -23,11 +18,7 @@ export function Banner({ kind, children, action }: Props) {
 
 export function RetryButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="min-h-11 rounded-sm bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover"
-    >
+    <button type="button" onClick={onClick} className="btn btn-line">
       Try again
     </button>
   );

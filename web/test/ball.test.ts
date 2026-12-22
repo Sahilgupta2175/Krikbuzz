@@ -7,28 +7,29 @@ const b = (over: Parameters<typeof makeBall>[1]) => makeBall(1, over);
 
 describe('chipOf: the chip text always says what happened', () => {
   it.each([
-    ['dot', b({ runs_bat: 0 }), '•', 'dot'],
+    ['dot', b({ runs_bat: 0 }), '·', 'dot'],
     ['single', b({ runs_bat: 1 }), '1', 'runs'],
     ['three', b({ runs_bat: 3 }), '3', 'runs'],
     ['four', b({ runs_bat: 4 }), '4', 'four'],
     ['six', b({ runs_bat: 6 }), '6', 'six'],
     ['wicket', b({ wicket: true, dismissal: 'bowled', runs_bat: 0 }), 'W', 'wicket'],
     ['wide', b({ legal: false, extra_type: 'wide', extras: 1, runs_bat: 0 }), 'wd', 'extra'],
-    ['no-ball', b({ legal: false, extra_type: 'noball', extras: 1, runs_bat: 4 }), 'nb', 'extra'],
-    ['bye', b({ extra_type: 'bye', extras: 2, runs_bat: 0 }), 'b', 'extra'],
-    ['leg bye', b({ extra_type: 'legbye', extras: 1, runs_bat: 0 }), 'lb', 'extra'],
+    ['wide to the boundary', b({ legal: false, extra_type: 'wide', extras: 5, runs_bat: 0 }), 'wd5', 'extra'],
+    ['no-ball', b({ legal: false, extra_type: 'noball', extras: 1, runs_bat: 4 }), 'nb4', 'extra'],
+    ['bye', b({ extra_type: 'bye', extras: 2, runs_bat: 0 }), 'b2', 'extra'],
+    ['leg bye', b({ extra_type: 'legbye', extras: 1, runs_bat: 0 }), 'lb1', 'extra'],
   ])('%s', (_name, ball, text, kind) => {
     expect(chipOf(ball)).toEqual({ text, kind });
   });
 
-  it('a wicket wins over runs taken on a run out', () => {
-    expect(chipOf(b({ wicket: true, dismissal: 'run out', runs_bat: 1 })).text).toBe('W');
+  it('a wicket keeps the runs taken on a run out', () => {
+    expect(chipOf(b({ wicket: true, dismissal: 'run out', runs_bat: 1 })).text).toBe('W1');
   });
 });
 
 describe('describeBall: plain words from the ball fields only', () => {
   it.each([
-    [b({ runs_bat: 0 }), 'No run'],
+    [b({ runs_bat: 0 }), 'Dot ball'],
     [b({ runs_bat: 1 }), '1 run'],
     [b({ runs_bat: 2 }), '2 runs'],
     [b({ runs_bat: 4 }), 'FOUR'],

@@ -1,21 +1,21 @@
 import type { Ball } from '../types/api';
+import { plural } from './words';
 
 export type ChipKind = 'dot' | 'runs' | 'four' | 'six' | 'wicket' | 'extra';
 
-// A delivery as a short chip. The text always says what happened, so colour is never the only signal.
+// A delivery as a scorer writes it: "4", "W", "wd5", "lb2". The text always says what happened, so colour is never
+// the only signal, and the symbols of an over always add up to its total.
 export function chipOf(b: Ball): { text: string; kind: ChipKind } {
-  if (b.wicket) return { text: 'W', kind: 'wicket' };
-  if (b.extra_type === 'wide') return { text: 'wd', kind: 'extra' };
-  if (b.extra_type === 'noball') return { text: 'nb', kind: 'extra' };
-  if (b.extra_type === 'bye') return { text: 'b', kind: 'extra' };
-  if (b.extra_type === 'legbye') return { text: 'lb', kind: 'extra' };
-  if (b.runs_bat === 0) return { text: '•', kind: 'dot' };
+  if (b.wicket) return { text: b.runs_bat > 0 ? `W${b.runs_bat}` : 'W', kind: 'wicket' };
+  if (b.extra_type === 'wide') return { text: b.extras > 1 ? `wd${b.extras}` : 'wd', kind: 'extra' };
+  if (b.extra_type === 'noball') return { text: b.runs_bat > 0 ? `nb${b.runs_bat}` : 'nb', kind: 'extra' };
+  if (b.extra_type === 'bye') return { text: `b${b.extras}`, kind: 'extra' };
+  if (b.extra_type === 'legbye') return { text: `lb${b.extras}`, kind: 'extra' };
+  if (b.runs_bat === 0) return { text: '·', kind: 'dot' };
   if (b.runs_bat === 4) return { text: '4', kind: 'four' };
   if (b.runs_bat === 6) return { text: '6', kind: 'six' };
   return { text: String(b.runs_bat), kind: 'runs' };
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Plain words for a delivery, used as the feed line and as the chip's accessible name.
 // This is built from the ball's own fields only: it is a description, not commentary.
@@ -38,7 +38,7 @@ export function describeBall(b: Ball): string {
   }
   if (b.runs_bat === 4) return 'FOUR';
   if (b.runs_bat === 6) return 'SIX';
-  if (b.runs_bat === 0) return 'No run';
+  if (b.runs_bat === 0) return 'Dot ball';
   return plural(b.runs_bat, 'run');
 }
 

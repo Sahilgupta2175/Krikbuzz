@@ -20,11 +20,11 @@ describe('live match store', () => {
     expect(store().balls.map((b) => b.seq)).toEqual([41]);
   });
 
-  it('keeps only the latest 300 balls so a match that never ends uses flat memory', () => {
-    for (let s = 1; s <= 450; s++) store().applyBall(makeBall(s));
-    expect(store().balls).toHaveLength(300);
+  it('keeps only the latest 600 balls so a match that never ends uses flat memory', () => {
+    for (let s = 1; s <= 750; s++) store().applyBall(makeBall(s));
+    expect(store().balls).toHaveLength(600);
     expect(store().balls[0]?.seq).toBe(151);
-    expect(store().lastSeq).toBe(450);
+    expect(store().lastSeq).toBe(750);
   });
 
   describe('screen-reader announcements are for key moments only', () => {

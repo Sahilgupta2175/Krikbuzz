@@ -16,6 +16,7 @@ const replayComplete = (last: number) => send({ type: 'replay_complete', match_i
 
 const feed = () => screen.getByRole('log', { name: 'Ball-by-ball feed' });
 const connection = () => screen.getAllByRole('status').find((el) => /Live|Connecting|Reconnecting|Catching|Offline|Can't connect/.test(el.textContent ?? '') && !el.className.includes('sr-only')) as HTMLElement;
+const hero = () => screen.getByRole('region', { name: 'Current score' });
 const announcer = () => document.querySelector('[aria-live="polite"][aria-atomic="true"]') as HTMLElement;
 
 function routes(opts: { match?: object; balls?: Ball[] } = {}) {
@@ -33,20 +34,20 @@ beforeEach(() => {
 
 describe('Match centre (S2)', () => {
   it('shows skeletons while the match loads, then connects with the right since', async () => {
-    routes({ match: detail({ last_seq: 200 }) });
+    routes({ match: detail({ last_seq: 500 }) });
     renderAt('/match/demo');
     expect(screen.getByLabelText('Loading the match')).toBeTruthy();
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
-    // only the last 60 balls are loaded when opening a long match
-    expect(FakeSocket.last.url).toBe('ws://localhost:8080/ws?matchId=demo&since=140');
+    // opening a long match loads the last two innings (300 balls), not all of it
+    expect(FakeSocket.last.url).toBe('ws://localhost:8080/ws?matchId=demo&since=200');
   });
 
   it('shows the score from the match until the first live ball, then the live score', async () => {
     routes();
     renderAt('/match/demo');
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
-    expect(screen.getByText('3/0')).toBeTruthy(); // from the match summary
-    expect(screen.getByText('Mumbai Monsoons', { exact: false })).toBeTruthy();
+    expect(within(hero()).getByText('3 for 0')).toBeTruthy(); // from the match summary
+    expect(within(hero()).getByRole('heading', { level: 1, name: 'Mumbai Monsoons' })).toBeTruthy();
     expect(screen.getByLabelText('Loading the ball-by-ball feed')).toBeTruthy();
 
     await open();
@@ -54,9 +55,9 @@ describe('Match centre (S2)', () => {
     await replayComplete(3);
     await send(makeBall(4, { score: { ...makeBall(4).score, runs: 9, wickets: 1, overs: '0.4', run_rate: 13.5 } }));
 
-    expect(await screen.findByText('9/1')).toBeTruthy();
-    expect(screen.getByText('(0.4)')).toBeTruthy();
-    expect(screen.getByText('CRR 13.50')).toBeTruthy();
+    expect(await within(hero()).findByText('9 for 1')).toBeTruthy();
+    expect(within(hero()).getByText('0.4')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'The innings so far' }).textContent).toContain('Run rate13.50');
     expect(within(connection()).getByText('Live')).toBeTruthy();
   });
 
@@ -73,7 +74,7 @@ describe('Match centre (S2)', () => {
     const items = within(feed()).getAllByRole('listitem');
     expect(items).toHaveLength(3);
     expect(items[0]?.textContent).toContain('0.3');
-    expect(items[0]?.textContent).toContain('No run');
+    expect(items[0]?.textContent).toContain('Dot ball');
     expect(items[1]?.textContent).toContain('FOUR');
     expect(items[2]?.textContent).toContain('T. Patkar to A. Rao');
     expect(within(feed()).getByRole('img', { name: 'FOUR' })).toBeTruthy();
@@ -97,7 +98,9 @@ describe('Match centre (S2)', () => {
     await open();
     await send(makeBall(1, { innings: 2, score: { innings: 2, runs: 150, wickets: 4, overs: '17.3', legal_balls: 105, run_rate: 8.57, target: 168, required_run_rate: 7.2 } }));
     await replayComplete(1);
-    expect(await screen.findByText(/Target 168 · RRR 7\.20/)).toBeTruthy();
+    const strip = await screen.findByRole('region', { name: 'The chase' });
+    expect(strip.textContent).toContain('Delhi need 18 from 15 balls.');
+    expect(strip.textContent).toContain('Required7.20');
   });
 
   it('announces only key moments to screen readers', async () => {
@@ -106,8 +109,10 @@ describe('Match centre (S2)', () => {
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     await open();
     await send(makeBall(1));
+    await replayComplete(1);
+    const atStart = announcer().textContent;
     await send(makeBall(2, { runs_bat: 6 }));
-    expect(announcer().textContent).toBe('');
+    expect(announcer().textContent).toBe(atStart); // a six is on screen, not read out
 
     await send(makeBall(3, { wicket: true, dismissal: 'caught', runs_bat: 0, batter: 'A. Rao' }));
     expect(announcer().textContent).toMatch(/^Wicket! A\. Rao is caught\. /);
@@ -127,7 +132,7 @@ describe('Match centre (S2)', () => {
     await act(async () => FakeSocket.last.drop());
     expect(within(connection()).getByText('Reconnecting…')).toBeTruthy();
     // the last score stays on screen while we wait
-    expect(screen.getByText('3/0')).toBeTruthy();
+    expect(within(hero()).getByText('3 for 0')).toBeTruthy();
 
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2), { timeout: 3000 });
     expect(FakeSocket.last.url).toContain('since=3'); // asks only for what it missed
@@ -165,8 +170,8 @@ describe('Match centre (S2)', () => {
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     await open();
     await replayComplete(0);
-    expect(await screen.findByText('Waiting for the first ball…')).toBeTruthy();
-    expect(screen.getByText('Waiting for the first ball')).toBeTruthy(); // the score header says it too
+    expect(await screen.findByText('Every delivery appears here the moment it is bowled.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'The innings so far' }).textContent).toBe('Waiting for the first ball.'); // the strip says it too
   });
 
   it('says "Match not found" for an unknown match and offers a way back', async () => {

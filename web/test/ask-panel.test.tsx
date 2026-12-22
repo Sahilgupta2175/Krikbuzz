@@ -46,11 +46,11 @@ const askButton = () => screen.getByRole('button', { name: /^(Ask|Asking…|Wait
 const log = () => screen.getByRole('log', { name: 'Questions and answers' });
 
 describe('Ask tab (S6)', () => {
-  it('starts with an empty state and the suggestions, and works without logging in', async () => {
+  it('starts with the suggestions, and works without logging in', async () => {
     await open();
-    expect(screen.getByText('Ask about this match')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Ask about this match' })).toBeTruthy();
     const chips = within(screen.getByRole('list', { name: 'Suggested questions' })).getAllByRole('button').map((b) => b.textContent);
-    expect(chips).toEqual(['Run rate?', 'Top scorer?', 'Last over?', 'Wickets?', 'Extras?']);
+    expect(chips).toEqual(['Run rate?', 'Top scorer?', 'Best bowler?', 'Last wicket?', 'Extras?']);
     expect(askButton().disabled).toBe(true); // nothing typed yet
   });
 
@@ -94,7 +94,7 @@ describe('Ask tab (S6)', () => {
     expect(await within(log()).findByText('Checking the match data…')).toBeTruthy();
     expect(askButton().textContent).toBe('Asking…');
     expect(askButton().disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Wickets?' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Last wicket?' }) as HTMLButtonElement).disabled).toBe(true);
     release(RUN_RATE);
     await within(log()).findByText('Mumbai Monsoons are scoring at 8.76 an over.');
     await waitFor(() => expect(askButton().textContent).toBe('Ask'));

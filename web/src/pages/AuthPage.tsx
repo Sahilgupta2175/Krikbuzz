@@ -2,8 +2,11 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Banner } from '../components/Banner';
+import { Page } from '../components/Page';
+import { Stadium } from '../components/Stadium';
 import { ApiError, apiPost } from '../lib/api';
 import { safeNext } from '../lib/redirect';
+import { useTitle } from '../lib/use-title';
 import { useAuth } from '../stores/auth';
 import type { AuthResponse } from '../types/api';
 
@@ -20,10 +23,10 @@ function Field(props: {
   const describedBy = [props.error ? `${props.id}-error` : '', props.hint && !props.error ? `${props.id}-hint` : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div>
-      <label htmlFor={props.id} className="mb-1 block text-sm font-medium text-secondary">
+      <label htmlFor={props.id} className="mb-1 block text-[15px] font-bold">
         {props.label}
       </label>
-      <div className="flex gap-2">
+      <div className="flex">
         <input
           id={props.id}
           name={props.id}
@@ -36,17 +39,17 @@ function Field(props: {
           onChange={(e) => props.onChange(e.target.value)}
           aria-invalid={props.error ? true : undefined}
           aria-describedby={describedBy}
-          className="min-h-11 w-full rounded-sm border border-border-control bg-surface-2 px-3 text-base text-primary placeholder:text-muted"
+          className="field flex-1"
         />
         {props.trailing}
       </div>
       {props.hint && !props.error && (
-        <p id={`${props.id}-hint`} className="mt-1 text-sm text-secondary">
+        <p id={`${props.id}-hint`} className="mt-1 text-sm text-quiet">
           {props.hint}
         </p>
       )}
       {props.error && (
-        <p id={`${props.id}-error`} className="mt-1 text-sm text-error">
+        <p id={`${props.id}-error`} className="mt-1 text-sm font-bold text-red">
           {props.error}
         </p>
       )}
@@ -66,6 +69,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [showPassword, setShowPassword] = useState(false);
 
   const signup = mode === 'signup';
+  useTitle(signup ? 'Create your account' : 'Log in');
   const submit = useMutation({
     mutationFn: () => apiPost<AuthResponse>(`/api/auth/${mode}`, signup ? { name, email, password } : { email, password }),
     onSuccess: (r) => {
@@ -85,51 +89,58 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const other = `${signup ? '/login' : '/signup'}${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`;
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto max-w-sm space-y-6 px-4 py-8">
-      <h1 className="font-display text-4xl font-bold leading-none">{signup ? 'Create your account' : 'Log in'}</h1>
-      {topError && <Banner kind="error">{topError}</Banner>}
-      <form onSubmit={onSubmit} className="space-y-4" noValidate={false}>
-        {signup && (
-          <Field id="name" label="Name" value={name} onChange={setName} autoComplete="nickname" maxLength={40} error={fieldError('name')} hint="Shown on the leaderboard and in chat" />
-        )}
-        <Field id="email" label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" error={fieldError('email')} />
-        <Field
-          id="password"
-          label="Password"
-          type={showPassword ? 'text' : 'password'}
-          value={password}
-          onChange={setPassword}
-          autoComplete={signup ? 'new-password' : 'current-password'}
-          minLength={signup ? 8 : undefined}
-          error={fieldError('password')}
-          hint={signup ? 'At least 8 characters' : undefined}
-          trailing={
-            <button
-              type="button"
-              aria-pressed={showPassword}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              onClick={() => setShowPassword((v) => !v)}
-              className="min-h-11 shrink-0 rounded-sm border border-border-control px-3 text-sm text-secondary hover:bg-surface-2"
-            >
-              {showPassword ? 'Hide' : 'Show'}
+    <Page>
+      <main id="main" tabIndex={-1} className="grid items-center gap-x-14 outline-none tab:grid-cols-2">
+        <div className="max-w-md py-8 tab:py-14">
+          <h1 className="headline text-[clamp(30px,8vw,45px)]">{signup ? 'Create your account' : 'Log in'}</h1>
+          <p className="mt-2 text-quiet">You only need an account to predict and to chat. The score, the overs and Ask are open to everyone.</p>
+          {topError && (
+            <div className="mt-5">
+              <Banner kind="error">{topError}</Banner>
+            </div>
+          )}
+          <form onSubmit={onSubmit} className="mt-6 space-y-5" noValidate={false}>
+            {signup && (
+              <Field id="name" label="Name" value={name} onChange={setName} autoComplete="nickname" maxLength={40} error={fieldError('name')} hint="Shown on the leaderboard and in chat" />
+            )}
+            <Field id="email" label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" error={fieldError('email')} />
+            <Field
+              id="password"
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={setPassword}
+              autoComplete={signup ? 'new-password' : 'current-password'}
+              minLength={signup ? 8 : undefined}
+              error={fieldError('password')}
+              hint={signup ? 'At least 8 characters' : undefined}
+              trailing={
+                <button
+                  type="button"
+                  aria-pressed={showPassword}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="min-h-11 w-16 shrink-0 border border-l-0 border-edge text-sm hover:bg-sage"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              }
+            />
+            <button type="submit" disabled={submit.isPending} aria-busy={submit.isPending} className="btn w-full">
+              {submit.isPending ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}
             </button>
-          }
-        />
-        <button
-          type="submit"
-          disabled={submit.isPending}
-          aria-busy={submit.isPending}
-          className="min-h-11 w-full rounded-sm bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-60"
-        >
-          {submit.isPending ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}
-        </button>
-      </form>
-      <p className="text-sm text-secondary">
-        {signup ? 'Already have an account? ' : 'New here? '}
-        <Link to={other} className="font-medium text-accent underline">
-          {signup ? 'Log in' : 'Create an account'}
-        </Link>
-      </p>
-    </main>
+          </form>
+          <p className="mt-3 flex flex-wrap items-center gap-x-1.5">
+            {signup ? 'Already have an account?' : 'New here?'}
+            <Link to={other} className="link tap">
+              {signup ? 'Log in' : 'Create an account'}
+            </Link>
+          </p>
+        </div>
+        <div className="relative self-stretch max-tab:hidden">
+          <Stadium team="Mumbai Monsoons" className="absolute inset-0 size-full" />
+        </div>
+      </main>
+    </Page>
   );
 }

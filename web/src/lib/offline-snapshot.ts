@@ -3,8 +3,8 @@
 // because a damaged or old entry must never crash the page: it is simply treated as "nothing saved".
 import type { Ball, MatchDetail, MatchSummary } from '../types/api';
 
-/** The match page keeps this many of the newest balls */
-export const SNAPSHOT_BALLS = 12;
+/** Enough for both innings of a match, so the scorecard and the over chart work offline too (about 150 kB) */
+export const SNAPSHOT_BALLS = 300;
 
 const matchKey = (id: string) => `krikbuzz:v1:match:${id}`;
 const LIST_KEY = 'krikbuzz:v1:matches';
@@ -16,12 +16,12 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 function isScore(v: unknown): boolean {
-  return isObj(v) && isNum(v.runs) && isNum(v.wickets) && typeof v.overs === 'string' && isNum(v.run_rate);
+  return isObj(v) && isNum(v.runs) && isNum(v.wickets) && typeof v.overs === 'string' && isNum(v.legal_balls) && isNum(v.run_rate);
 }
 function isBall(v: unknown): v is Ball {
   return (
     isObj(v) && isNum(v.seq) && isNum(v.innings) && isNum(v.over) && isNum(v.ball_in_over) && typeof v.legal === 'boolean' &&
-    isNum(v.runs_bat) && isNum(v.extras) && typeof v.wicket === 'boolean' && typeof v.batter === 'string' && typeof v.bowler === 'string' && isScore(v.score)
+    isNum(v.runs_bat) && isNum(v.extras) && typeof v.wicket === 'boolean' && typeof v.batter === 'string' && typeof v.non_striker === 'string' && typeof v.bowler === 'string' && isScore(v.score)
   );
 }
 function isSummary(v: unknown): v is MatchSummary {
