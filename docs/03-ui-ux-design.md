@@ -223,7 +223,7 @@ One wording for every moment that is not live:
 The page asks again when the browser says it is online, and every 10 seconds while the server is silent. A match the server says does not exist is never shown from a saved copy.
 
 ### S10 · Not found and crashes
-"This page went for a duck." for an unknown address. If a page crashes, "This page stopped working." with a button to load it again, never a blank screen.
+"This page went for a duck." for an unknown address. If one section of a match crashes, "This section stopped working." appears there, and the score and the other sections carry on. If a whole page crashes, "This page stopped working." Both have a button to load it again, and there is never a blank screen.
 
 ---
 
