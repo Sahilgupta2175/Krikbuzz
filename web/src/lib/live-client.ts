@@ -24,6 +24,8 @@ export type LiveClientOptions = {
   fetchBalls: (since: number) => Promise<Ball[]>;
   onBall: (ball: Ball) => void;
   onState: (state: ConnState, detail?: { code?: number }) => void;
+  /** Any message that is not a ball or the replay marker (leaderboard pushes today; chat and commentary later) */
+  onMessage?: (message: ServerMessage) => void;
   /** Fired after a reconnect, once the missed balls have been replayed */
   onCaughtUp?: (count: number) => void;
   /** Fired after every replay_complete (the first one means "the feed is loaded") */
@@ -147,7 +149,8 @@ export class LiveClient {
       if (wasReconnect && this.replayed > 0) this.o.onCaughtUp?.(this.replayed);
       this.replayed = 0;
     }
-    // commentary, chat, leaderboard...: later features. Unknown types are ignored on purpose (docs/06 section 5.2).
+    // Everything else goes to the page, which ignores the types it does not know (docs/06 section 5.2)
+    else this.o.onMessage?.(msg);
   }
 
   private async acceptBall(ball: Ball, generation: number): Promise<void> {

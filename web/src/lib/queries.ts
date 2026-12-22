@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiGet } from './api';
-import type { MatchDetail, MatchSummary } from '../types/api';
+import { useAuth } from '../stores/auth';
+import type { LeaderboardResponse, MatchDetail, MatchSummary, Prediction } from '../types/api';
 
 // Match list. Re-fetched every few seconds so the cards on the home page stay roughly live.
 export const useMatches = () =>
@@ -17,3 +18,24 @@ export const useMatch = (id: string) =>
     // a missing match will not appear by asking again
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 1,
   });
+
+// The leaderboard is public. It is also refetched whenever the server pushes a new one (see use-live-feed).
+export const useLeaderboard = (matchId: string) => {
+  const userId = useAuth((s) => s.user?.id ?? null); // "me" differs per fan
+  return useQuery({
+    queryKey: ['leaderboard', matchId, userId],
+    queryFn: ({ signal }) => apiGet<LeaderboardResponse>(`/api/matches/${encodeURIComponent(matchId)}/leaderboard?limit=20`, signal),
+    refetchInterval: 15_000,
+  });
+};
+
+export const useMyPredictions = (matchId: string) => {
+  const userId = useAuth((s) => s.user?.id ?? null);
+  return useQuery({
+    queryKey: ['mine', matchId, userId],
+    enabled: userId !== null,
+    queryFn: ({ signal }) =>
+      apiGet<{ predictions: Prediction[]; total_points: number }>(`/api/matches/${encodeURIComponent(matchId)}/predictions/me`, signal),
+    refetchInterval: 5000, // an over is only about 15 seconds long, so keep the "scored" state close behind it
+  });
+};

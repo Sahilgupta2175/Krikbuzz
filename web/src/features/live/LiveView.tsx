@@ -1,7 +1,12 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Banner } from '../../components/Banner';
+import { Tabs, type TabDef } from '../../components/Tabs';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
-import { Banner } from '../../components/Banner';
+import { BoardPanel } from '../board/BoardPanel';
+import { PredictPanel } from '../predict/PredictPanel';
+import { useScoredNotices } from '../predict/use-scored-notices';
 import { Feed } from './Feed';
 import { ScoreHeader } from './ScoreHeader';
 import { ThisOver } from './ThisOver';
@@ -10,14 +15,28 @@ import { useLiveFeed } from './use-live-feed';
 // Only the last stretch of a long match is loaded on open. Older balls are one REST call away if ever needed.
 const WINDOW = 60;
 
+// Chat and Ask join this list when those features land
+const TABS: TabDef[] = [
+  { id: 'live', label: 'Live' },
+  { id: 'predict', label: 'Predict' },
+  { id: 'board', label: 'Board' },
+];
+
 export function LiveView({ match }: { match: MatchDetail }) {
   // Captured once when the page opens: later refetches of the match must not restart the connection
   const [since] = useState(() => Math.max(0, match.last_seq - WINDOW));
   useLiveFeed(match.id, since);
+  useScoredNotices(match.id);
 
   const notice = useLiveMatch((s) => s.notice);
   const failure = useLiveMatch((s) => s.failure);
   const announcement = useLiveMatch((s) => s.announcement);
+
+  // The tab lives in the URL (?tab=predict) so it can be linked to and the back button works
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab');
+  const tab = TABS.some((t) => t.id === asked) ? (asked as string) : 'live';
+  const setTab = (id: string) => setParams(id === 'live' ? {} : { tab: id }, { replace: true });
 
   return (
     <>
@@ -26,11 +45,26 @@ export function LiveView({ match }: { match: MatchDetail }) {
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </div>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl space-y-4 px-4 py-4 md:px-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl space-y-4 px-4 py-4 pb-24 md:px-6 md:pb-6">
         {failure && <Banner kind="error">{failure}</Banner>}
         {notice && <Banner kind="info">{notice}</Banner>}
-        <ThisOver />
-        <Feed />
+        <Tabs
+          tabs={TABS}
+          value={tab}
+          onChange={setTab}
+          panelFor={(id) =>
+            id === 'predict' ? (
+              <PredictPanel match={match} />
+            ) : id === 'board' ? (
+              <BoardPanel matchId={match.id} />
+            ) : (
+              <>
+                <ThisOver />
+                <Feed />
+              </>
+            )
+          }
+        />
       </main>
     </>
   );

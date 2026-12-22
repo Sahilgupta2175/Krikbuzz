@@ -63,7 +63,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | M2 | Live feed, sequenced balls, correct scoreboard | 🟨 Built and tested (REST). Live push arrives with the WebSocket feature |
 | M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | 🟨 Server and browser client built and tested. Goes live on the next deploy |
 | LIVE | Matches page and live match centre (score, over, feed, connection status) | 🟨 Built and tested, goes live on the next Vercel deploy |
-| M4 | Over predictions, locking, scoring, live leaderboard | 🟨 API built and race-tested (lock, 10/3/0 scoring, void, leaderboard, live push). Browser screens next |
+| M4 | Over predictions, locking, scoring, live leaderboard | 🟨 API and browser screens built and tested (login, Predict and Board tabs, live standings). Goes live on the next deploy |
 | M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | ⬜ Planned |
 | M6 | AI commentary per ball + grounded "Ask the match" | ⬜ Planned |
 | M7 | Responsive, accessible UI with loading/empty/error states | ⬜ Planned |

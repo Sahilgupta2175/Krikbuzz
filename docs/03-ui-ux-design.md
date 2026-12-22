@@ -161,7 +161,7 @@ CSS custom properties in `web/src/styles/tokens.css`, mapped into **Tailwind v4 
 | `FeedItem` | ball + commentary (pending skeleton / llm / template) | `O.B` mono, chip, text. Tiny "AI" badge when `source=llm`. |
 | `LiveBadge` | live / upcoming / completed | Pulsing dot (reduced-motion: static) |
 | `ConnectionStatus` | connected · reconnecting · catching up N · offline | Latency in ms when connected |
-| `PredictionCard` | open / submitting / locked-in (mine) / locked (started) / scored (+10/+3/0) / void | 3 bucket buttons (radio group semantics) |
+| `PredictionCard` | open / submitting / locked-in (mine) / locked (started) / scored (+10/+3/0) / void | 3 bucket buttons as a group of toggle buttons (`aria-pressed`). A tap saves at once and cannot be undone, so arrow keys must not select one; radio-group semantics would imply they do |
 | `LeaderboardRow` | default / me (highlight) / top-3 medals | Rank, name, points, exact count |
 | `ChatMessage` | mine / others / system | Text only. Never rendered as HTML. |
 | `ChatComposer` | idle / sending / cooldown (n s) / blocked feedback | Counter `0/280` |
@@ -392,7 +392,7 @@ Test widths: 360, 390, 768, 1024, 1440.
 |---|---|
 | Score announcements | `<div role="status" aria-live="polite" aria-atomic="true">Mumbai Monsoons 143 for 4, 16.2 overs</div>`. Wickets and over-ends announce. A setting "Announce every ball / Key moments only" (default key moments) prevents a flood every 2.5 s. |
 | Commentary feed | `role="log"` `aria-live="off"` (users navigate it). New items don't steal focus. |
-| Keyboard | All tabs and controls are reachable. Skip link "Skip to score". Radix Tabs arrow keys. Bucket buttons are a radio group (arrows + space). Enter sends chat. Esc closes dialogs. |
+| Keyboard | All tabs and controls are reachable. Skip link "Skip to score". Radix Tabs arrow keys. Bucket buttons are a group of toggle buttons (Tab, then Enter or Space). Enter sends chat. Esc closes dialogs. |
 | Focus | 2 px **lime** ring + 2 px offset (`focus-visible`). Never removed. |
 | Labels | Every icon button has `aria-label` (e.g., "Send message", "Ask by voice"). Inputs have `<label>`. Errors use `aria-describedby`. |
 | Errors | Form errors `role="alert"`. Toasts are polite. |

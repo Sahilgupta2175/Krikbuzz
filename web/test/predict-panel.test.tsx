@@ -1,0 +1,183 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuth } from '../src/stores/auth';
+import type { Prediction } from '../src/types/api';
+import { FakeSocket, makeBall } from './helpers';
+import { goLive, send } from './live';
+import { aUser, apiError, detail, mockApi, renderAt, type Req } from './render';
+
+const prediction = (over: Partial<Prediction> = {}): Prediction => ({
+  id: 1, match_id: 'demo', innings: 1, over: 1, bucket: '6-10', actual_runs: null, points: null, status: 'open', created_at: '2026-12-23T10:00:00.000Z', ...over,
+});
+
+let mine: { predictions: Prediction[]; total_points: number };
+let onPost: (req: Req) => Response | object;
+
+function api(match = detail()) {
+  return mockApi({
+    '/api/matches/demo': () => ({ match }),
+    '/api/matches/demo/balls': () => ({ balls: [] }),
+    '/api/matches/demo/predictions/me': () => mine,
+    '/api/matches/demo/predictions': (req) => onPost(req),
+    '/api/matches/demo/leaderboard': () => ({ match_id: 'demo', leaderboard: [] }),
+    '/api/health': () => ({ status: 'ok' }),
+  });
+}
+const bucket = (name: string) => screen.getByRole('button', { name });
+
+beforeEach(() => {
+  FakeSocket.reset();
+  vi.stubGlobal('WebSocket', FakeSocket);
+  mine = { predictions: [], total_points: 0 };
+  onPost = () => ({ prediction: prediction() });
+});
+
+describe('Predict tab', () => {
+  it('shows a skeleton until the live feed is loaded', async () => {
+    api();
+    renderAt('/match/demo?tab=predict');
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    expect(screen.queryByRole('heading', { name: /Predict over/ })).toBeNull();
+    await goLive();
+    expect(await screen.findByRole('heading', { name: 'Predict over 2 runs' })).toBeTruthy(); // 3 balls bowled: over 1 is next
+  });
+
+  it('asks a visitor to log in, and a tap on a bucket sends them to log in and back', async () => {
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    expect(screen.getByText(/to predict\./)).toBeTruthy();
+    await userEvent.click(bucket('6–10'));
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe('/signup?next=%2Fmatch%2Fdemo%3Ftab%3Dpredict');
+  });
+
+  it('saves the pick for the next over and shows it locked in', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    const requests: unknown[] = [];
+    onPost = (req) => {
+      requests.push(req.body);
+      mine = { predictions: [prediction()], total_points: 0 };
+      return { prediction: prediction() };
+    };
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    await userEvent.click(bucket('6–10'));
+
+    expect(requests).toEqual([{ bucket: '6-10', innings: 1, over: 1 }]); // the API value, over 0-based
+    expect(await screen.findByText(/Locked in: 6–10/)).toBeTruthy();
+    expect(bucket('6–10').getAttribute('aria-pressed')).toBe('true');
+    for (const b of ['0–5', '6–10', '11+']) expect((bucket(b) as HTMLButtonElement).disabled).toBe(true); // can't change it
+  });
+
+  it('shows what is already predicted for the next over when the page opens', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    mine = { predictions: [prediction({ over: 1, bucket: '11+' })], total_points: 0 };
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    expect(await screen.findByText(/Locked in: 11\+/)).toBeTruthy();
+    expect(bucket('11+').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('moves to the following over by itself once the next over has started', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    mine = { predictions: [prediction({ over: 1, bucket: '11+' })], total_points: 0 };
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    await screen.findByText(/Locked in/);
+
+    for (const s of [4, 5, 6]) await send(makeBall(s)); // finishes over 0
+    expect(screen.getByRole('heading', { name: 'Predict over 2 runs' })).toBeTruthy();
+    await send(makeBall(7)); // first ball of over 1: it is now locked, so the card moves on
+    expect(await screen.findByRole('heading', { name: 'Predict over 3 runs' })).toBeTruthy();
+    expect(screen.queryByText(/Locked in/)).toBeNull();
+    expect((bucket('0–5') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each([
+    ['OVER_LOCKED', 409, /Over 2 has already started/],
+    ['PREDICTION_EXISTS', 409, /already predicted over 2/],
+    ['MATCH_COMPLETED', 409, /match has finished/],
+    ['RATE_LIMITED', 429, /Slow down/],
+  ])('explains %s in plain words', async (code, status, text) => {
+    useAuth.getState().setSession('tok', aUser);
+    onPost = () => apiError(status, code);
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    await userEvent.click(bucket('0–5'));
+    expect((await screen.findByText(text)).closest('[role]')).toBeTruthy();
+    expect((bucket('0–5') as HTMLButtonElement).disabled).toBe(false); // can try again
+  });
+
+  it('a network failure is an error, not silence', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    onPost = () => { throw new TypeError('offline'); };
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    await userEvent.click(bucket('0–5'));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Check your connection/);
+  });
+
+  it('lists my predictions with their results and the points total', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    mine = {
+      total_points: 13,
+      predictions: [
+        prediction({ id: 3, over: 1 }),
+        prediction({ id: 2, over: 0, bucket: '6-10', status: 'scored', actual_runs: 9, points: 10 }),
+        prediction({ id: 1, over: 4, bucket: '0-5', status: 'scored', actual_runs: 7, points: 3 }),
+        prediction({ id: 9, over: 5, bucket: '11+', status: 'void' }),
+      ],
+    };
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    const list = await screen.findByRole('region', { name: /Your predictions · 13 points/ });
+    const rows = within(list).getAllByRole('listitem').map((r) => r.textContent);
+    expect(rows).toEqual(['Over 2 · 6–10Waiting', 'Over 1 · 6–109 runs · +10', 'Over 5 · 0–57 runs · +3', 'Over 6 · 11+Not bowled']);
+  });
+
+  it('announces points when an over is scored, only for new results', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    mine = { predictions: [prediction({ id: 1, over: 0, status: 'scored', actual_runs: 4, points: 10 })], total_points: 10 };
+    api();
+    renderAt('/match/demo');
+    await goLive();
+    await screen.findByRole('tab', { name: 'Live' });
+    await waitFor(() => expect(screen.queryByText(/You scored/)).toBeNull()); // the old result is not announced again
+
+    mine = {
+      total_points: 13,
+      predictions: [prediction({ id: 2, over: 1, status: 'scored', actual_runs: 8, points: 3 }), ...mine.predictions],
+    };
+    await send({ type: 'leaderboard', match_id: 'demo', innings: 1, over: 1, actual_runs: 8, leaderboard: [] }); // the server pushes standings
+    expect(await screen.findByText('Over 2: 8 runs. You scored +3')).toBeTruthy();
+  });
+
+  it('tells a fan the match has finished instead of offering buckets', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    api(detail({ status: 'completed' }));
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    expect(await screen.findByText('This match has finished')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '0–5' })).toBeNull();
+  });
+
+  it('a 401 from the API logs the fan out', async () => {
+    useAuth.getState().setSession('tok', aUser);
+    onPost = () => apiError(401, 'UNAUTHENTICATED');
+    api();
+    renderAt('/match/demo?tab=predict');
+    await goLive();
+    await userEvent.click(bucket('0–5'));
+    await waitFor(() => expect(useAuth.getState().token).toBeNull());
+    expect(await screen.findByText(/Log in again/)).toBeTruthy();
+    await act(async () => undefined);
+  });
+});
