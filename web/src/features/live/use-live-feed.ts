@@ -50,6 +50,8 @@ export function useLiveFeed(matchId: string, since: number): void {
       // The server pushed new standings after an over was scored: refresh the board and my own points
       onMessage: (msg) => {
         if (msg.type === 'commentary') return store.applyCommentary(Number(msg.seq), String(msg.text), String(msg.source));
+        // The recap of an innings that just ended: re-read the match, which carries it
+        if (msg.type === 'innings_summary') return void queryClient.invalidateQueries({ queryKey: ['match', matchId] });
         if (msg.type === 'chat') return useChat.getState().add(msg.message as ChatMessage);
         if (msg.type !== 'leaderboard') return;
         void queryClient.invalidateQueries({ queryKey: ['leaderboard', matchId] });

@@ -264,7 +264,9 @@ At innings end, `facts.ts` computes the summary facts: final score, overs, top s
 Return JSON {"text": one sentence summary, "highlights": [three short strings]} using ONLY FACTS.
 Copy numbers exactly. No other information.
 ```
-zod-validate → number guard over text and highlights → store in `innings.summary` → broadcast `innings_summary`. Fallback: a template ("Mumbai Monsoons made 167/6 in 20 overs. Top score: A. Rao 64 (41)…").
+zod-validate → number guard over text and highlights → store in `innings.summary` → broadcast `innings_summary`. Fallback: a template ("Mumbai Monsoons made 167/6 in 20.0 overs." plus the same three highlights).
+
+**As built:** `ai/summary.ts` (pure facts, highlight picking, template, reply parsing) and `ai/summary.service.ts` (the pipeline). Highlights are taken in a fixed order, the first three that exist: top scorer, best bowler, turning point, biggest over, boundaries, run rate. The turning point is the wicket with the biggest drop in runs per ball between the 18 legal balls before it and the 18 after (a wicket with fewer than 6 balls after it is skipped), else the last wicket. The LLM gets `{FACTS, HIGHLIGHTS}` and must return exactly `{text, highlights[3]}`; the text and every highlight must pass the number guard and the word list, or the template is used. It runs once per innings, after the closing ball has been stored and sent, writes only when `innings.summary` is still null (so a repeat is harmless), and never throws into the feed. It is skipped when `COMMENTARY=off`.
 
 ---
 

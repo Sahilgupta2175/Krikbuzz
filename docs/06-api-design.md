@@ -231,7 +231,7 @@ Actions: `start` begins one ball every 2–2.8 s (idempotent) · `stop` pauses �
 Errors: 400 `VALIDATION_ERROR` · **401** (no token) · **403** (fan) [PDF] · 404 `MATCH_NOT_FOUND` · 409 `DEMO_ALWAYS_LIVE` (`stop` on demo) · 409 `MATCH_COMPLETED` (`start` or `step` on a finished match) · 409 `TOO_MANY_SIMULATIONS` · 429 `RATE_LIMITED` (30/min per admin).
 
 ### `GET /api/matches/:id/summary?innings=<n>` [REC] (G2)
-`200 { "innings": 36, "summary": { "text": "...", "highlights": ["...","...","..."], "source": "llm" } }` · 404 if not ready.
+`200 { "innings": 36, "summary": { "text": "...", "highlights": ["...","...","..."], "source": "llm" } }` · public. Without `innings` it is the latest innings that has a summary. Errors: 400 `VALIDATION_ERROR` (bad `innings`) · 404 `MATCH_NOT_FOUND` · 404 `SUMMARY_NOT_READY` (the innings has no summary yet). Built.
 
 ### `GET /api/status` [REC] (monitoring, public, no secrets)
 ```json
