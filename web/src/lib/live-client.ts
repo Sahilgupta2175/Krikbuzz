@@ -2,6 +2,7 @@
 //   - remembers the last seq it handed to the page and reconnects with `since=<lastSeq>`
 //   - backs off 0.5 s, 1 s, 2 s, then 5 s (plus or minus 20% jitter) and resets once a connection stays up 30 s
 //   - ignores any ball it already has (the server never repeats one, but a REST backfill could overlap)
+//   - drops the socket when the browser goes offline, because it may never report a close
 //   - if a ball ever skips ahead, it backfills the gap over REST before delivering anything newer
 //   - stops for good on close 4404 / 4400 (the match does not exist or the request is malformed)
 import type { Ball, ServerMessage } from '../types/api';
@@ -38,6 +39,7 @@ export type LiveClientOptions = {
 const DEFAULT_BACKOFF = [500, 1000, 2000, 5000] as const;
 const STABLE_AFTER_MS = 30_000;
 const FATAL_CODES = new Set([4400, 4404]);
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 export class LiveClient {
   private lastSeq: number;
@@ -81,14 +83,20 @@ export class LiveClient {
     this.connect();
   }
 
-  /** The browser went offline: say so, the socket close will follow */
+  /** The browser went offline. An open socket may never report it, so give it up here and let a retry replay the gap. */
   notifyOffline(): void {
-    if (!this.closed) this.o.onState('offline');
+    if (this.closed) return;
+    const old = this.socket;
+    if (!old) return this.o.onState('offline');
+    this.generation++; // whatever it still sends comes back in the replay
+    this.socket = null;
+    old.close(1000, 'offline');
+    this.onClosed(1006);
   }
 
   private connect(): void {
     const generation = ++this.generation;
-    this.o.onState(this.everLive ? 'reconnecting' : 'connecting');
+    if (!isOffline()) this.o.onState(this.everLive ? 'reconnecting' : 'connecting');
     const create = this.o.createSocket ?? ((url: string) => new WebSocket(url) as unknown as SocketLike);
     const socket = create(this.o.wsUrl(this.o.matchId, this.lastSeq));
     this.socket = socket;
@@ -125,7 +133,7 @@ export class LiveClient {
     const base = steps[Math.min(this.attempt, steps.length - 1)] as number;
     const jitter = 1 + ((this.o.random ?? Math.random)() * 0.4 - 0.2);
     this.attempt++;
-    this.o.onState(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'reconnecting');
+    this.o.onState(isOffline() ? 'offline' : 'reconnecting');
     this.retryTimer = setTimeout(() => this.connect(), Math.round(base * jitter));
   }
 

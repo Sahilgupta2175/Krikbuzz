@@ -254,6 +254,34 @@ describe('LiveClient', () => {
     expect(FakeSocket.all).toHaveLength(2);
   });
 
+  // Chrome keeps an open socket alive through an outage and never reports a close, so nothing may wait for one
+  it('gives up the socket when the browser goes offline, then replays from the last ball it showed', async () => {
+    const { client, balls, states, caughtUp } = setup();
+    const old = FakeSocket.last;
+    old.open();
+    await deliver(1, 2);
+    await replayComplete(2);
+
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    client.notifyOffline();
+    expect(old.closeCalled).toBe(true);
+    old.send(makeBall(3)); // still talking: ignored, the replay brings it
+    vi.advanceTimersByTime(500);
+    FakeSocket.last.drop(); // a retry while there is no network is refused
+    expect(states).toEqual(['connecting', 'live', 'offline', 'offline']); // never "reconnecting"
+
+    onLine.mockReturnValue(true);
+    client.reconnectNow();
+    expect(FakeSocket.last.url).toBe('ws://test/ws?matchId=demo&since=2');
+    FakeSocket.last.open();
+    await deliver(3, 4);
+    await replayComplete(4);
+    expect(balls).toEqual([1, 2, 3, 4]);
+    expect(caughtUp).toEqual([2]);
+    expect(states.slice(-3)).toEqual(['reconnecting', 'catching_up', 'live']);
+    onLine.mockRestore();
+  });
+
   it('reconnectNow() does nothing while a socket is already connected', async () => {
     const { client } = setup();
     FakeSocket.last.open();
