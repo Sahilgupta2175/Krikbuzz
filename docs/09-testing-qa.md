@@ -143,7 +143,7 @@ Projects: **Chromium desktop 1440**, **Pixel 7 (mobile Chrome)**, **iPhone 14 (W
 ## 7. Performance testing
 
 ### 7.1 Realtime load script [PDF]
-`npx tsx api/scripts/ws-load-test.ts --url wss://<api>/ws --match demo --clients 50 --duration 120 [--chaos]`
+From `api/`: `npm run load-test -- --url wss://<api>/ws --match demo --clients 50 --duration 120 [--chaos] [--report ../docs/reports/load-YYYY-MM-DD.md]` (exit code 1 when a target is missed). It only listens, so it is safe against the live link.
 
 Measures:
 1. **Delivery latency per ball per client** = client receive time − server `created_at`, corrected by a clock offset estimated from 5 `/api/status` round trips (`server_time`, half-RTT method).

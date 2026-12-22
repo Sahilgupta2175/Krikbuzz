@@ -12,7 +12,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "load-test": "tsx scripts/ws-load-test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

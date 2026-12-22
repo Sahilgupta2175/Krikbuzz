@@ -11,10 +11,13 @@ const withTimeout = <T>(p: Promise<T>, ms: number) =>
 // GET /api/status: for monitoring and the load test (server_time lets a client estimate its clock offset).
 // /api/health stays a bare liveness check with no database call.
 statusRouter.get('/status', async (_req, res) => {
-  const db = await withTimeout(pool.query('select 1'), 2000).then(() => true, () => false);
+  // db_time is the clock that stamps every ball: the load test measures latency against it
+  const dbTime = await withTimeout(pool.query<{ now: Date }>('select now()'), 2000).then((r) => r.rows[0]?.now, () => undefined);
+  const db = dbTime !== undefined;
   res.json({
     status: db ? 'ok' : 'degraded',
     server_time: new Date().toISOString(),
+    db_time: dbTime?.toISOString() ?? null,
     uptime_s: Math.round(process.uptime()),
     db,
     ws_clients: wsClientCount(),

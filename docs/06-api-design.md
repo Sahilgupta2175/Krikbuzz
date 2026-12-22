@@ -235,12 +235,12 @@ Errors: 400 `VALIDATION_ERROR` · **401** (no token) · **403** (fan) [PDF] · 4
 
 ### `GET /api/status` [REC] (monitoring, public, no secrets)
 ```json
-{ "status": "ok", "server_time": "2026-12-23T10:16:00.000Z", "uptime_s": 86400, "db": true,
+{ "status": "ok", "server_time": "2026-12-23T10:16:00.000Z", "db_time": "2026-12-23T10:16:00.002Z", "uptime_s": 86400, "db": true,
   "ws_clients": 53,
   "simulator": { "demo": { "running": true, "finished": false, "last_ball_age_ms": 1200 } },
   "version": "a1b2c3d" }
 ```
-`status` is `ok`, or `degraded` when the database does not answer within 2 s (the response is still `200`). `server_time` lets a client estimate its clock offset for latency measurements. `version` is the first 7 characters of `RENDER_GIT_COMMIT` when set, otherwise `dev`. An `llm` block is added with the AI feature. `/api/health` remains a bare liveness check with no database call.
+`status` is `ok`, or `degraded` when the database does not answer within 2 s (the response is still `200`). `server_time` and `db_time` let a client estimate clock offsets for latency measurements: `db_time` is the database clock that stamps every ball, and is `null` when the database does not answer. `version` is the first 7 characters of `RENDER_GIT_COMMIT` when set, otherwise `dev`. An `llm` block is added with the AI feature. `/api/health` remains a bare liveness check with no database call.
 
 ### `POST /api/push/subscribe` [REC] (B1 only, Bearer)
 `{ "match_id": "demo", "subscription": { "endpoint": "...", "keys": { "p256dh": "...", "auth": "..." } } }` → 201.
