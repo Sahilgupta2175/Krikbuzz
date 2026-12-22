@@ -88,7 +88,7 @@ U60 `live-client`: dedupes seq ≤ last · U61: detects gap → calls backfill �
 
 ## 4. Contract tests (one file per endpoint) [PDF]
 
-They run against `supertest(app)` locally and against `BASE_URL` live (`npm run test:contract -- --base=https://…`).
+They run against `supertest(app)` locally. Against the live link, use `npm run live-check` (below).
 
 | Endpoint | Cases |
 |---|---|
@@ -228,7 +228,7 @@ See the checklist in [07 §10](07-security-privacy.md#10-security-testing-checkl
 
 ### 11.2 Pre-submission checklist (Sun Dec 27) [PDF]
 - [ ] Live link opens in an **incognito** window. Demo is ticking.
-- [ ] `test:contract` against the live API: all green
+- [ ] `npm run live-check -- --url https://<api>` (from `api/`, with both seed passwords set): every line PASS
 - [ ] `ws-load-test --clients 50 --chaos`: max ≤ 1 s, gaps 0, dups 0. Report committed.
 - [ ] Test logins (fan, admin) work on the live link
 - [ ] Fan → simulate = 403. Admin → step works.

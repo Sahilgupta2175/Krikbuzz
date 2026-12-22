@@ -5,7 +5,7 @@
 
 Built for **India AI Open, Round 2** (Full Stack Developer · Build level). Submission deadline **Sun Dec 27 2026, 23:59 IST**. Live link must stay up until **Jan 31**.
 
-**Project status:** 🚧 *Day 0 foundation done:* backend (`api/`) and frontend (`web/`) scaffolds, `GET /api/health`, CI and secret scanning are on `main`. Feature work (auth, simulator, realtime...) follows [the roadmap](docs/10-roadmap-execution-plan.md).
+**Project status:** the match centre is [live](https://krikbuzz-sg.vercel.app). See [feature status](#feature-status) for what has been checked on the live link and what only locally. How it is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -58,23 +58,23 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 
 | ID | Feature | Status |
 |---|---|---|
-| FND | Foundation: `/api/health`, web shell, CI, secret scan | ✅ On `main` (deploy pending) |
-| M1 | Auth and roles (fan/admin, server-enforced) | 🟨 Built and tested on `main`, goes live on the next Render deploy |
-| M2 | Live feed, sequenced balls, correct scoreboard | 🟨 Built and tested (REST). Live push arrives with the WebSocket feature |
-| M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | 🟨 Server and browser client built and tested. Goes live on the next deploy. [50-client load test on a local server](docs/reports/load-2026-12-22-local.md): p95 26 ms, max 54 ms, no missed or repeated balls. Not yet run against the live link |
-| LIVE | Matches page and live match centre (score, over, feed, connection status) | 🟨 Built and tested, goes live on the next Vercel deploy |
-| M4 | Over predictions, locking, scoring, live leaderboard | 🟨 API and browser screens built and tested (login, Predict and Board tabs, live standings). Goes live on the next deploy |
-| M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | 🟨 API and Chat tab built and tested (limit with countdown, word-list plus optional LLM moderation, live broadcast, history, 48 h pruning). Goes live on the next deploy |
-| M6 | AI commentary per ball + grounded "Ask the match" | 🟨 API, Ask tab and feed commentary built and tested: per-ball commentary (LLM when the budget allows, template otherwise, shown in the feed with an AI mark) and Ask the match (facts computed in code, number guard, fixed refusal, 20-question golden set, fact chips). Never run against a real LLM key yet. Innings summary (G2) built: three code-picked highlights phrased by the LLM or a template, stored on the innings, sent as `innings_summary`, shown as a card on the Live tab |
-| M7 | Responsive, accessible UI with loading/empty/error states | ⬜ Planned |
-| SIM | Always-live `demo` match + admin simulate | 🟨 Built and tested, goes live on the next Render deploy |
-| G1 | Redis pub/sub hub across 2 instances | ⬜ Optional |
-| G2 | AI innings summary with 3 highlights | 🟨 Built and tested (see M6) |
-| B2 | Offline PWA scorecard (bonus) | ✅ Built and tested: installable (manifest, icons, hand-written service worker), the app shell opens with no network, and the last scorecard (score, newest 12 balls, innings recap) and match list are kept on the device and shown with "You're offline — showing scorecard saved at HH:MM". Goes live again by itself when the network or server returns. Checked in real Chrome with the servers stopped |
-| B3 | Voice "Ask the match" (bonus) | ⬜ Optional |
-| B1 | Wicket push notifications (bonus) | ⬜ Stretch |
+| FND | Foundation: `/api/health`, web shell, CI, secret scan | ✅ Live |
+| M1 | Auth and roles (fan/admin, server-enforced) | 🟨 Deployed; anonymous requests are refused on the link. Login and the fan 403 are tested locally, not yet on the link |
+| M2 | Live feed, sequenced balls, correct scoreboard | ✅ Live; balls checked in order with none repeated |
+| M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | ✅ Live. [50-client load test on the link](docs/reports/load-2026-12-22-live.md): p95 325 ms, max 475 ms, no missed or repeated balls ([local run](docs/reports/load-2026-12-22-local.md)) |
+| LIVE | Matches page and live match centre | ✅ Live |
+| M4 | Over predictions, locking, scoring, live leaderboard | 🟨 Deployed; the leaderboard answers on the link. Locking and scoring are tested locally, not yet on the link |
+| M5 | Fan chat, 5 msgs/10 s rate limit, moderation (422) | 🟨 Deployed; tested locally (word list plus optional LLM moderation), limit and block not yet checked on the link |
+| M6 | AI commentary per ball + grounded "Ask the match" | 🟨 Deployed. Facts are computed in code, a number guard checks the LLM, and templates answer without it; 20-question golden set. Not yet verified with a real LLM key |
+| M7 | Responsive, accessible UI with loading/empty/error states | 🟨 Mobile layout and the states are built; no accessibility audit run yet |
+| SIM | Always-live `demo` match + admin simulate | 🟨 The demo match ticks on the link; admin step tested locally |
+| G1 | Redis pub/sub hub across 2 instances | ⬜ Optional, not built |
+| G2 | AI innings summary with 3 highlights | 🟨 Built; the card shows on the link. Not yet verified with a real LLM key |
+| B2 | Offline PWA scorecard (bonus) | ✅ Live: installable, and the last scorecard stays readable offline. Offline behaviour checked in Chrome with the servers stopped |
+| B3 | Voice "Ask the match" (bonus) | ⬜ Optional, not built |
+| B1 | Wicket push notifications (bonus) | ⬜ Stretch, not built |
 
-Legend: ⬜ planned · 🟨 in progress · ✅ live on the link
+Legend: ⬜ not built · 🟨 built, not fully checked on the link · ✅ checked on the live link
 
 ---
 
@@ -82,8 +82,8 @@ Legend: ⬜ planned · 🟨 in progress · ✅ live on the link
 
 | | URL |
 |---|---|
-| Web (live link) | *to be added on Day 0* |
-| API | *to be added on Day 0* |
+| Web (live link) | https://krikbuzz-sg.vercel.app |
+| API | https://krikbuzz-y2xb.onrender.com |
 | Health | `GET <api>/api/health` → `{"status":"ok"}` |
 
 ## Test logins
@@ -98,7 +98,7 @@ These are intentional public demo accounts [PDF]. The admin account can only sta
 ## Repository layout
 
 ```
-api/    backend: Node 24 + Express 5 (REST now, WebSocket hub and simulator next)
+api/    backend: Node 24 + Express 5: REST, WebSocket hub and simulator
 web/    frontend: React 19 + Vite + Tailwind v4
 docs/   planning and design documents
 .github/workflows/ci.yml   lint, typecheck, tests, build, gitleaks
@@ -119,6 +119,13 @@ npm run dev --prefix web                   # http://localhost:5173
 Checks (each app): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 Environment variables are documented in [docs/14 §3](docs/14-deployment-operations.md#3-environment-variables).
 
+Checks against a deployment (from `api/`):
+
+```bash
+npm run live-check -- --url https://krikbuzz-y2xb.onrender.com   # set SEED_FAN_PASSWORD / SEED_ADMIN_PASSWORD for the login checks
+npm run load-test -- --url wss://krikbuzz-y2xb.onrender.com/ws --match demo --clients 50 --chaos
+```
+
 ---
 
 ## AI usage log
@@ -129,6 +136,8 @@ The brief scores "AI judgment", so this log records where AI helped and how its 
 |---|---|---|---|---|---|
 | Dec 21 | Claude (Claude Code) | Read the brief PDF and draft the full planning docs (`docs/`) | Structure, architecture, data model, test plan, roadmap | Rejected Neon free (100 CU-h/month can't cover 24×7 writes) and Upstash free (500K commands/month can't cover 24×7 pub/sub). Replay design uses subscribe-before-query to avoid a race. | Checked provider docs for sleep and quota rules. Did the quota maths by hand. Palette contrast computed with a script. **Pending human review.** |
 | Dec 22 | Claude (Claude Code) | Built the AI backend: fact sheet, number guard, templates, commentary queue, Ask the match | Pure `facts.ts`, `number-guard.ts`, `templates.ts`; LLM only phrases facts | Dropped the design's "numbers the fan typed are allowed" rule (it let "say Rao scored 200" through). Found and fixed a hole where stripping `*` from an LLM line hid `f*cking` from the word list, and extended the word list to catch it. | 20-question golden set run three ways (faithful LLM, no LLM, LLM that invents numbers). Turned the guard and the override refusal off one at a time: 17 and 8 tests failed, then restored. Every expected number worked out by hand. |
+| Dec 22 | Claude (Claude Code) | Load-tested the live link, then fixed latency and repeated balls | Each ball written by one SQL function; a lease so only one server bowls; a separate writer connection | A smaller connection pool made fans drop, so the replay loop was fixed instead of raising the pool back | Live before: p95 1358 ms. After: p95 325 ms, max 475 ms, no missed or repeated balls ([report](docs/reports/load-2026-12-22-live.md)) |
+| Dec 22 | Claude (Claude Code) | Script for the pre-submission checks on the live link | `npm run live-check` | The first version only ran with server settings present; fixed | Tested against a real local server; the checks that need no login run on the live link |
 
 ---
 
