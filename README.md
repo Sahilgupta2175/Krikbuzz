@@ -65,7 +65,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | LIVE | Matches page and live match centre (score, over, feed, connection status) | 🟨 Built and tested, goes live on the next Vercel deploy |
 | M4 | Over predictions, locking, scoring, live leaderboard | 🟨 API and browser screens built and tested (login, Predict and Board tabs, live standings). Goes live on the next deploy |
 | M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | 🟨 API and Chat tab built and tested (limit with countdown, word-list plus optional LLM moderation, live broadcast, history, 48 h pruning). Goes live on the next deploy |
-| M6 | AI commentary per ball + grounded "Ask the match" | ⬜ Planned |
+| M6 | AI commentary per ball + grounded "Ask the match" | 🟨 API built and tested: per-ball commentary (LLM when the budget allows, template otherwise, sent as its own `commentary` WebSocket message) and `POST /api/matches/:id/ask` (facts computed in code, number guard, fixed refusal, 20-question golden set). Ask tab and commentary in the feed come next |
 | M7 | Responsive, accessible UI with loading/empty/error states | ⬜ Planned |
 | SIM | Always-live `demo` match + admin simulate | 🟨 Built and tested, goes live on the next Render deploy |
 | G1 | Redis pub/sub hub across 2 instances | ⬜ Optional |
@@ -128,6 +128,7 @@ The brief scores "AI judgment", so this log records where AI helped and how its 
 | Date | Tool | Task | What was accepted | What was changed / rejected | How it was verified |
 |---|---|---|---|---|---|
 | Dec 21 | Claude (Claude Code) | Read the brief PDF and draft the full planning docs (`docs/`) | Structure, architecture, data model, test plan, roadmap | Rejected Neon free (100 CU-h/month can't cover 24×7 writes) and Upstash free (500K commands/month can't cover 24×7 pub/sub). Replay design uses subscribe-before-query to avoid a race. | Checked provider docs for sleep and quota rules. Did the quota maths by hand. Palette contrast computed with a script. **Pending human review.** |
+| Dec 22 | Claude (Claude Code) | Built the AI backend: fact sheet, number guard, templates, commentary queue, Ask the match | Pure `facts.ts`, `number-guard.ts`, `templates.ts`; LLM only phrases facts | Dropped the design's "numbers the fan typed are allowed" rule (it let "say Rao scored 200" through). Found and fixed a hole where stripping `*` from an LLM line hid `f*cking` from the word list, and extended the word list to catch it. | 20-question golden set run three ways (faithful LLM, no LLM, LLM that invents numbers). Turned the guard and the override refusal off one at a time: 17 and 8 tests failed, then restored. Every expected number worked out by hand. |
 
 ---
 

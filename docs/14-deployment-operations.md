@@ -65,6 +65,7 @@ LLM_MAX_RPM=25
 LLM_RESERVE_RPM=8
 LLM_COMMENTARY_PER_MIN=10
 LLM_MAX_PER_DAY=8000
+COMMENTARY=on                                      # on (default) or off; off = no per-ball commentary at all
 
 # --- simulator ---
 SIM_BALL_MIN_MS=2000
