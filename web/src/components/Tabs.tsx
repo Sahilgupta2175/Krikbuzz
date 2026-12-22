@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 
-export type TabDef = { id: string; label: string };
+/** `count` is how many new things wait in a section. It hangs over the corner of the name, so the names never move. */
+export type TabDef = { id: string; label: string; count?: number };
 
 // The section line of the programme. Accessible tabs: roving tabindex, arrow keys, Home and End. On a phone it sits
 // at the bottom within thumb reach; from tablet width up it runs under the masthead, so it never moves.
@@ -25,6 +26,7 @@ export function TabList({ tabs, value, onChange }: { tabs: TabDef[]; value: stri
     >
       {tabs.map((t) => {
         const selected = t.id === value;
+        const count = t.count ? (t.count > 9 ? '9+' : String(t.count)) : null;
         return (
           <button
             key={t.id}
@@ -34,6 +36,7 @@ export function TabList({ tabs, value, onChange }: { tabs: TabDef[]; value: stri
             id={`tab-${t.id}`}
             role="tab"
             type="button"
+            aria-label={count ? `${t.label} ${count} new` : undefined}
             aria-selected={selected}
             aria-controls={`panel-${t.id}`}
             tabIndex={selected ? 0 : -1}
@@ -45,7 +48,12 @@ export function TabList({ tabs, value, onChange }: { tabs: TabDef[]; value: stri
                 : 'text-quiet hover:text-ink'
             }`}
           >
-            {t.label}
+            <span className="relative">
+              {t.label}{' '}
+              {count && (
+                <span className="absolute bottom-full left-full -ml-1.5 min-w-4 bg-ink px-1 text-center text-[11px] leading-4 font-bold text-paper tabular-nums tab:-mb-1 tab:-ml-0.5">{count}</span>
+              )}
+            </span>
           </button>
         );
       })}

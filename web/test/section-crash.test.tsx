@@ -77,6 +77,13 @@ it('a predictions list the page cannot read does not take the score down', async
   expect(screen.queryByRole('alert')).toBeNull(); // nothing on this section is missing
 });
 
+it('a chat message without its sender does not take the score down', async () => {
+  await openLive();
+  await send({ type: 'chat', match_id: 'demo', message: { id: 1, match_id: 'demo', text: 'x' } });
+  expect(screen.getByRole('region', { name: 'Current score' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('a crash outside a section still shows the whole-page message', () => {
   render(
     <MemoryRouter>

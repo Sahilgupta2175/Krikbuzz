@@ -9,6 +9,7 @@ import { formatClock } from '../../lib/format';
 import { overParam, type OverRef } from '../../lib/over-ref';
 import { asText, situation } from '../../lib/situation';
 import { useTitle } from '../../lib/use-title';
+import { useAuth } from '../../stores/auth';
 import { useChat } from '../../stores/chat';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
@@ -81,6 +82,10 @@ export function LiveView({ match }: { match: MatchDetail }) {
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
   const tab = TABS.some((t) => t.id === asked) ? (asked as string) : 'live';
+  const userId = useAuth((s) => s.user?.id);
+  // `?.` because this runs outside the Chat section: one bad message must not take the score down
+  const newInChat = useChat((s) => s.messages.filter((m) => m.id > s.seenId && m.user?.id !== userId).length);
+  const tabs = TABS.map((t) => (t.id === 'chat' && tab !== 'chat' ? { ...t, count: newInChat } : t));
   const open = (id: string, over?: OverRef) =>
     setParams(
       (p) => {
@@ -100,7 +105,7 @@ export function LiveView({ match }: { match: MatchDetail }) {
   return (
     <Page docked meta={`${match.title} / ${current.matchName}`} actions={<CopyScore current={current} matchId={match.id} />} note={<Freshness />}>
       <nav aria-label="Match">
-        <TabList tabs={TABS} value={tab} onChange={(id) => open(id)} />
+        <TabList tabs={tabs} value={tab} onChange={(id) => open(id)} />
       </nav>
       {/* Screen readers hear key moments (wickets, end of over, new innings), not every ball */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
