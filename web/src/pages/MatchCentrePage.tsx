@@ -1,14 +1,21 @@
+import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { Banner, RetryButton } from '../components/Banner';
 import { EmptyState } from '../components/EmptyState';
 import { Skeleton } from '../components/Skeleton';
 import { LiveView } from '../features/live/LiveView';
+import { OfflineScorecard } from '../features/live/OfflineScorecard';
 import { ApiError } from '../lib/api';
+import { loadMatchSnapshot } from '../lib/offline-snapshot';
 import { useMatch } from '../lib/queries';
+import { useOnline } from '../lib/use-online';
 
 export function MatchCentrePage() {
   const { id = '' } = useParams();
-  const { data: match, isPending, error, refetch } = useMatch(id);
+  const { data: match, isPending, error, refetch, isFetching } = useMatch(id);
+  const online = useOnline();
+  // The match could not be loaded (no network, or the server is down): fall back to the scorecard saved on this device
+  const saved = useMemo(() => (error && !match ? loadMatchSnapshot(id) : null), [id, error, match]);
 
   if (isPending) {
     return (
@@ -37,11 +44,13 @@ export function MatchCentrePage() {
     );
   }
 
+  if (saved && !match) return <OfflineScorecard snapshot={saved} fetching={isFetching} onRetry={() => void refetch()} />;
+
   if (error || !match) {
     return (
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-8 md:px-6">
         <Banner kind="error" action={<RetryButton onClick={() => void refetch()} />}>
-          We couldn&apos;t load this match.
+          {online ? 'We couldn\'t load this match.' : 'You\'re offline, and this match isn\'t saved on this device yet. Open it once while online and it will be here next time.'}
         </Banner>
       </main>
     );

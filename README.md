@@ -70,7 +70,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | SIM | Always-live `demo` match + admin simulate | 🟨 Built and tested, goes live on the next Render deploy |
 | G1 | Redis pub/sub hub across 2 instances | ⬜ Optional |
 | G2 | AI innings summary with 3 highlights | ⬜ Planned (P1) |
-| B2 | Offline PWA scorecard (bonus) | ⬜ Planned (P1) |
+| B2 | Offline PWA scorecard (bonus) | ✅ Built and tested: installable (manifest, icons, hand-written service worker), the app shell opens with no network, and the last scorecard (score, newest 12 balls, innings recap) and match list are kept on the device and shown with "You're offline — showing scorecard saved at HH:MM". Goes live again by itself when the network or server returns. Checked in real Chrome with the servers stopped |
 | B3 | Voice "Ask the match" (bonus) | ⬜ Optional |
 | B1 | Wicket push notifications (bonus) | ⬜ Stretch |
 
