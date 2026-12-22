@@ -12,8 +12,9 @@ export function useCooldown(): [number, (seconds: number) => void] {
   }, [until]);
 
   const start = (seconds: number) => {
-    setNow(Date.now());
-    setUntil(Date.now() + seconds * 1000);
+    const at = Date.now(); // read once: a tick between two reads would round 1 s up to 2
+    setNow(at);
+    setUntil(at + seconds * 1000);
   };
   return [Math.max(0, Math.ceil((until - now) / 1000)), start];
 }
