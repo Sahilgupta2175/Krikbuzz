@@ -359,6 +359,8 @@ Guarded route (redirects fans to `/` with toast "Admins only"; **the server enfo
 ### S9 · Offline (B2)
 The app shell loads from the service worker. The match page shows the **last saved scorecard + last 12 balls** from localStorage with banner "You're offline — showing scorecard saved at 20:14". When back online, the banner switches to "Back online — catching up…".
 
+**As built.** One wording for every "not live" moment (`OfflineBanner`): *offline* ("You're offline — showing scorecard saved at 20:14."), *unreachable* (network up, server silent: "We can't reach the server — showing scorecard saved at 20:14."), *back* ("Back online — catching up…"). The saved page is read only (no tabs: predict, chat and ask need the server) and shows the header score, the over strip, the saved innings recap and the saved balls. The matches page falls back to the saved list the same way. The page asks again when the browser reports "online", and every 10 seconds while the server is silent, so it turns live on its own. A page that is already open when the connection drops keeps its data and shows the offline banner with the time of its last update.
+
 ### S10 · 404 / generic error
 "This page went for a duck." + Home button. Error boundary per tab so one failing tab never blanks the screen.
 

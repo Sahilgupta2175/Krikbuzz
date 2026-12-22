@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Banner } from '../../components/Banner';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { Tabs, type TabDef } from '../../components/Tabs';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
@@ -14,6 +15,7 @@ import { ScoreHeader } from './ScoreHeader';
 import { SummaryCard } from './SummaryCard';
 import { ThisOver } from './ThisOver';
 import { useLiveFeed } from './use-live-feed';
+import { useSnapshotSaver } from './use-snapshot-saver';
 
 // Only the last stretch of a long match is loaded on open. Older balls are one REST call away if ever needed.
 const WINDOW = 60;
@@ -31,10 +33,14 @@ export function LiveView({ match }: { match: MatchDetail }) {
   const [since] = useState(() => Math.max(0, match.last_seq - WINDOW));
   useLiveFeed(match.id, since);
   useScoredNotices(match.id);
+  useSnapshotSaver(match);
 
   const notice = useLiveMatch((s) => s.notice);
   const failure = useLiveMatch((s) => s.failure);
   const announcement = useLiveMatch((s) => s.announcement);
+  const conn = useLiveMatch((s) => s.conn);
+  const asOf = useLiveMatch((s) => s.asOf);
+  const wasOffline = useLiveMatch((s) => s.wasOffline);
 
   // The tab lives in the URL (?tab=predict) so it can be linked to and the back button works
   const [params, setParams] = useSearchParams();
@@ -51,6 +57,8 @@ export function LiveView({ match }: { match: MatchDetail }) {
       </div>
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl space-y-4 px-4 py-4 pb-24 md:px-6 md:pb-6">
         {failure && <Banner kind="error">{failure}</Banner>}
+        {conn === 'offline' && <OfflineBanner state="offline" savedAt={asOf} />}
+        {wasOffline && (conn === 'reconnecting' || conn === 'catching_up') && <OfflineBanner state="back" savedAt={asOf} />}
         {notice && <Banner kind="info">{notice}</Banner>}
         <Tabs
           tabs={TABS}

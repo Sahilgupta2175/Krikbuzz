@@ -42,7 +42,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **shadcn/ui (Radix)** | Accessible primitives: Tabs, Dialog, Toast, Tooltip | MUI, Chakra, Headless UI | Copy-in components = no heavy dependency. Radix handles focus traps and roving tabindex (M7). Fully themeable. |
 | **lucide-react** | Icons | Heroicons | Tree-shakeable, consistent stroke style |
 | **@fontsource** (Barlow Condensed, Geist) | Self-hosted fonts | Google Fonts CDN | Offline PWA, no third-party request, no layout shift |
-| **vite-plugin-pwa** | Manifest + service worker (B2) | Hand-written SW | Workbox precache + runtime cache in ~20 lines of config |
+| **Hand-written service worker** (`web/sw/sw.js`, stamped by a 15-line Vite plugin) | Manifest + service worker (B2) | vite-plugin-pwa | **Changed from the first plan:** the worker is about 60 lines (precache list from the build, network-first pages, cache-first static files, never touches the API), has no dependency to keep in step with Vite, and is unit-tested by running the real file against a fake worker scope |
 | **Web Speech API** (browser) | Voice Ask (B3) | Whisper API | Zero cost, zero backend. Chrome/Edge support SpeechRecognition. Hidden where unsupported. |
 
 **No WebSocket library on the client** [REC]: the native `WebSocket` + our ~120-line `LiveClient` (backoff, `since`, dedupe, gap-fill). socket.io would break the raw-WS contract (`/ws?matchId=&since=` with plain JSON frames).

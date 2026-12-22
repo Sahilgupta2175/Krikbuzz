@@ -3,6 +3,7 @@ import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSocket, makeBall } from './helpers';
 import userEvent from '@testing-library/user-event';
+import { saveMatchSnapshot } from '../src/lib/offline-snapshot';
 import { useAuth } from '../src/stores/auth';
 import { goLive } from './live';
 import { aUser, detail, mockApi, renderAt, summary } from './render';
@@ -32,6 +33,16 @@ describe('accessibility (M7)', () => {
     const { container } = renderAt('/');
     await screen.findByRole('alert');
     expect(await violationsIn(container)).toEqual([]);
+  });
+
+  it('the offline scorecard page has no axe violations', async () => {
+    saveMatchSnapshot(detail(), [makeBall(1), makeBall(2, { runs_bat: 4 }), makeBall(3, { wicket: true, dismissal: 'caught', runs_bat: 0 })], new Date(2026, 11, 22, 20, 14).getTime());
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    mockApi({ '/api/matches/demo': () => Promise.reject(new TypeError('Failed to fetch')) });
+    const { container } = renderAt('/match/demo');
+    await screen.findByText(/You're offline — showing scorecard saved at 20:14/);
+    expect(await violationsIn(container)).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it('the live page has no axe violations with an innings summary card (AI-written)', async () => {

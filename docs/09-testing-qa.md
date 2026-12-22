@@ -235,7 +235,7 @@ See the checklist in [07 §10](07-security-privacy.md#10-security-testing-checkl
 - [ ] Prediction flow scores correctly over one full over
 - [ ] Chat 429 and 422 reproduced live
 - [ ] Ask: 5 golden questions answered correctly, 3 refused
-- [ ] Offline PWA scorecard works (bonus)
+- [x] Offline PWA scorecard works (bonus): unit tests for the snapshot, the worker and the offline UI; also checked in real Chrome with the API and web servers stopped, and with browser offline emulation
 - [ ] `gitleaks git --log-opts="--all"` clean. No `.env` ever committed.
 - [ ] README: setup, `.env.example`, test logins, feature status, AI usage log
 - [ ] ARCHITECTURE.md: diagram, data model, trade-offs

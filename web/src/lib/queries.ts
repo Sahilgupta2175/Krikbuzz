@@ -1,22 +1,39 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiGet } from './api';
+import { saveMatchesSnapshot } from './offline-snapshot';
 import { useAuth } from '../stores/auth';
 import type { ChatMessage, LeaderboardResponse, MatchDetail, MatchSummary, Prediction } from '../types/api';
 
+/** While the server is not answering, ask again this often, so a saved scorecard turns live by itself */
+export const RETRY_WHILE_DOWN_MS = 10_000;
+const whileDown = (query: { state: { status: string } }) => (query.state.status === 'error' ? RETRY_WHILE_DOWN_MS : false);
+
+// A missing match will not appear by asking again, and with no network a second try only delays the saved scorecard
+const retryOnce = (count: number, err: unknown) => !(err instanceof ApiError && err.status === 404) && count < 1 && navigator.onLine !== false;
+
 // Match list. Re-fetched every few seconds so the cards on the home page stay roughly live.
+// networkMode 'always': with no network the request should fail so the saved copy is shown, not wait forever.
 export const useMatches = () =>
   useQuery({
     queryKey: ['matches'],
-    queryFn: ({ signal }) => apiGet<{ matches: MatchSummary[] }>('/api/matches', signal).then((r) => r.matches),
+    queryFn: ({ signal }) =>
+      apiGet<{ matches: MatchSummary[] }>('/api/matches', signal).then((r) => {
+        saveMatchesSnapshot(r.matches);
+        return r.matches;
+      }),
     refetchInterval: 5000,
+    networkMode: 'always',
+    refetchOnReconnect: true, // 'always' mode turns this off unless asked: it is what brings the page back when the network returns
   });
 
 export const useMatch = (id: string) =>
   useQuery({
     queryKey: ['match', id],
     queryFn: ({ signal }) => apiGet<{ match: MatchDetail }>(`/api/matches/${encodeURIComponent(id)}`, signal).then((r) => r.match),
-    // a missing match will not appear by asking again
-    retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 1,
+    networkMode: 'always',
+    refetchOnReconnect: true, // 'always' mode turns this off unless asked: it is what brings the page back when the network returns
+    refetchInterval: whileDown,
+    retry: retryOnce,
   });
 
 // The leaderboard is public. It is also refetched whenever the server pushes a new one (see use-live-feed).

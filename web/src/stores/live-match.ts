@@ -20,11 +20,17 @@ type LiveState = {
   /** Text for the screen-reader live region. Changes on key moments only, not on every ball. */
   announcement: string;
   failure: string | null;
+  /** When the numbers on screen were last updated (ms), for "offline, as of 20:14" */
+  asOf: number | null;
+  /** The connection went offline at some point since it was last live, so "back online" is true news */
+  wasOffline: boolean;
 
   reset: (matchId: string, since: number) => void;
   applyBall: (ball: Ball) => void;
   /** The AI line for a ball arrives after the ball itself, as its own message */
   applyCommentary: (seq: number, text: string, source: string) => void;
+  /** Shows a saved scorecard with no connection (the page was opened offline) */
+  restore: (matchId: string, balls: Ball[], savedAt: number, conn: ConnState) => void;
   setConn: (conn: ConnState) => void;
   setPing: (ms: number | null) => void;
   setNotice: (notice: string | null) => void;
@@ -52,9 +58,14 @@ export const useLiveMatch = create<LiveState>((set) => ({
   notice: null,
   announcement: '',
   failure: null,
+  asOf: null,
+  wasOffline: false,
 
   reset: (matchId, since) =>
-    set({ matchId, balls: [], lastSeq: since, conn: 'connecting', ready: false, pingMs: null, notice: null, announcement: '', failure: null }),
+    set({ matchId, balls: [], lastSeq: since, conn: 'connecting', ready: false, pingMs: null, notice: null, announcement: '', failure: null, asOf: null, wasOffline: false }),
+
+  restore: (matchId, balls, savedAt, conn) =>
+    set({ matchId, balls, lastSeq: balls.at(-1)?.seq ?? 0, conn, ready: true, pingMs: null, notice: null, announcement: '', failure: null, asOf: savedAt, wasOffline: true }),
 
   applyBall: (ball) =>
     set((s) => {
@@ -62,7 +73,7 @@ export const useLiveMatch = create<LiveState>((set) => ({
       const balls = [...s.balls, ball];
       if (balls.length > MAX_BALLS) balls.splice(0, balls.length - MAX_BALLS);
       const said = announce(s.balls.at(-1), ball);
-      return { balls, lastSeq: ball.seq, announcement: said ?? s.announcement };
+      return { balls, lastSeq: ball.seq, announcement: said ?? s.announcement, asOf: Date.now() };
     }),
 
   applyCommentary: (seq, text, source) =>
@@ -74,7 +85,7 @@ export const useLiveMatch = create<LiveState>((set) => ({
       return { balls };
     }),
 
-  setConn: (conn) => set({ conn }),
+  setConn: (conn) => set((s) => ({ conn, wasOffline: conn === 'offline' ? true : conn === 'live' ? false : s.wasOffline })),
   setPing: (pingMs) => set({ pingMs }),
   setNotice: (notice) => set({ notice }),
 
