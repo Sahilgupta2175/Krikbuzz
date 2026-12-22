@@ -49,9 +49,12 @@ export function TabList({ tabs, value, onChange }: { tabs: TabDef[]; value: stri
             }`}
           >
             <span className="relative">
-              {t.label}{' '}
+              {t.label}
               {count && (
-                <span className="absolute bottom-full left-full -ml-1.5 min-w-4 bg-ink px-1 text-center text-[11px] leading-4 font-bold text-paper tabular-nums tab:-mb-1 tab:-ml-0.5">{count}</span>
+                <>
+                  {' '}
+                  <span className="absolute bottom-full left-full -ml-1.5 min-w-4 bg-ink px-1 text-center text-[11px] leading-4 font-bold text-paper tabular-nums tab:-mb-1 tab:-ml-0.5">{count}</span>
+                </>
               )}
             </span>
           </button>
