@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
-import type { Delivery } from '../simulator/engine.js';
+import { AppError } from '../../lib/errors.js';
+import { SCORING } from '../predictions/buckets.js';
+import { inningsInfo, matchTeams, type SimState, type Step } from '../simulator/engine.js';
 import { toBallMessage, type BallMessage, type BallRowWithTotals } from './serializers.js';
 
 type Db = Pool | PoolClient;
@@ -31,12 +33,49 @@ export async function ballsSince(db: Db, matchId: string, since: number, limit: 
   return rows.map(toBallMessage);
 }
 
-export async function insertBall(db: Db, matchId: string, seq: number, d: Delivery): Promise<void> {
-  await db.query(
-    `insert into balls (match_id, seq, innings, over_no, ball_in_over, legal, runs_bat, extras, extra_type,
-                        wicket, dismissal, batter, non_striker, bowler)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-    [matchId, seq, d.innings, d.over_no, d.ball_in_over, d.legal, d.runs_bat, d.extras, d.extra_type,
-      d.wicket, d.dismissal, d.batter, d.non_striker, d.bowler],
-  );
+/** Who is writing: the runner's id, the seq its state is based on, and how long the match stays its own */
+export type Driver = { owner: string; expectedSeq: number; leaseMs: number };
+
+/** Another process holds the match, or wrote since this one last did. Nothing was stored. */
+export class NotDriverError extends Error {}
+
+export type Settled = { actualRuns: number; scored: number };
+
+// Stores one delivery and everything it changes through record_ball(): one statement, one round trip.
+export async function writeBall(
+  db: Db,
+  matchId: string,
+  step: Step,
+  before: SimState,
+  driver: Driver,
+): Promise<{ ball: BallMessage; settled: Settled | null }> {
+  const d = step.delivery;
+  const payload = {
+    match_id: matchId,
+    owner: driver.owner,
+    expected_seq: driver.expectedSeq,
+    lease_ms: driver.leaseMs,
+    delivery: d,
+    state: step.after,
+    innings: inningsInfo(before),
+    ...matchTeams(before),
+    innings_ended: step.inningsEnded,
+    result: step.result,
+    // The demo match never completes: the next fixture simply continues the innings numbering
+    complete_match: step.matchEnded && !before.isDemo,
+    // The 6th legal ball completes an over, and an innings can also end mid-over
+    settle: (d.legal && d.ball_in_over === 6) || step.inningsEnded,
+    scoring: SCORING,
+  };
+  type Result = { ball: Omit<BallRowWithTotals, 'created_at'> & { created_at: string }; settled: Settled | null };
+  try {
+    const { rows } = await db.query<{ result: Result }>('select record_ball($1::jsonb) as result', [JSON.stringify(payload)]);
+    const { ball, settled } = (rows[0] as { result: Result }).result;
+    return { ball: toBallMessage({ ...ball, created_at: new Date(ball.created_at) }), settled };
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === 'KB001') throw new NotDriverError(`another process drives match ${matchId}`);
+    if (code === 'KB404') throw new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
+    throw err;
+  }
 }

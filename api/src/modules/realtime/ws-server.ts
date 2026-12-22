@@ -167,7 +167,7 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
       });
       joinRoom(matchId, client); // subscribed BEFORE the replay query runs (see replay.ts)
       logger.info({ match_id: matchId, since }, 'ws.connect');
-      await client.channel.run((after) => ballsSince(pool, matchId, after, o.replayPageSize));
+      await client.channel.run((after) => ballsSince(pool, matchId, after, o.replayPageSize), o.replayPageSize);
     } catch (err) {
       logger.error({ err, match_id: matchId }, 'ws.replay_failed');
       if (ws.readyState === WebSocket.OPEN) reject(client, 'INTERNAL', 'Could not start the stream', CLOSE.INTERNAL);

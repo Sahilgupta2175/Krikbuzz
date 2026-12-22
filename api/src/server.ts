@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { migrate } from './db/migrate.js';
-import { pool } from './db/pool.js';
+import { ballPool, pool } from './db/pool.js';
 import { seed, seedMatches } from './db/seed.js';
 import { logger } from './lib/logger.js';
 import { startRetention } from './modules/maintenance/retention.js';
@@ -32,15 +32,17 @@ server.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV, trustProxy: env.TRUST_PROXY }, 'api listening');
 });
 
-// Render sends SIGTERM on every deploy. Tell every fan to reconnect (close 1001: they replay what they missed),
-// let a ball that is mid-write finish, then close the pool and exit cleanly.
+// Render sends SIGTERM on every deploy. Let a ball that is mid-write finish, tell every fan to reconnect
+// (close 1001: they replay what they missed), then close the pool and exit cleanly.
 async function shutdown(signal: string) {
   logger.info({ signal }, 'shutting down');
   setTimeout(() => process.exit(1), 10_000).unref();
   stopRetention();
+  // First stop bowling and hand the match over, so the process that replaces this one starts at once
+  await simulator.stopAll();
   await wsServer.close();
   server.close(() => {
-    void simulator.stopAll().finally(() => void pool.end().finally(() => process.exit(0)));
+    void Promise.all([pool.end(), ballPool.end()]).finally(() => process.exit(0));
   });
   server.closeIdleConnections();
 }

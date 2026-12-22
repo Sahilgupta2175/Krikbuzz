@@ -105,6 +105,18 @@ describe('ReplayChannel (M3 reconnect guarantee)', () => {
     expect(ballSeqs()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
+  // Seen with 50 fans joining at once: queries queued for longer than the gap between balls
+  it('a short page ends the replay even if the match moves on before the next query', async () => {
+    const { channel, ballSeqs } = setup(0);
+    let calls = 0;
+    await channel.run(async (after) => {
+      if (++calls > 5) throw new Error('chasing the live feed');
+      return store(3 + calls, 500)(after); // one more ball by the time of every query
+    }, 500);
+    expect(calls).toBe(1);
+    expect(ballSeqs()).toEqual([1, 2, 3, 4]);
+  });
+
   it('ignores a live ball it has already sent', async () => {
     const { channel, live, ballSeqs } = setup(0);
     await channel.run(store(5));

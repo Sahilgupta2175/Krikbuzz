@@ -62,11 +62,9 @@ sequenceDiagram
   participant H as Hub
   participant F as Fans
   participant A as AI jobs
-  S->>DB: BEGIN
-  S->>DB: take next seq, save simulator state
-  S->>DB: insert ball, close innings if it ended
-  S->>DB: score predictions if the over or innings ended
-  S->>DB: COMMIT
+  S->>DB: record_ball(), one round trip
+  Note over DB: check this process drives the match, take next seq,<br/>save state, insert ball, close innings, score predictions
+  DB-->>S: the stored ball and its score
   S->>H: publish ball
   H->>F: one JSON string, shared by every fan
   S-->>A: queue commentary (does not wait)
@@ -75,9 +73,10 @@ sequenceDiagram
 
 The order is the guarantee:
 
-- **A fan never sees a ball that is not stored.** Publishing happens only after `COMMIT`.
-- **`seq` has no gaps.** It is a counter on the match row, bumped in the same transaction as the insert, so a rollback returns the number.
+- **A fan never sees a ball that is not stored.** Publishing happens only after the write has committed.
+- **`seq` has no gaps.** It is a counter on the match row, bumped in the same statement as the insert, so a failure returns the number.
 - **A ball and its points commit together**, or neither does.
+- **Delay does not grow with the distance to the database.** The whole write is one SQL function, [`record_ball`](api/migrations/005_record_ball.sql), on a connection of its own, so it never waits behind fans' replays.
 - **AI never delays a ball.** Commentary and summaries run afterwards and arrive as separate messages.
 - **A restart continues the match.** The simulator state is saved with every ball. The next delivery is scheduled after the write finishes, minus the time it took.
 
@@ -90,7 +89,7 @@ The client connects to `/ws?matchId=demo&since=<last seq it has>`. For each conn
 3. flushes the buffer, skipping any ball already sent;
 4. sends `replay_complete` and goes live.
 
-Subscribing before the query closes the window where a ball lands between the query and the subscription. Skipping by `seq` removes the duplicate that would otherwise appear. Steps 3 and 4 run with no `await` between them.
+Subscribing before the query closes the window where a ball lands between the query and the subscription. Skipping by `seq` removes the duplicate that would otherwise appear. A page shorter than the page size ends step 2, because anything newer is already in the buffer. Steps 3 and 4 run with no `await` between them.
 
 The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead.
 
@@ -189,8 +188,10 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | Failure | What happens |
 |---|---|
 | Fan's network drops | Reconnect and replay from `since` |
-| API restarts or deploys | Sockets close with `1001`, clients reconnect and replay, the simulator resumes from saved state (see the known issue below) |
-| Database write fails | Transaction rolls back, the same ball is retried on the next tick |
+| API restarts or deploys | The old process hands the match over, closes sockets with `1001`, clients reconnect and replay |
+| Two processes on one database | Only one bowls; the other passes its balls on (below) |
+| The bowling process is killed | Another takes over once the 8 s lease runs out |
+| Database write fails | Nothing is stored, the same ball is retried on the next tick |
 | LLM slow, down or out of quota | Template or computed answer; the feed is unaffected |
 | Fan goes offline | Saved scorecard with its time |
 
@@ -198,6 +199,7 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 
 | Choice | Why | Cost |
 |---|---|---|
+| The ball write is a SQL function | One round trip instead of seven or more, so a distant database costs little | Scoring logic lives in SQL; the bucket rules are passed in from TypeScript |
 | One API process | Simplest thing that meets 50 fans | Hub, rate limits, caches and AI budget live in memory. No horizontal scaling without a shared pub/sub and limiter (Redis, not built) |
 | Native `ws`, no Socket.IO | Contract is a plain WebSocket; replay is ours to prove | Reconnect logic is written by hand |
 | Plain SQL, no ORM | The locking and window queries are the interesting part | More hand-written mapping |
@@ -206,16 +208,19 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate |
 | Replay only covers stored balls | Bounded storage | A very old `since` replays from the oldest ball kept |
 
-### Known issue: two processes must not share a database
-The simulator keeps its match state in memory and saves it with each ball. **Two processes running it against one database produce duplicate balls and an inflated score** for that innings. `seq` stays unique, so replay still works. This can happen:
+### Two processes, one database
+A Render deploy keeps the old instance running until 60 seconds after traffic moves to the new one ([Render docs](https://render.com/docs/deploys)), and a developer can point a laptop at the production database. So each match has one **driver**, decided in the database:
 
-- during a Render deploy, which keeps the old instance running until 60 seconds after traffic moves to the new one ([Render docs](https://render.com/docs/deploys)), while the new instance starts its own simulator at boot;
-- if a local `npm run dev` points at the production database.
+- every stored ball renews a lease on the match row (`sim_owner`, `sim_lease_until`);
+- `record_ball` refuses a process that does not hold the lease, or whose state is behind `last_seq`;
+- the others **follow**: every half second they read the new balls and publish them to their own fans;
+- a normal shutdown releases the lease at once, a crash lets it expire.
 
-It was reproduced with two runners on one match. It is not fixed yet; the fix is to let only one process drive a match, decided in the database.
+While following, fans see a ball about half a second later than the driver's fans do, and do not receive that process's live commentary or leaderboard messages. `/api/status` shows `driving` for each match.
 
 ## 10. Checks
 
 - Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. CI runs lint, type check, tests and build on every push to `main`.
-- [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine; it says nothing about internet or hosted-database delay.
+- [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
+- [The same test with a slow database](docs/reports/load-2026-12-22-slow-db.md) (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
 - Not verified: the AI features against a real LLM key, and these measurements against a hosted deployment.

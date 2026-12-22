@@ -13,6 +13,12 @@ const runner = (id: string, seed = 4242) => new MatchRunner(id, { minMs: 5, maxM
 const stepN = async (r: MatchRunner, n: number) => {
   for (let i = 0; i < n; i++) await r.stepOnce();
 };
+// A restart: the old process hands the match over on its way out
+const runThenStop = async (r: MatchRunner, n: number) => {
+  await stepN(r, n);
+  await r.shutdown();
+};
+const driver = (expectedSeq: number) => ({ owner: 'test', expectedSeq, leaseMs: 1000 });
 const lastSeq = async (id: string) => Number((await pool.query('select last_seq from matches where id = $1', [id])).rows[0].last_seq);
 
 afterAll(async () => {
@@ -54,11 +60,11 @@ describe('recording balls (M2)', () => {
 
   it('a failed insert rolls everything back, including the seq counter (no gap)', async () => {
     const id = await createTestMatch();
-    await stepN(runner(id), 5);
+    await runThenStop(runner(id), 5);
     const before = nextDelivery(newMatchState({ seed: 1, innings: 1, matchNumber: 1, teams: [0, 1], oversPerInnings: 20, isDemo: false }));
     const broken = { ...before, delivery: { ...before.delivery, runs_bat: 9 } }; // violates the runs_bat check
     const state = newMatchState({ seed: 1, innings: 1, matchNumber: 1, teams: [0, 1], oversPerInnings: 20, isDemo: false });
-    await expect(recordDelivery(id, broken, state)).rejects.toThrow();
+    await expect(recordDelivery(id, broken, state, driver(5))).rejects.toThrow();
     expect(await lastSeq(id)).toBe(5);
 
     await stepN(runner(id), 1);
@@ -68,7 +74,7 @@ describe('recording balls (M2)', () => {
 
   it('refuses a ball for an unknown match', async () => {
     const state = newMatchState({ seed: 1, innings: 1, matchNumber: 1, teams: [0, 1], oversPerInnings: 20, isDemo: false });
-    await expect(recordDelivery('t-nonexist', nextDelivery(state), state)).rejects.toThrow(/No such match/);
+    await expect(recordDelivery('t-nonexist', nextDelivery(state), state, driver(0))).rejects.toThrow(/No such match/);
   });
 });
 
@@ -82,7 +88,7 @@ describe('restart resume', () => {
     await stepN(runner(straight, 777), 150);
 
     const interrupted = await createTestMatch();
-    await stepN(runner(interrupted, 777), 70); // process "dies" here
+    await runThenStop(runner(interrupted, 777), 70); // process stops here
     await stepN(runner(interrupted, 999), 80); // a brand-new runner: the seed is ignored, the saved state wins
 
     expect(await read(interrupted)).toEqual(await read(straight));
@@ -90,7 +96,7 @@ describe('restart resume', () => {
 
   it('seq keeps counting after the restart', async () => {
     const id = await createTestMatch();
-    await stepN(runner(id), 10);
+    await runThenStop(runner(id), 10);
     await stepN(runner(id), 10);
     expect(await lastSeq(id)).toBe(20);
   });

@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ballPool, pool } from '../../src/db/pool.js';
+import { ballsSince } from '../../src/modules/matches/balls.repo.js';
+import { hub } from '../../src/modules/realtime/hub.js';
+import { MatchRunner } from '../../src/modules/simulator/runner.js';
+import { cleanupTestMatches, createTestMatch, sleep } from '../helpers/matches.js';
+
+// Two MatchRunners stand for two processes on one database, as during a Render deploy.
+const runner = (id: string, leaseMs?: number) => new MatchRunner(id, { minMs: 5, maxMs: 10, seed: () => 4242, leaseMs });
+const stepN = async (r: MatchRunner, n: number) => {
+  for (let i = 0; i < n; i++) await r.stepOnce();
+};
+const count = async (id: string) => Number((await pool.query('select count(*) from balls where match_id = $1', [id])).rows[0].count);
+const rows = async (id: string) =>
+  (await pool.query('select * from balls where match_id = $1 order by seq', [id])).rows.map((r) =>
+    [r.seq, r.innings, r.over_no, r.ball_in_over, r.runs_bat, r.extras, r.wicket, r.batter, r.bowler].join('|'),
+  );
+const published = (id: string) => {
+  const seqs: number[] = [];
+  const unsubscribe = hub.subscribe(id, (msg) => {
+    if ((msg as { type: string }).type === 'ball') seqs.push((msg as { seq: number }).seq);
+  });
+  return { seqs, unsubscribe };
+};
+
+afterAll(async () => {
+  await cleanupTestMatches();
+  await pool.end();
+});
+beforeAll(cleanupTestMatches);
+
+describe('only one process drives a match', () => {
+  it('a second runner adds nothing while the first holds the match', async () => {
+    const id = await createTestMatch();
+    const first = runner(id);
+    const second = runner(id);
+    for (let i = 0; i < 20; i++) {
+      await first.stepOnce();
+      expect(await second.stepOnce()).toBeNull();
+    }
+    expect(second.isFinished()).toBe(false);
+    expect(await count(id)).toBe(20);
+    const doubled = await pool.query(
+      `select 1 from balls where match_id = $1 and legal group by innings, over_no, ball_in_over having count(*) > 1`,
+      [id],
+    );
+    expect(doubled.rowCount).toBe(0);
+  });
+
+  it('the second runner passes the other balls on to its own fans', async () => {
+    const id = await createTestMatch();
+    const first = runner(id);
+    const second = runner(id);
+    await stepN(first, 2);
+    await second.stepOnce(); // takes note of where the feed is
+    await stepN(first, 3);
+    const feed = published(id);
+    await second.stepOnce();
+    feed.unsubscribe();
+    expect(feed.seqs).toEqual([3, 4, 5]);
+  });
+
+  it('takes over after a clean shutdown and continues exactly as one process would', async () => {
+    const straight = await createTestMatch();
+    await stepN(runner(straight), 30);
+
+    const id = await createTestMatch();
+    const first = runner(id);
+    const second = runner(id);
+    await stepN(first, 12);
+    await second.stepOnce();
+    await first.shutdown();
+    await stepN(second, 18);
+
+    expect(await rows(id)).toEqual(await rows(straight));
+  });
+
+  it('takes over when the driver dies without releasing the match', async () => {
+    const id = await createTestMatch();
+    await stepN(runner(id, 200), 3);
+    const second = runner(id, 200);
+    expect(await second.stepOnce()).toBeNull();
+    await sleep(300);
+    expect(await second.stepOnce()).not.toBeNull();
+    expect(await count(id)).toBe(4);
+  });
+
+  it('a driver that lost the match cannot write over the new one', async () => {
+    const id = await createTestMatch();
+    const slow = runner(id, 100);
+    await stepN(slow, 3);
+    await sleep(150);
+    await stepN(runner(id, 5_000), 3);
+    expect(await slow.stepOnce()).toBeNull();
+    expect(await count(id)).toBe(6);
+  });
+});
+
+describe('a ball costs one database round trip', () => {
+  // Production has the database on another continent: every extra statement adds about 170 ms
+  it('stores, scores and reads back a ball in a single statement', async () => {
+    const id = await createTestMatch({ overs: 2 });
+    const r = runner(id);
+    await r.stepOnce(); // loads the saved state once
+    const write = vi.spyOn(ballPool, 'query');
+    const other = vi.spyOn(pool, 'query');
+    for (let i = 0; i < 20; i++) await r.stepOnce(); // includes at least two over ends
+    expect(write).toHaveBeenCalledTimes(20);
+    expect(other).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  // Fans joining together queue replays on the pool; a ball must not stand in that queue
+  it('stores a ball while every other connection is busy', async () => {
+    const id = await createTestMatch();
+    const r = runner(id);
+    await r.stepOnce();
+    const busy = await Promise.all(Array.from({ length: pool.options.max }, () => pool.connect()));
+    try {
+      const stored = await Promise.race([r.stepOnce().then(() => true), sleep(1_000).then(() => false)]);
+      expect(stored).toBe(true);
+    } finally {
+      busy.forEach((c) => c.release());
+    }
+  });
+
+  it('publishes exactly what a later replay returns', async () => {
+    const id = await createTestMatch();
+    const messages: unknown[] = [];
+    const unsubscribe = hub.subscribe(id, (msg) => messages.push(msg));
+    await stepN(runner(id), 15);
+    unsubscribe();
+    expect(messages).toEqual(await ballsSince(pool, id, 0, 100));
+  });
+});

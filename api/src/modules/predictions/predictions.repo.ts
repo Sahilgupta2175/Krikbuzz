@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { adjacentBuckets, bucketFor, type Bucket } from './buckets.js';
+import { type Bucket } from './buckets.js';
 
 type Db = Pool | PoolClient;
 
@@ -63,37 +63,6 @@ export async function overHasBalls(db: Db, matchId: string, innings: number, ove
 export async function inningsStatus(db: Db, matchId: string, innings: number): Promise<'live' | 'completed' | null> {
   const { rows } = await db.query<{ status: 'live' | 'completed' }>('select status from innings where match_id = $1 and number = $2', [matchId, innings]);
   return rows[0]?.status ?? null;
-}
-
-export async function overRuns(db: Db, matchId: string, innings: number, over: number): Promise<number> {
-  const { rows } = await db.query<{ runs: number }>(
-    'select coalesce(sum(runs_bat + extras), 0)::int as runs from balls where match_id = $1 and innings = $2 and over_no = $3',
-    [matchId, innings, over],
-  );
-  return rows[0]?.runs ?? 0;
-}
-
-/** 10 for the right bucket, 3 for an adjacent one, 0 otherwise. Re-running it changes nothing (only open rows are touched). */
-export async function scoreOver(db: Db, matchId: string, innings: number, over: number, actualRuns: number): Promise<number> {
-  const actual = bucketFor(actualRuns);
-  const { rowCount } = await db.query(
-    `update predictions
-        set actual_runs = $4,
-            points = case when bucket = $5 then 10 when bucket = any($6::text[]) then 3 else 0 end,
-            status = 'scored', scored_at = now()
-      where match_id = $1 and innings = $2 and over_no = $3 and status = 'open'`,
-    [matchId, innings, over, actualRuns, actual, adjacentBuckets(actual)],
-  );
-  return rowCount ?? 0;
-}
-
-/** When an innings ends early, predictions for overs that will never be bowled are void */
-export async function voidAfter(db: Db, matchId: string, innings: number, lastOver: number): Promise<number> {
-  const { rowCount } = await db.query(
-    `update predictions set status = 'void' where match_id = $1 and innings = $2 and over_no > $3 and status = 'open'`,
-    [matchId, innings, lastOver],
-  );
-  return rowCount ?? 0;
 }
 
 export type LeaderboardRow = { rank: number; user_id: string; name: string; points: number; predictions: number; exact: number };
