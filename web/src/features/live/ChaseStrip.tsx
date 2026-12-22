@@ -24,8 +24,9 @@ export function ChaseStrip({ current, withScore = false }: { current: Current; w
     >
       {withScore && (
         <div className="flex items-baseline justify-between gap-4 max-tab:mb-1.5 tab:border-r tab:border-[#66877d] tab:pr-[18px] desk:pr-7">
-          <div className="flex items-baseline gap-2.5 tab:block">
-            <h1 className="text-sm font-bold text-mist">{batting}</h1>
+          <div className="flex min-w-0 items-baseline gap-2.5 tab:block">
+            {/* One line always: a longer word beside it ("Reconnecting…") must not push the page down */}
+            <h1 className="min-w-0 truncate text-sm font-bold text-mist">{batting}</h1>
             <p className="text-[26px] leading-none font-bold tracking-[-0.06em] whitespace-nowrap tabular-nums tab:mt-1 tab:text-[34px]">
               <span className="sr-only">{score ? `${score.runs} for ${score.wickets}, ${score.overs} overs` : 'No score yet'}</span>
               <span aria-hidden="true">

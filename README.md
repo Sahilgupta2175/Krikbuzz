@@ -65,9 +65,9 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | LIVE | Matches page and live match centre | ✅ Live |
 | M4 | Over predictions, locking, scoring, live leaderboard | 🟨 Deployed; the leaderboard answers on the link. Locking and scoring are tested locally, not yet on the link |
 | M5 | Fan chat, 5 msgs/10 s rate limit, moderation (422) | 🟨 Deployed; tested locally (word list plus optional LLM moderation), limit and block not yet checked on the link |
-| M6 | AI commentary per ball + grounded "Ask the match" | 🟨 Deployed. Facts are computed in code, a number guard checks the LLM, and templates answer without it; 20-question golden set. Not yet verified with a real LLM key |
-| M7 | Responsive, accessible UI with loading/empty/error states | 🟨 Built. axe finds no violations on any screen of the production build (contrast included); layout checked from 320 to 1440 px. Not yet tried with a real screen reader |
-| BOOK | Over chart with the story of every over, full scorecard, chase comparison, "since you left", copy score, share an over in chat, ask about one over | 🟨 Built and tested locally, not yet checked on the link |
+| M6 | AI commentary per ball + grounded "Ask the match" | 🟨 Deployed. Facts are computed in code, a number guard checks the LLM, and templates answer without it; 20-question golden set. Ask checked on the link, for the match and for one over. Not yet verified with a real LLM key |
+| M7 | Responsive, accessible UI with loading/empty/error states | ✅ Checked on the link at phone and desktop width: no sideways scrolling. axe (contrast included) finds nothing in the settled pages; the unlabelled loading blocks it found are fixed. Not yet tried with a real screen reader |
+| BOOK | Over chart with the story of every over, full scorecard, chase comparison, "since you left", copy score, ask about one over | ✅ Live. Sharing an over in chat needs a login: tested locally, not yet on the link |
 | SIM | Always-live `demo` match + admin simulate | 🟨 The demo match ticks on the link; admin step tested locally |
 | G1 | Redis pub/sub hub across 2 instances | ⬜ Optional, not built |
 | G2 | AI innings summary with 3 highlights | 🟨 Built; the card shows on the link. Not yet verified with a real LLM key |

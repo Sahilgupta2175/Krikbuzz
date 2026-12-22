@@ -15,7 +15,7 @@ export function BoardPanel({ matchId, onPredict }: { matchId: string; onPredict:
 
   if (isPending) {
     return (
-      <div aria-busy="true" aria-label="Loading the leaderboard" className="space-y-2 pt-6">
+      <div role="group" aria-busy="true" aria-label="Loading the leaderboard" className="space-y-2 pt-6">
         {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-11 w-full" />
         ))}

@@ -38,7 +38,7 @@ export function MatchesPage() {
         <h1 className="sr-only">Matches</h1>
 
         {isPending && (
-          <div aria-busy="true" aria-label="Loading matches" className="pt-8">
+          <div role="group" aria-busy="true" aria-label="Loading matches" className="pt-8">
             <Skeleton className="h-72 w-full" />
             <Skeleton className="mt-10 h-20 w-full" />
           </div>

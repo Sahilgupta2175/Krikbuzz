@@ -18,7 +18,7 @@ function Account() {
     );
   }
   return (
-    <div className="flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4">
+    <div className="flex items-center gap-2 text-sm whitespace-nowrap sm:gap-4">
       {user.role === 'admin' && (
         <Link to="/admin" className="link tap">
           Admin
@@ -50,7 +50,7 @@ export function Page({ meta, actions, docked = false, note, children }: Props) {
     <div className="wrap flex min-h-dvh flex-col">
       <header className="flex h-[62px] shrink-0 items-center justify-between gap-3 border-b-2 border-ink tab:h-[76px]">
         <Wordmark />
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4 desk:gap-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4 desk:gap-6">
           {meta && <p className="kicker hidden truncate border-r border-rule pr-6 text-quiet desk:block">{meta}</p>}
           {actions}
           <Account />

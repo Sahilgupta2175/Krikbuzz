@@ -162,7 +162,7 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
                 ))}
               </ol>
             ) : history.isPending ? (
-              <div aria-busy="true" aria-label="Loading the chat" className="space-y-3">
+              <div role="group" aria-busy="true" aria-label="Loading the chat" className="space-y-3">
                 {[0, 1, 2, 3].map((i) => (
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
