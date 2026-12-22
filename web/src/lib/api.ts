@@ -14,6 +14,8 @@ export class ApiError extends Error {
     message: string,
     /** Per-field problems of a 400 VALIDATION_ERROR: [{ field, message }] */
     public readonly details: { field: string; message: string }[] = [],
+    /** Whole seconds from a 429's Retry-After header */
+    public readonly retryAfter?: number,
   ) {
     super(message);
   }
@@ -39,7 +41,8 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, 
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as ErrorBody;
     if (res.status === 401 && token) useAuth.getState().logout();
-    throw new ApiError(res.status, err?.error?.code ?? 'HTTP_ERROR', err?.error?.message ?? `Request failed (${res.status})`, err?.error?.details);
+    const wait = Number(res.headers.get('Retry-After'));
+    throw new ApiError(res.status, err?.error?.code ?? 'HTTP_ERROR', err?.error?.message ?? `Request failed (${res.status})`, err?.error?.details, Number.isFinite(wait) && wait > 0 ? wait : undefined);
   }
   return (await res.json()) as T;
 }

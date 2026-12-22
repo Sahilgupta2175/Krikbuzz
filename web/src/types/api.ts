@@ -87,3 +87,5 @@ export type Prediction = {
 
 export type LeaderboardRow = { rank: number; user_id: string; name: string; points: number; predictions: number; exact: number };
 export type LeaderboardResponse = { match_id: string; leaderboard: LeaderboardRow[]; me?: { rank: number; points: number } };
+
+export type ChatMessage = { id: number; match_id: string; user: { id: string; name: string }; text: string; created_at: string };

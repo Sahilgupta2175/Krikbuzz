@@ -5,6 +5,7 @@ import { Tabs, type TabDef } from '../../components/Tabs';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
 import { BoardPanel } from '../board/BoardPanel';
+import { ChatPanel } from '../chat/ChatPanel';
 import { PredictPanel } from '../predict/PredictPanel';
 import { useScoredNotices } from '../predict/use-scored-notices';
 import { Feed } from './Feed';
@@ -15,10 +16,11 @@ import { useLiveFeed } from './use-live-feed';
 // Only the last stretch of a long match is loaded on open. Older balls are one REST call away if ever needed.
 const WINDOW = 60;
 
-// Chat and Ask join this list when those features land
+// Ask joins this list when that feature lands
 const TABS: TabDef[] = [
   { id: 'live', label: 'Live' },
   { id: 'predict', label: 'Predict' },
+  { id: 'chat', label: 'Chat' },
   { id: 'board', label: 'Board' },
 ];
 
@@ -55,6 +57,8 @@ export function LiveView({ match }: { match: MatchDetail }) {
           panelFor={(id) =>
             id === 'predict' ? (
               <PredictPanel match={match} />
+            ) : id === 'chat' ? (
+              <ChatPanel matchId={match.id} />
             ) : id === 'board' ? (
               <BoardPanel matchId={match.id} />
             ) : (
