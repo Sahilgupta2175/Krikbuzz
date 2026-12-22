@@ -89,3 +89,7 @@ export type LeaderboardRow = { rank: number; user_id: string; name: string; poin
 export type LeaderboardResponse = { match_id: string; leaderboard: LeaderboardRow[]; me?: { rank: number; points: number } };
 
 export type ChatMessage = { id: number; match_id: string; user: { id: string; name: string }; text: string; created_at: string };
+
+// POST /api/matches/:id/ask. `facts_used` are the figures the answer was built from, shown as chips.
+export type FactChip = { key: string; label: string; value: string };
+export type AskAnswer = { answer: string; refused: boolean; facts_used: FactChip[]; as_of_seq: number };

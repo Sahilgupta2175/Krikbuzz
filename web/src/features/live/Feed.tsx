@@ -37,7 +37,17 @@ export function Feed() {
               <p className="text-primary">
                 {b.bowler} to {b.batter}
               </p>
-              <p className="text-sm text-secondary">{b.commentary ?? describeBall(b)}</p>
+              <p className="text-sm text-secondary">
+                {b.commentary ?? describeBall(b)}
+                {b.commentary_source === 'llm' && (
+                  <>
+                    <span className="sr-only"> (AI-written)</span>
+                    <span aria-hidden="true" className="ml-2 rounded-sm border border-border-control px-1 text-xs text-muted">
+                      AI
+                    </span>
+                  </>
+                )}
+              </p>
             </div>
           </li>
         ))}

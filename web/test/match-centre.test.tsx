@@ -197,3 +197,48 @@ describe('Match centre (S2)', () => {
     expect(socket.closeCalled).toBe(true);
   });
 });
+
+describe('AI commentary in the feed', () => {
+  beforeEach(() => {
+    FakeSocket.reset();
+    vi.stubGlobal('WebSocket', FakeSocket);
+    routes();
+  });
+
+  it('replaces the plain description with the commentary line when it arrives, and marks AI-written lines', async () => {
+    renderAt('/match/demo');
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await open();
+    await send(makeBall(1));
+    await send(makeBall(2, { runs_bat: 4 }));
+    await replayComplete(2);
+    expect(within(feed()).getByText('FOUR')).toBeTruthy();
+
+    await send({ type: 'commentary', match_id: 'demo', seq: 2, text: 'Cracked through the covers.', source: 'llm' });
+    const line = within(feed()).getByText(/Cracked through the covers\./);
+    expect(line.textContent).toContain('AI');
+    expect(line.querySelector('.sr-only')?.textContent).toBe(' (AI-written)');
+    expect(within(feed()).queryByText('FOUR')).toBeNull();
+  });
+
+  it('shows a template line without the AI mark', async () => {
+    renderAt('/match/demo');
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await open();
+    await send(makeBall(1));
+    await replayComplete(1);
+    await send({ type: 'commentary', match_id: 'demo', seq: 1, text: 'Pushed into the gap, they take 1.', source: 'template' });
+    const line = within(feed()).getByText('Pushed into the gap, they take 1.');
+    expect(line.textContent).not.toContain('AI');
+  });
+
+  it('a commentary message for a ball that has not arrived is ignored', async () => {
+    renderAt('/match/demo');
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await open();
+    await send(makeBall(1));
+    await replayComplete(1);
+    await send({ type: 'commentary', match_id: 'demo', seq: 77, text: 'Ghost line.', source: 'llm' });
+    expect(within(feed()).queryByText('Ghost line.')).toBeNull();
+  });
+});

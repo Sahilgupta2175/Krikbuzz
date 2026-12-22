@@ -23,6 +23,8 @@ type LiveState = {
 
   reset: (matchId: string, since: number) => void;
   applyBall: (ball: Ball) => void;
+  /** The AI line for a ball arrives after the ball itself, as its own message */
+  applyCommentary: (seq: number, text: string, source: string) => void;
   setConn: (conn: ConnState) => void;
   setPing: (ms: number | null) => void;
   setNotice: (notice: string | null) => void;
@@ -61,6 +63,15 @@ export const useLiveMatch = create<LiveState>((set) => ({
       if (balls.length > MAX_BALLS) balls.splice(0, balls.length - MAX_BALLS);
       const said = announce(s.balls.at(-1), ball);
       return { balls, lastSeq: ball.seq, announcement: said ?? s.announcement };
+    }),
+
+  applyCommentary: (seq, text, source) =>
+    set((s) => {
+      const i = s.balls.findIndex((b) => b.seq === seq);
+      if (i < 0 || s.balls[i]?.commentary) return s; // unknown ball, or it already has its line
+      const balls = s.balls.slice();
+      balls[i] = { ...(balls[i] as Ball), commentary: text, commentary_source: source };
+      return { balls };
     }),
 
   setConn: (conn) => set({ conn }),
