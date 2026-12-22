@@ -16,8 +16,14 @@ function sslOption(): pg.PoolConfig['ssl'] {
   }
 }
 
-// Small pool on purpose: Supabase's free pooler has a low connection cap.
-export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5, ssl: sslOption() });
+const connection = { connectionString: env.DATABASE_URL, ssl: sslOption() };
+
+// Small pools on purpose: Supabase's free pooler has a low connection cap.
+export const pool = new pg.Pool({ ...connection, max: 4 });
+
+// The simulator writes on its own connection: a crowd of fans joining at once queues their replays on
+// `pool`, and a ball must not wait in that queue.
+export const ballPool = new pg.Pool({ ...connection, max: 1, allowExitOnIdle: true });
 
 // Runs fn inside one transaction: commit on success, roll everything back on any error.
 export async function tx<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {

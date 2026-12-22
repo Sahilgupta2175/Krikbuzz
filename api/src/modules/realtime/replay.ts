@@ -54,13 +54,18 @@ export class ReplayChannel {
     this.emitLive(msg, text);
   }
 
-  /** Replays everything after `since`, flushes the buffer, then goes live. `fetchPage(afterSeq)` returns the next stored balls in order. */
-  async run(fetchPage: (afterSeq: number) => Promise<LiveMessage[]>): Promise<void> {
+  /**
+   * Replays everything after `since`, flushes the buffer, then goes live. `fetchPage(afterSeq)` returns the next
+   * stored balls in order, at most `pageSize` of them. A short page ends the replay: the fan was subscribed
+   * first, so any ball stored after that query is already in the buffer. Asking again until a page came back
+   * empty never finishes when queries queue for longer than the gap between balls.
+   */
+  async run(fetchPage: (afterSeq: number) => Promise<LiveMessage[]>, pageSize = 1): Promise<void> {
     for (;;) {
       const page = await fetchPage(this.lastBallSeq);
       if (this.closed) return;
-      if (page.length === 0) break;
       for (const ball of page) this.emitBall(ball, JSON.stringify(ball));
+      if (page.length < pageSize) break;
     }
 
     // Steps 3 and 4: no await below, so nothing can be delivered in between

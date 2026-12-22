@@ -1,10 +1,9 @@
-import type { PoolClient } from 'pg';
 import { tx } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
 import type { AuthUser } from '../auth/token.js';
 import type { Bucket } from './buckets.js';
 import {
-  insertPrediction, inningsStatus, overHasBalls, overRuns, scoreOver, toPublicPrediction, voidAfter, type PublicPrediction,
+  insertPrediction, inningsStatus, overHasBalls, toPublicPrediction, type PublicPrediction,
 } from './predictions.repo.js';
 
 const locked = (over: number) =>
@@ -46,19 +45,4 @@ export async function createPrediction(
       throw err;
     }
   });
-}
-
-// Called inside the same transaction that stores the over's last ball (or the ball that ends the innings),
-// so the ball and its scoring commit together or not at all.
-export async function settleOver(
-  c: PoolClient,
-  matchId: string,
-  innings: number,
-  over: number,
-  inningsEnded: boolean,
-): Promise<{ actualRuns: number; scored: number }> {
-  const actualRuns = await overRuns(c, matchId, innings, over);
-  const scored = await scoreOver(c, matchId, innings, over, actualRuns);
-  if (inningsEnded) await voidAfter(c, matchId, innings, over);
-  return { actualRuns, scored };
 }

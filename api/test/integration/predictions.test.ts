@@ -1,11 +1,13 @@
+import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pool } from '../../src/db/pool.js';
 import { AppError } from '../../src/lib/errors.js';
-import { insertBall } from '../../src/modules/matches/balls.repo.js';
-import { adjacentBuckets, bucketFor, BUCKETS, pointsFor, type Bucket } from '../../src/modules/predictions/buckets.js';
+import { writeBall } from '../../src/modules/matches/balls.repo.js';
+import { adjacentBuckets, bucketFor, BUCKETS, pointsFor, SCORING, type Bucket } from '../../src/modules/predictions/buckets.js';
 import { leaderboard, rankOf } from '../../src/modules/predictions/predictions.repo.js';
-import { createPrediction, settleOver } from '../../src/modules/predictions/predictions.service.js';
+import { createPrediction } from '../../src/modules/predictions/predictions.service.js';
 import { hub } from '../../src/modules/realtime/hub.js';
+import { nextDelivery } from '../../src/modules/simulator/engine.js';
 import { MatchRunner } from '../../src/modules/simulator/runner.js';
 import { cleanupTestMatches, createTestMatch, sleep } from '../helpers/matches.js';
 import { cleanupTestUsers, createTestUser } from '../helpers/users.js';
@@ -34,6 +36,14 @@ afterAll(async () => {
   await cleanupTestUsers();
   await pool.end();
 });
+
+// The scoring is settle_over() in the database; a stored ball runs it inside record_ball()
+async function settleOver(c: PoolClient, matchId: string, innings: number, over: number, inningsEnded: boolean) {
+  const { rows } = await c.query<{ o_actual_runs: number; o_scored: number }>('select * from settle_over($1, $2, $3, $4, $5)', [
+    matchId, innings, over, inningsEnded, JSON.stringify(SCORING),
+  ]);
+  return { actualRuns: rows[0]?.o_actual_runs, scored: rows[0]?.o_scored };
+}
 
 describe('creating a prediction (M4)', () => {
   it('stores an open prediction and returns it in the documented shape', async () => {
@@ -121,20 +131,18 @@ describe('locking: closed when the first ball of the over is stored', () => {
     await playOver(r); // over 1 has not started
     const u = await createTestUser();
 
-    // Play the part of recordDelivery: take the match row, but do not commit yet
+    // Play the part of recordDelivery: store the next ball, but do not commit yet
+    await r.shutdown(); // hand the match over
+    const match = (await pool.query('select last_seq, sim_state from matches where id = $1', [id])).rows[0];
     const c = await pool.connect();
     await c.query('begin');
-    const { rows } = await c.query<{ last_seq: string }>('update matches set last_seq = last_seq + 1 where id = $1 returning last_seq', [id]);
+    await writeBall(c, id, nextDelivery(match.sim_state), match.sim_state, { owner: 'race-test', expectedSeq: Number(match.last_seq), leaseMs: 1000 });
 
     let settled = false;
     const pending = errorOf(predict(u, id, 1, '0-5')).finally(() => (settled = true));
     await sleep(250);
     expect(settled).toBe(false); // it is waiting behind the ball, not racing past it
 
-    await insertBall(c, id, Number(rows[0]?.last_seq), {
-      innings: 1, over_no: 1, ball_in_over: 1, legal: true, runs_bat: 0, extras: 0, extra_type: null, wicket: false, dismissal: null,
-      batter: 'A', non_striker: 'B', bowler: 'C',
-    });
     await c.query('commit');
     c.release();
 

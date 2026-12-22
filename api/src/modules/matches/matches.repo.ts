@@ -24,6 +24,20 @@ export async function getMatchRow(db: Db, id: string): Promise<MatchRow | null> 
   return rows[0] ?? null;
 }
 
+/** The match as a runner needs it: `held` means another one drives it right now (judged by the database clock) */
+export async function getMatchForRunner(db: Db, id: string, owner: string): Promise<(MatchRow & { held: boolean }) | null> {
+  const { rows } = await db.query<MatchRow & { held: boolean }>(
+    `select *, coalesce(sim_owner <> $2 and sim_lease_until >= now(), false) as held from matches where id = $1`,
+    [id, owner],
+  );
+  return rows[0] ?? null;
+}
+
+/** Lets the next process take over at once instead of waiting for the lease to run out */
+export async function releaseMatch(db: Db, id: string, owner: string): Promise<void> {
+  await db.query('update matches set sim_owner = null, sim_lease_until = null where id = $1 and sim_owner = $2', [id, owner]);
+}
+
 type ListRow = MatchRow & {
   batting_team: string | null;
   target: number | null;
