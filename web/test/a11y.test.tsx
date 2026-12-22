@@ -2,7 +2,10 @@ import { act, screen, waitFor } from '@testing-library/react';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSocket, makeBall } from './helpers';
-import { detail, mockApi, renderAt, summary } from './render';
+import userEvent from '@testing-library/user-event';
+import { useAuth } from '../src/stores/auth';
+import { goLive } from './live';
+import { aUser, detail, mockApi, renderAt, summary } from './render';
 
 // axe-core finds structural problems: missing names and labels, bad roles, duplicate ids, heading order...
 // jsdom cannot compute rendered colours, so contrast is checked separately from the palette ratios (docs/03 section 3.3).
@@ -53,6 +56,39 @@ describe('accessibility (M7)', () => {
     await act(async () => { FakeSocket.last.send({ type: 'replay_complete', match_id: 'demo', last_seq: 7 }); for (let i = 0; i < 30; i++) await Promise.resolve(); });
 
     await screen.findByRole('log', { name: 'Ball-by-ball feed' });
+    expect(await violationsIn(container)).toEqual([]);
+  });
+
+  it.each(['predict', 'board'])('the %s tab has no axe violations, logged in and logged out', async (tab) => {
+    const routes = {
+      '/api/matches/demo': () => ({ match: detail() }),
+      '/api/matches/demo/balls': () => ({ balls: [] }),
+      '/api/matches/demo/leaderboard': () => ({ match_id: 'demo', leaderboard: [{ rank: 1, user_id: 'u-1', name: 'Priya', points: 13, predictions: 2, exact: 1 }], me: { rank: 1, points: 13 } }),
+      '/api/matches/demo/predictions/me': () => ({ total_points: 13, predictions: [{ id: 1, match_id: 'demo', innings: 1, over: 0, bucket: '6-10', actual_runs: 9, points: 10, status: 'scored', created_at: '2026-12-23T10:00:00.000Z' }] }),
+      '/api/health': () => ({ status: 'ok' }),
+    };
+    for (const loggedIn of [false, true]) {
+      FakeSocket.reset();
+      if (loggedIn) useAuth.getState().setSession('tok', aUser);
+      mockApi(routes);
+      const { container, unmount } = renderAt(`/match/demo?tab=${tab}`);
+      await goLive();
+      await screen.findByRole('tabpanel');
+      await screen.findByText(/Predict over|Leaderboard/);
+      expect(await violationsIn(container)).toEqual([]);
+      unmount();
+    }
+  });
+
+  it.each(['/login', '/signup'])('the %s page has no axe violations, including with errors showing', async (path) => {
+    mockApi({ '/api/auth/login': () => new Response('{"error":{"code":"INVALID_CREDENTIALS","message":"x"}}', { status: 401 }), '/api/auth/signup': () => new Response('{"error":{"code":"EMAIL_TAKEN","message":"x"}}', { status: 409 }) });
+    const { container } = renderAt(path);
+    expect(await violationsIn(container)).toEqual([]);
+    for (const [label, value] of [['Email', 'a@b.co'], ['Password', 'a-long-passphrase'], ...(path === '/signup' ? [['Name', 'Priya']] : [])] as const) {
+      await userEvent.type(screen.getByLabelText(label, { selector: 'input' }), value);
+    }
+    await userEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Sign up' }));
+    await screen.findByRole('alert');
     expect(await violationsIn(container)).toEqual([]);
   });
 

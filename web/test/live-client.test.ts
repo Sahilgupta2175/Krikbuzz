@@ -8,6 +8,7 @@ const flush = async () => {
 };
 
 function setup(o: { since?: number; fetchBalls?: (since: number) => Promise<Ball[]> } = {}) {
+  const messages: { type: string }[] = [];
   const balls: number[] = [];
   const states: ConnState[] = [];
   const caughtUp: number[] = [];
@@ -18,6 +19,7 @@ function setup(o: { since?: number; fetchBalls?: (since: number) => Promise<Ball
     wsUrl: (id, since) => `ws://test/ws?matchId=${id}&since=${since}`,
     fetchBalls: o.fetchBalls ?? (async () => []),
     onBall: (b) => balls.push(b.seq),
+    onMessage: (m) => messages.push(m),
     onState: (s) => states.push(s),
     onCaughtUp: (n) => caughtUp.push(n),
     onReady: () => ready++,
@@ -25,7 +27,7 @@ function setup(o: { since?: number; fetchBalls?: (since: number) => Promise<Ball
     random: () => 0.5, // no jitter, so delays are exact
   });
   client.start();
-  return { client, balls, states, caughtUp, ready: () => ready };
+  return { client, balls, states, caughtUp, messages, ready: () => ready };
 }
 const deliver = async (...seqs: number[]) => {
   for (const s of seqs) FakeSocket.last.send(makeBall(s));
@@ -60,13 +62,16 @@ describe('LiveClient', () => {
     expect(balls).toEqual([1, 2, 3, 4]);
   });
 
-  it('ignores messages it does not know and malformed frames', async () => {
-    const { balls } = setup();
+  it('ignores malformed frames and passes other message types to the page', async () => {
+    const { balls, messages } = setup();
     FakeSocket.last.open();
+    FakeSocket.last.send({ type: 'leaderboard', match_id: 'demo', leaderboard: [] });
     FakeSocket.last.send({ type: 'commentary', seq: 1, text: 'x' });
     FakeSocket.last.onmessage?.({ data: '{not json' });
     await deliver(1);
+    await replayComplete(1);
     expect(balls).toEqual([1]);
+    expect(messages.map((m) => m.type)).toEqual(['leaderboard', 'commentary']); // balls and replay_complete are handled, not forwarded
   });
 
   it('reconnects with its last seq after a drop, with the 0.5 s backoff', async () => {

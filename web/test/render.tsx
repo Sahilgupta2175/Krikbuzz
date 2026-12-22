@@ -29,15 +29,17 @@ export const detail = (over: Partial<MatchDetail> = {}): MatchDetail => ({
   ...over,
 });
 
-type Handler = () => Response | object | Promise<Response | object>;
+export type Req = { method: string; body: unknown; search: string };
+type Handler = (req: Req) => Response | object | Promise<Response | object>;
 
 // Answers fetch() by URL path. Anything not listed is a test mistake and fails loudly.
 export function mockApi(routes: Record<string, Handler>) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
     const handler = routes[url.pathname];
     if (!handler) throw new Error(`Unexpected request in test: ${url.pathname}${url.search}`);
-    const out = await handler();
+    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+    const out = await handler({ method: init?.method ?? 'GET', body, search: url.search });
     return out instanceof Response ? out : new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -46,3 +48,5 @@ export function mockApi(routes: Record<string, Handler>) {
 
 export const apiError = (status: number, code: string) =>
   new Response(JSON.stringify({ error: { code, message: code } }), { status, headers: { 'Content-Type': 'application/json' } });
+
+export const aUser = { id: 'u-1', email: 'priya@example.com', name: 'Priya', role: 'fan' as const, created_at: '2026-12-23T10:00:00.000Z' };
