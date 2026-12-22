@@ -64,7 +64,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | 🟨 Server and browser client built and tested. Goes live on the next deploy |
 | LIVE | Matches page and live match centre (score, over, feed, connection status) | 🟨 Built and tested, goes live on the next Vercel deploy |
 | M4 | Over predictions, locking, scoring, live leaderboard | 🟨 API and browser screens built and tested (login, Predict and Board tabs, live standings). Goes live on the next deploy |
-| M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | ⬜ Planned |
+| M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | 🟨 API built and tested (limit, word-list plus optional LLM moderation, live broadcast, history, 48 h pruning). Browser Chat tab next |
 | M6 | AI commentary per ball + grounded "Ask the match" | ⬜ Planned |
 | M7 | Responsive, accessible UI with loading/empty/error states | ⬜ Planned |
 | SIM | Always-live `demo` match + admin simulate | 🟨 Built and tested, goes live on the next Render deploy |
