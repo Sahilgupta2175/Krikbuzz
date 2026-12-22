@@ -174,6 +174,46 @@ describe('Chat tab (S5)', () => {
     });
   });
 
+  describe('messages sent while the connection was down', () => {
+    // The last ball before the outage is from 10:00:00
+    const missed = (id: number, text: string) => ({ ...msg(id, text), created_at: '2026-12-23T10:00:07.000Z' });
+    const outage = async (during: () => void) => {
+      await act(async () => FakeSocket.last.drop());
+      during();
+      await waitFor(() => expect(FakeSocket.all).toHaveLength(2), { timeout: 3000 });
+      await act(async () => FakeSocket.last.open());
+      await send({ type: 'replay_complete', match_id: 'demo', last_seq: 3 });
+    };
+
+    it('appear in the open chat by themselves, in order and once each', async () => {
+      history = [msg(1, 'before')];
+      await open();
+      await screen.findByText('before');
+      await outage(() => (history = [msg(1, 'before'), missed(2, 'missed one'), missed(3, 'missed two')]));
+      await screen.findByText('missed two');
+      expect(texts()).toEqual(['Asha | before', 'Asha | missed one', 'Asha | missed two']);
+    });
+
+    it('join the count on another section, and older ones do not', async () => {
+      api();
+      renderAt('/match/demo');
+      await goLive();
+      history = [{ ...msg(1, 'long ago'), created_at: '2026-12-23T09:00:00.000Z' }];
+      await outage(() => (history = [...history, missed(2, 'missed one'), missed(3, 'missed two')]));
+      expect(await screen.findByRole('tab', { name: 'Chat 2 new' })).toBeTruthy();
+    });
+
+    it('that cannot be loaded break nothing', async () => {
+      const requests = api();
+      renderAt('/match/demo');
+      await goLive();
+      await outage(() => (historyFails = true));
+      await waitFor(() => expect(requests.mock.calls.some(([url]) => String(url).includes('/chat'))).toBe(true));
+      expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
   describe('when a send fails', () => {
     it('422: says it was blocked and keeps the text so it can be edited', async () => {
       onPost = () => apiError(422, 'MESSAGE_BLOCKED');
@@ -295,6 +335,30 @@ describe('Chat tab (S5)', () => {
       await userEvent.click(pill);
       expect(log().scrollTop).toBe(log().scrollHeight);
       expect(screen.queryByRole('button', { name: 'New messages ↓' })).toBeNull();
+    });
+
+    it('opens at the newest message, also when some arrived before the history did', async () => {
+      let answer: (body: object) => void = () => {};
+      api();
+      const quick = fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url.includes('/chat') ? new Promise((r) => (answer = (body) => r(new Response(JSON.stringify(body))))) : quick(url, init)));
+      renderAt('/match/demo');
+      await goLive();
+      await pushChat(msg(9, 'just now'));
+      await userEvent.click(screen.getByRole('tab', { name: 'Chat 1 new' }));
+      scrollMetrics(log(), { scrollTop: 0, scrollHeight: 900, clientHeight: 100 });
+      await act(async () => answer({ messages: [msg(7, 'older'), msg(8, 'old'), msg(9, 'just now')] }));
+      await screen.findByText('older');
+      expect(log().scrollTop).toBe(900);
+    });
+
+    it('lets a fan scroll up after their own message', async () => {
+      history = [msg(1, 'theirs'), msg(2, 'mine', { id: aUser.id, name: 'Priya' })];
+      await open();
+      await screen.findByText('mine');
+      scrollMetrics(log(), { scrollTop: 0, scrollHeight: 900, clientHeight: 100 });
+      fireEvent.scroll(log());
+      expect(log().scrollTop).toBe(0);
     });
 
     it('the log is keyboard-focusable so it can be scrolled without a mouse', async () => {

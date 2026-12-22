@@ -57,11 +57,14 @@ export const useMyPredictions = (matchId: string) => {
   });
 };
 
-// The latest messages, loaded once per match. After that new ones arrive over the WebSocket.
+export const fetchChat = (matchId: string, signal?: AbortSignal) =>
+  apiGet<{ messages: ChatMessage[] }>(`/api/matches/${encodeURIComponent(matchId)}/chat?limit=50`, signal).then((r) => r.messages);
+
+// The latest messages, loaded when Chat opens and again after an outage. Otherwise new ones arrive over the WebSocket.
 export const useChatHistory = (matchId: string) =>
   useQuery({
     queryKey: ['chat', matchId],
-    queryFn: ({ signal }) => apiGet<{ messages: ChatMessage[] }>(`/api/matches/${encodeURIComponent(matchId)}/chat?limit=50`, signal).then((r) => r.messages),
+    queryFn: ({ signal }) => fetchChat(matchId, signal),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     gcTime: 0, // leaving the tab forgets it, so coming back loads fresh history and fills any gap

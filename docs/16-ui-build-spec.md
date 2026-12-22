@@ -271,6 +271,7 @@ An over with more than eight deliveries wraps onto two lines.
 1. The page asks for the match, then for its last 300 balls over REST (two innings with extras).
 2. The WebSocket opens from the last ball it already has. If the REST request fails or takes over 5 s, the socket replays the history instead.
 3. If the socket drops, it reconnects from the last ball seen after 0.5, 1, 2, then 5 s. The missed balls are replayed in order and drawn in one go. When the browser says it is offline, the socket is given up at once, because Chrome can keep it open and never report a close.
+4. Chat is not replayed by the server, so once the page is live again it reads the chat history. On Chat the missed messages join the list. On another section, those sent after the last ball before the outage join the count.
 4. If a ball number is ever skipped, the hole is filled over REST before anything newer is shown.
 
 The page keeps at most 600 balls, 200 chat messages and 30 answers, so it can stay open all day.
@@ -441,7 +442,7 @@ It is added up in the browser from the recorded balls, with the same rules as th
 | Part | Rules |
 |---|---|
 | List | Oldest to newest, history of 50. A message is a name, a time and plain text, **never HTML**. Yours has a darker rule and "(you)" |
-| Scrolling | Follows new messages only if you are at the bottom. Otherwise "New messages ↓" |
+| Scrolling | Opens at the newest message. Follows new messages only if you are at the bottom, otherwise "New messages ↓". Your own message scrolls down once |
 | New messages | On other sections a small ink number sits on the corner of the Chat name, and no name moves. Screen readers get "Chat 3 new". Your own messages do not count, and opening Chat clears it |
 | Shared over | Shown as "Over 18: 9 runs, 1 wicket", a link that opens that over. Only the reference travels in the message. Each reader's page looks up the figures in the recorded balls, so nobody can post a made-up score that looks official |
 | Box | 280 characters. Too fast: the button counts down "Wait 6s". Blocked by moderation: **the text stays in the box** to be edited |
@@ -689,7 +690,6 @@ Overs, player figures, partnerships, the comparison and the headlines are all co
 
 | Gap | Effect | Fix |
 |---|---|---|
-| Chat messages sent while a fan was offline | A fan who stays on Chat does not see them until they leave the section and come back. On other sections they are not in the count | Read the chat history again after a reconnect |
 | No test with a real screen reader | axe cannot judge how it sounds | Half an hour with TalkBack or NVDA |
 
 ### 14.2 Ideas we left out
@@ -727,6 +727,7 @@ Run it before the submission and again before the walkthrough. "Live link" means
 | Choose an old over while play goes on | Score and chase keep moving | Passed on the live link |
 | Network off for 10 s, then on | "Back online — catching up…", then "Caught up 5 balls", nothing missing | Passed on the live link: live again about a second after the network returned |
 | Short news arrives | Nothing on the page moves | Passed on the production build, on a phone, a tablet and a wide screen |
+| Someone writes in chat while your network is off | In the list, or in the count on another section, as soon as you are live again | Passed on the production build |
 | Someone writes in chat while you are on another section | A number on the Chat name, gone once Chat is open | Passed on the production build at 320, 390, 768 and 1440 px |
 | Chat, Board or Predict gets data it cannot read | Its own message, and the score keeps moving | Passed on the production build |
 | Network off, reload | Saved scorecard with its time, live again by itself | Passed on the live link |

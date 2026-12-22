@@ -116,11 +116,16 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
     if (el) el.scrollTop = el.scrollHeight;
     setAway(false);
   };
-  // A new message scrolls the list down, unless the fan is reading older ones (their own message always does)
+  // The list stays at the newest message, also when history arrives above it, unless the fan is reading older ones
   useLayoutEffect(() => {
     const el = listRef.current;
-    if (el && (!away || lastIsMine)) el.scrollTop = el.scrollHeight;
-  }, [lastId, lastIsMine, away]);
+    if (el && !away) el.scrollTop = el.scrollHeight;
+  }, [messages, away]);
+  // Their own message always scrolls down, once: after it they can scroll up again
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (el && lastIsMine) el.scrollTop = el.scrollHeight;
+  }, [lastId, lastIsMine]);
 
   // ---- the composer ----
   const [problem, setProblem] = useState<Problem | null>(null);

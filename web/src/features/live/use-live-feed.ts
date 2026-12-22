@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { apiGet, measurePing, wsUrl } from '../../lib/api';
 import { LiveClient } from '../../lib/live-client';
+import { fetchChat } from '../../lib/queries';
 import { useAsk } from '../../stores/ask';
 import { useChat } from '../../stores/chat';
 import { useLiveMatch } from '../../stores/live-match';
@@ -41,9 +42,25 @@ export function useLiveFeed(matchId: string, since: number): void {
     const fetchBalls = (after: number, signal?: AbortSignal) =>
       apiGet<{ balls: Ball[] }>(`/api/matches/${encodeURIComponent(matchId)}/balls?since=${after}`, signal).then((r) => r.balls);
 
+    // The server replays missed balls but not chat, so after an outage the page asks for it
+    const catchUpChat = (lostAt: string) => {
+      const chatIsOpen = queryClient.getQueryState(['chat', matchId]) !== undefined;
+      if (chatIsOpen) return void queryClient.invalidateQueries({ queryKey: ['chat', matchId] });
+      // On another section only what is new may be added, because all of it is counted on the Chat name
+      fetchChat(matchId).then(
+        (messages) => {
+          if (!left) useChat.getState().merge(messages.filter((m) => m.created_at > lostAt));
+        },
+        () => {}, // only the count misses out: opening Chat loads everything
+      );
+    };
+
     // Balls that arrive before the connection is live again are a replay: held back and applied together
     let live = false;
     let held: Ball[] = [];
+    // Server time of the last ball before an outage. shortcut: if play had stopped earlier, messages since that last
+    // ball count as new too. Use a time from the server's own messages if that ever matters.
+    let lostAt: string | null = null;
 
     const connect = (from: number) => new LiveClient({
       matchId,
@@ -55,9 +72,14 @@ export function useLiveFeed(matchId: string, since: number): void {
         else held.push(ball);
       },
       onState: (state, detail) => {
+        if (live && state !== 'live') lostAt = useLiveMatch.getState().balls.at(-1)?.created_at ?? '';
         live = state === 'live';
         apply(held);
         held = [];
+        if (live && lostAt !== null) {
+          catchUpChat(lostAt);
+          lostAt = null;
+        }
         if (state === 'failed') {
           store.fail(detail?.code === 4404 ? 'This match does not exist.' : 'The live connection was refused.');
         } else {
