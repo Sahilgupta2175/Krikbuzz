@@ -303,7 +303,7 @@ Implementation: `api/src/modules/realtime/replay.ts` (the algorithm, independent
 | Close 4429 | Too many connections from this IP |
 
 ### 5.5 Client reconnect contract [PDF]
-Keep `lastSeq` → reconnect with `since=lastSeq` → backoff 0.5 s, 1 s, 2 s, then 5 s max, ±20% jitter, reset after 30 s stable → drop `seq ≤ lastSeq` → if `seq > lastSeq + 1`, backfill via REST.
+Keep `lastSeq` → reconnect with `since=lastSeq` → backoff 0.5 s, 1 s, 2 s, then 5 s max, ±20% jitter, reset after 30 s stable → drop `seq ≤ lastSeq` → if `seq > lastSeq + 1`, backfill via REST → when the browser reports offline, drop the socket without waiting for a close event.
 
 ---
 
