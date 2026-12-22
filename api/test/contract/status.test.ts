@@ -11,6 +11,7 @@ describe('GET /api/status', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ status: 'ok', db: true, ws_clients: expect.any(Number), simulator: expect.any(Object) });
     expect(new Date(res.body.server_time).toISOString()).toBe(res.body.server_time);
+    expect(new Date(res.body.db_time).toISOString()).toBe(res.body.db_time);
     expect(res.body.uptime_s).toBeGreaterThanOrEqual(0);
     expect(typeof res.body.version).toBe('string');
   });

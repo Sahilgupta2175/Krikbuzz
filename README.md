@@ -61,7 +61,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | FND | Foundation: `/api/health`, web shell, CI, secret scan | ✅ On `main` (deploy pending) |
 | M1 | Auth and roles (fan/admin, server-enforced) | 🟨 Built and tested on `main`, goes live on the next Render deploy |
 | M2 | Live feed, sequenced balls, correct scoreboard | 🟨 Built and tested (REST). Live push arrives with the WebSocket feature |
-| M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | 🟨 Server and browser client built and tested. Goes live on the next deploy |
+| M3 | Realtime WebSocket fan-out ≤ 1 s + reconnect replay | 🟨 Server and browser client built and tested. Goes live on the next deploy. [50-client load test on a local server](docs/reports/load-2026-12-22-local.md): p95 26 ms, max 54 ms, no missed or repeated balls. Not yet run against the live link |
 | LIVE | Matches page and live match centre (score, over, feed, connection status) | 🟨 Built and tested, goes live on the next Vercel deploy |
 | M4 | Over predictions, locking, scoring, live leaderboard | 🟨 API and browser screens built and tested (login, Predict and Board tabs, live standings). Goes live on the next deploy |
 | M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | 🟨 API and Chat tab built and tested (limit with countdown, word-list plus optional LLM moderation, live broadcast, history, 48 h pruning). Goes live on the next deploy |
@@ -69,7 +69,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | M7 | Responsive, accessible UI with loading/empty/error states | ⬜ Planned |
 | SIM | Always-live `demo` match + admin simulate | 🟨 Built and tested, goes live on the next Render deploy |
 | G1 | Redis pub/sub hub across 2 instances | ⬜ Optional |
-| G2 | AI innings summary with 3 highlights | ⬜ Planned (P1) |
+| G2 | AI innings summary with 3 highlights | 🟨 Built and tested (see M6) |
 | B2 | Offline PWA scorecard (bonus) | ✅ Built and tested: installable (manifest, icons, hand-written service worker), the app shell opens with no network, and the last scorecard (score, newest 12 balls, innings recap) and match list are kept on the device and shown with "You're offline — showing scorecard saved at HH:MM". Goes live again by itself when the network or server returns. Checked in real Chrome with the servers stopped |
 | B3 | Voice "Ask the match" (bonus) | ⬜ Optional |
 | B1 | Wicket push notifications (bonus) | ⬜ Stretch |
