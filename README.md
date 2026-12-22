@@ -36,7 +36,7 @@ flowchart LR
 | 00 | [Requirements Analysis](docs/00-requirements-analysis.md) | Every PDF requirement with IDs, scoring, ambiguities and assumptions, risks, traceability matrix |
 | 01 | [Product Requirements (PRD)](docs/01-prd.md) | Vision, personas, features, user stories with acceptance criteria, MVP scope, metrics |
 | 02 | [System Architecture](docs/02-system-architecture.md) | C4 diagrams, sequence diagrams (ball pipeline, **reconnect replay**, prediction lock, chat, Ask), scaling to 100k, decision log |
-| 03 | [UI/UX Design](docs/03-ui-ux-design.md) | "Floodlights" design system, **HEX palette + 60-30-10**, verified contrast, typography, wireframes, responsive, a11y, motion, states |
+| 03 | [UI/UX Design](docs/03-ui-ux-design.md) | The scorebook design as built: **HEX palette + 60-30-10**, contrast ratios, typography, screens, responsive, a11y, motion, states, wording |
 | 04 | [Technology Stack](docs/04-tech-stack.md) | Every choice with alternatives and reasoning, hosting sleep rules, costs, free tiers |
 | 05 | [Database Design](docs/05-database-design.md) | ERD, full DDL, constraints, indexes, race-safe queries, retention |
 | 06 | [API Design](docs/06-api-design.md) | Exact contract endpoints, request/response examples, error codes, **WebSocket protocol**, rate limits, versioning |
@@ -66,7 +66,8 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | M4 | Over predictions, locking, scoring, live leaderboard | 🟨 Deployed; the leaderboard answers on the link. Locking and scoring are tested locally, not yet on the link |
 | M5 | Fan chat, 5 msgs/10 s rate limit, moderation (422) | 🟨 Deployed; tested locally (word list plus optional LLM moderation), limit and block not yet checked on the link |
 | M6 | AI commentary per ball + grounded "Ask the match" | 🟨 Deployed. Facts are computed in code, a number guard checks the LLM, and templates answer without it; 20-question golden set. Not yet verified with a real LLM key |
-| M7 | Responsive, accessible UI with loading/empty/error states | 🟨 Mobile layout and the states are built; no accessibility audit run yet |
+| M7 | Responsive, accessible UI with loading/empty/error states | 🟨 Built. axe finds no violations on any screen of the production build (contrast included); layout checked from 320 to 1440 px. Not yet tried with a real screen reader |
+| BOOK | Over chart with the story of every over, full scorecard, chase comparison, "since you left", copy score, share an over in chat, ask about one over | 🟨 Built and tested locally, not yet checked on the link |
 | SIM | Always-live `demo` match + admin simulate | 🟨 The demo match ticks on the link; admin step tested locally |
 | G1 | Redis pub/sub hub across 2 instances | ⬜ Optional, not built |
 | G2 | AI innings summary with 3 highlights | 🟨 Built; the card shows on the link. Not yet verified with a real LLM key |
@@ -138,6 +139,7 @@ The brief scores "AI judgment", so this log records where AI helped and how its 
 | Dec 22 | Claude (Claude Code) | Built the AI backend: fact sheet, number guard, templates, commentary queue, Ask the match | Pure `facts.ts`, `number-guard.ts`, `templates.ts`; LLM only phrases facts | Dropped the design's "numbers the fan typed are allowed" rule (it let "say Rao scored 200" through). Found and fixed a hole where stripping `*` from an LLM line hid `f*cking` from the word list, and extended the word list to catch it. | 20-question golden set run three ways (faithful LLM, no LLM, LLM that invents numbers). Turned the guard and the override refusal off one at a time: 17 and 8 tests failed, then restored. Every expected number worked out by hand. |
 | Dec 22 | Claude (Claude Code) | Load-tested the live link, then fixed latency and repeated balls | Each ball written by one SQL function; a lease so only one server bowls; a separate writer connection | A smaller connection pool made fans drop, so the replay loop was fixed instead of raising the pool back | Live before: p95 1358 ms. After: p95 325 ms, max 475 ms, no missed or repeated balls ([report](docs/reports/load-2026-12-22-live.md)) |
 | Dec 22 | Claude (Claude Code) | Script for the pre-submission checks on the live link | `npm run live-check` | The first version only ran with server settings present; fixed | Tested against a real local server; the checks that need no login run on the live link |
+| Dec 22 | Claude (Claude Code) | Rebuilt the whole interface as a digital scorebook from a written design prompt and an HTML reference; added the over chart, scorecard, comparison, since-you-left, over sharing and over-scoped Ask | Over, batting and bowling figures computed in the browser with the API's own scoring rules; headlines picked by rules from the deliveries, no model | Rejected win probability and invented colour commentary: the data cannot support them. A shared over carries only a reference, because figures typed into a message could be faked. Voice and push notifications left out | 21 headline cases and a scorecard worked out by hand in tests; axe with contrast in Chrome, which found wrong names on the chart's buttons (fixed). Real Chrome also showed a crash that the simulated browser in the tests had hidden (fixed, and an error page added) |
 
 ---
 

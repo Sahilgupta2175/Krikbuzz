@@ -5,7 +5,7 @@ import type { Ball } from '../types/api';
 
 export type { ConnState };
 
-const MAX_BALLS = 300; // enough for the feed and the current over; keeps memory flat on a match that never ends
+const MAX_BALLS = 600; // four innings: this match and the last one. Keeps memory flat on a match that never ends.
 
 type LiveState = {
   matchId: string | null;
@@ -26,7 +26,8 @@ type LiveState = {
   wasOffline: boolean;
 
   reset: (matchId: string, since: number) => void;
-  applyBall: (ball: Ball) => void;
+  /** Oldest first. A replay is handed over in one call, so the page renders once and not once per ball. */
+  applyBall: (...balls: Ball[]) => void;
   /** The AI line for a ball arrives after the ball itself, as its own message */
   applyCommentary: (seq: number, text: string, source: string) => void;
   /** Shows a saved scorecard with no connection (the page was opened offline) */
@@ -67,13 +68,13 @@ export const useLiveMatch = create<LiveState>((set) => ({
   restore: (matchId, balls, savedAt, conn) =>
     set({ matchId, balls, lastSeq: balls.at(-1)?.seq ?? 0, conn, ready: true, pingMs: null, notice: null, announcement: '', failure: null, asOf: savedAt, wasOffline: true }),
 
-  applyBall: (ball) =>
+  applyBall: (...incoming) =>
     set((s) => {
-      if (ball.seq <= s.lastSeq) return s; // already have it
-      const balls = [...s.balls, ball];
-      if (balls.length > MAX_BALLS) balls.splice(0, balls.length - MAX_BALLS);
-      const said = announce(s.balls.at(-1), ball);
-      return { balls, lastSeq: ball.seq, announcement: said ?? s.announcement, asOf: Date.now() };
+      const fresh = incoming.filter((b) => b.seq > s.lastSeq); // the rest we already have
+      const last = fresh.at(-1);
+      if (!last) return s;
+      const balls = [...s.balls, ...fresh].slice(-MAX_BALLS);
+      return { balls, lastSeq: last.seq, announcement: announce(balls.at(-2), last) ?? s.announcement, asOf: Date.now() };
     }),
 
   applyCommentary: (seq, text, source) =>

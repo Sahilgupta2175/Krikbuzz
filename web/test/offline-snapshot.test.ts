@@ -13,10 +13,11 @@ describe('match snapshot', () => {
     expect(loadMatchSnapshot('demo')).toEqual({ saved_at: 1_700_000_000_000, match, balls: balls(3) });
   });
 
-  it('keeps only the newest 12 balls, oldest dropped', () => {
-    expect(SNAPSHOT_BALLS).toBe(12);
-    saveMatchSnapshot(detail(), balls(30));
-    expect(loadMatchSnapshot('demo')?.balls.map((b) => b.seq)).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
+  it('keeps two innings of balls, oldest dropped, so the scorecard works offline too', () => {
+    saveMatchSnapshot(detail(), balls(SNAPSHOT_BALLS + 20));
+    const kept = loadMatchSnapshot('demo')?.balls.map((b) => b.seq);
+    expect(kept).toHaveLength(300);
+    expect([kept?.[0], kept?.at(-1)]).toEqual([21, 320]);
   });
 
   it('keeps one snapshot per match', () => {

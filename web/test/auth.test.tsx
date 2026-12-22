@@ -31,7 +31,7 @@ describe('Login and signup pages', () => {
     renderAt('/login');
     await fill({ Email: 'priya@example.com', Password: 'whatever-it-is' });
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
-    expect(await screen.findByText('No matches yet')).toBeTruthy();
+    expect(await screen.findByText('No matches yet.')).toBeTruthy();
     expect(useAuth.getState().token).toBe('tok-2');
   });
 
@@ -40,7 +40,7 @@ describe('Login and signup pages', () => {
     renderAt('/login?next=%2F%2Fevil.example');
     await fill({ Email: 'priya@example.com', Password: 'whatever-it-is' });
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
-    expect(await screen.findByText('No matches yet')).toBeTruthy(); // the home page, not evil.example
+    expect(await screen.findByText('No matches yet.')).toBeTruthy(); // the home page, not evil.example
   });
 
   it('shows a wrong password as one clear message', async () => {
@@ -123,7 +123,7 @@ describe('Header', () => {
     useAuth.getState().setSession('tok-abc', aUser);
     const api = mockApi({ '/api/matches': () => ({ matches: [] }) });
     renderAt('/');
-    await screen.findByText('No matches yet');
+    await screen.findByText('No matches yet.');
     const headers = api.mock.calls[0]?.[1]?.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer tok-abc');
   });

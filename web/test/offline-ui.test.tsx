@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatClock } from '../src/lib/format';
+import { formatClock, formatWhen } from '../src/lib/format';
 import { loadMatchesSnapshot, loadMatchSnapshot, saveMatchesSnapshot, saveMatchSnapshot } from '../src/lib/offline-snapshot';
 import type { InningsSummary } from '../src/types/api';
 import { FakeSocket, makeBall } from './helpers';
@@ -9,7 +9,7 @@ import { goLive, send } from './live';
 import { apiError, detail, mockApi, renderAt, summary } from './render';
 
 const SAVED_AT = new Date(2026, 11, 22, 20, 14).getTime();
-const AT = '20:14';
+const AT = formatWhen(SAVED_AT); // the date is added on any other day
 const recap: InningsSummary = { text: 'Delhi Dynamos made 150/9 in 20.0 overs.', highlights: ['one', 'two', 'three'], source: 'template' };
 const balls = (n: number) => Array.from({ length: n }, (_, i) => makeBall(i + 1, { commentary: i === n - 1 ? 'Saved line.' : null }));
 
@@ -38,7 +38,7 @@ describe('opening a match with no network and a saved scorecard (S9)', () => {
   it('shows the banner with the saved time, the saved score, the saved balls and the Offline status', async () => {
     renderAt('/match/demo');
     expect(await screen.findByText(`You're offline — showing scorecard saved at ${AT}.`)).toBeTruthy();
-    expect(screen.getByText('5/0')).toBeTruthy(); // the last saved ball's score, not the match's older one
+    expect(within(screen.getByRole('region', { name: 'Current score' })).getByText('5 for 0')).toBeTruthy(); // the last saved ball's score, not the match's older one
     expect(within(screen.getByRole('log', { name: 'Ball-by-ball feed' })).getAllByRole('listitem')).toHaveLength(5);
     expect(screen.getByText('Saved line.')).toBeTruthy();
     expect(screen.getByText('Offline')).toBeTruthy();
@@ -152,11 +152,11 @@ describe('opening a match with no network and nothing saved', () => {
 });
 
 describe('saving the scorecard while watching', () => {
-  it('keeps the match and the newest 12 balls on this device', async () => {
+  it('keeps the match and its balls on this device', async () => {
     mockApi({ '/api/matches/demo': () => ({ match: detail() }), '/api/matches/demo/balls': () => ({ balls: [] }), '/api/health': () => ({ status: 'ok' }) });
     renderAt('/match/demo');
     await goLive(20);
-    await waitFor(() => expect(loadMatchSnapshot('demo')?.balls.map((b) => b.seq)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]), { timeout: 4000 });
+    await waitFor(() => expect(loadMatchSnapshot('demo')?.balls.map((b) => b.seq)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1)), { timeout: 4000 });
     expect(loadMatchSnapshot('demo')?.match.id).toBe('demo');
   });
 

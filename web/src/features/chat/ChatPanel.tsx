@@ -1,15 +1,23 @@
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Banner, RetryButton } from '../../components/Banner';
+import { Composer } from '../../components/Composer';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
 import { ApiError, apiPost } from '../../lib/api';
+import { formatWhen } from '../../lib/format';
+import { oversOf, wholeInnings } from '../../lib/innings';
+import { overParam, readChatOver, withOver, type OverRef } from '../../lib/over-ref';
 import { useChatHistory } from '../../lib/queries';
 import { loginUrl } from '../../lib/redirect';
+import { overTally } from '../../lib/story';
+import { useCooldown } from '../../lib/use-cooldown';
 import { useAuth } from '../../stores/auth';
 import { useChat } from '../../stores/chat';
-import type { ChatMessage } from '../../types/api';
+import { useLiveMatch } from '../../stores/live-match';
+import type { ChatMessage, MatchDetail } from '../../types/api';
+import { Feed } from '../live/Feed';
 
 const MAX = 280;
 const NEAR_BOTTOM_PX = 48;
@@ -34,9 +42,48 @@ function explain(err: unknown): Problem {
   }
 }
 
-export function ChatPanel({ matchId }: { matchId: string }) {
+/** "Over 19: 18 runs, 1 wicket". The figures come from the balls on this device, never from the message. */
+function useOverLabel(match: MatchDetail) {
+  const balls = useLiveMatch((s) => s.balls);
+  return (ref: OverRef) => {
+    const over = wholeInnings(balls).includes(ref.innings) ? oversOf(balls, ref.innings, match.overs_per_innings).find((o) => o.over === ref.over) : undefined;
+    return { text: `Over ${ref.over + 1}${over ? `: ${overTally(over)}` : ''}`, open: over !== undefined };
+  };
+}
+
+function Message({ message, mine, label }: { message: ChatMessage; mine: boolean; label: ReturnType<typeof useOverLabel> }) {
+  const { ref, text } = readChatOver(message.text);
+  const over = ref && label(ref);
+  return (
+    <li className={`border-l-[3px] pl-3 ${mine ? 'border-ink' : 'border-rule'}`}>
+      <p className="flex items-baseline gap-2 text-sm">
+        <strong className="truncate">{message.user.name}</strong>
+        {mine && <span className="text-quiet">(you)</span>}
+        <time dateTime={message.created_at} className="shrink-0 text-xs text-quiet tabular-nums">
+          {formatWhen(Date.parse(message.created_at))}
+        </time>
+      </p>
+      {over &&
+        (over.open ? (
+          <Link to={`?over=${overParam(ref)}`} replace className="link tap text-sm tabular-nums">
+            {over.text}
+          </Link>
+        ) : (
+          <p className="text-sm text-quiet">{over.text}</p>
+        ))}
+      {text && <p className="break-words">{text}</p>}
+    </li>
+  );
+}
+
+export function ChatPanel({ match }: { match: MatchDetail }) {
+  const matchId = match.id;
   const user = useAuth((s) => s.user);
   const messages = useChat((s) => s.messages);
+  const draft = useChat((s) => s.draft);
+  const about = useChat((s) => s.about);
+  const { setDraft, attach } = useChat.getState();
+  const label = useOverLabel(match);
   const history = useChatHistory(matchId);
   const { pathname, search } = useLocation();
 
@@ -75,136 +122,104 @@ export function ChatPanel({ matchId }: { matchId: string }) {
   }, [lastId, lastIsMine, away]);
 
   // ---- the composer ----
-  const [text, setText] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [until, setUntil] = useState(0); // end of a rate-limit cooldown
-  const [now, setNow] = useState(() => Date.now());
-  const wait = Math.max(0, Math.ceil((until - now) / 1000));
-
-  useEffect(() => {
-    if (until <= Date.now()) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [until]);
+  const [wait, cooldown] = useCooldown();
 
   const send = useMutation({
-    mutationFn: (body: string) => apiPost<{ message: ChatMessage }>(`/api/matches/${encodeURIComponent(matchId)}/chat`, { text: body }),
+    mutationFn: (text: string) => apiPost<{ message: ChatMessage }>(`/api/matches/${encodeURIComponent(matchId)}/chat`, { text }),
     onMutate: () => setProblem(null),
     onSuccess: ({ message }) => {
       useChat.getState().add(message); // the socket sends it too; the same id is only kept once
-      setText('');
+      setDraft('');
+      attach(null);
     },
     onError: (err) => {
       setProblem(explain(err)); // the text stays in the box so a blocked message can be edited
-      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
-        setUntil(Date.now() + (err.retryAfter ?? 5) * 1000);
-        setNow(Date.now());
-      }
+      if (err instanceof ApiError && err.code === 'RATE_LIMITED') cooldown(err.retryAfter ?? 5);
     },
   });
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (text.trim() && wait === 0 && !send.isPending) send.mutate(text);
-  };
-
   if (history.isError && messages.length === 0) {
     return (
-      <Banner kind="error" action={<RetryButton onClick={() => void history.refetch()} />}>
-        We couldn&apos;t load the chat.
-      </Banner>
+      <div className="pt-6">
+        <Banner kind="error" action={<RetryButton onClick={() => void history.refetch()} />}>
+          We couldn&apos;t load the chat.
+        </Banner>
+      </div>
     );
   }
 
   return (
-    <section aria-label="Fan chat" className="space-y-3">
-      <div className="relative">
-        <div
-          ref={listRef}
-          onScroll={onScroll}
-          role="log"
-          aria-live="off"
-          aria-label="Chat messages"
-          tabIndex={0}
-          className="h-[45vh] min-h-64 overflow-y-auto rounded-md border border-border-subtle bg-surface-1"
-        >
-          {messages.length === 0 ? (
-            history.isPending ? (
-              <div aria-busy="true" aria-label="Loading the chat" className="space-y-3 p-4">
+    <div className="grid gap-x-14 gap-y-6 pt-6 pb-10 desk:grid-cols-[1.25fr_1fr]">
+      <section aria-label="Fan chat">
+        <h2 className="headline text-[26px] tab:text-[33px]">Fan chat</h2>
+        <div className="relative mt-3 border-y border-rule">
+          <div ref={listRef} onScroll={onScroll} role="log" aria-live="off" aria-label="Chat messages" tabIndex={0} className="h-[42vh] min-h-56 overflow-y-auto py-4">
+            {messages.length > 0 ? (
+              <ol className="space-y-4">
+                {messages.map((m) => (
+                  <Message key={m.id} message={m} mine={m.user.id === user?.id} label={label} />
+                ))}
+              </ol>
+            ) : history.isPending ? (
+              <div aria-busy="true" aria-label="Loading the chat" className="space-y-3">
                 {[0, 1, 2, 3].map((i) => (
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
             ) : (
-              <div className="p-4">
-                <EmptyState title="No chat yet" hint="Say hi 👋" />
-              </div>
-            )
-          ) : (
-            <ol className="space-y-3 p-4">
-              {messages.map((m) => (
-                <li key={m.id}>
-                  <p className="text-sm font-medium text-secondary">
-                    {m.user.name}
-                    {m.user.id === user?.id && <span className="ml-1 text-accent">(you)</span>}
-                  </p>
-                  <p className="break-words text-primary">{m.text}</p>
-                </li>
-              ))}
-            </ol>
+              <EmptyState title="No one has said a word yet." hint="Start with the last over." />
+            )}
+          </div>
+          {unseen > 0 && (
+            <button type="button" onClick={scrollToBottom} className="btn absolute bottom-3 left-1/2 -translate-x-1/2 text-sm">
+              New messages ↓
+            </button>
           )}
         </div>
-        {unseen > 0 && (
-          <button
-            type="button"
-            onClick={scrollToBottom}
-            className="absolute bottom-3 left-1/2 min-h-11 -translate-x-1/2 rounded-full bg-accent px-4 text-sm font-medium text-on-accent shadow-lg hover:bg-accent-hover"
-          >
-            New messages ↓
-          </button>
-        )}
-      </div>
 
-      {problem && <Banner kind={problem.kind}>{problem.text}</Banner>}
-
-      {user ? (
-        <form onSubmit={onSubmit} className="space-y-1">
-          <label htmlFor="chat-text" className="sr-only">
-            Message
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="chat-text"
-              value={text}
-              maxLength={MAX}
-              autoComplete="off"
-              placeholder="Say something about the match"
-              onChange={(e) => setText(e.target.value)}
-              aria-describedby="chat-count"
-              className="min-h-11 min-w-0 flex-1 rounded-sm border border-border-control bg-surface-2 px-3 text-base text-primary placeholder:text-muted"
-            />
-            <button
-              type="submit"
-              disabled={!text.trim() || wait > 0 || send.isPending}
-              className="tabular min-h-11 shrink-0 rounded-sm bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-60"
-            >
-              {wait > 0 ? `Wait ${wait}s` : send.isPending ? 'Sending…' : 'Send'}
-            </button>
+        {problem && (
+          <div className="mt-3">
+            <Banner kind={problem.kind}>{problem.text}</Banner>
           </div>
-          <p id="chat-count" className={`tabular text-right text-xs ${text.length >= MAX - 20 ? 'text-warning' : 'text-secondary'}`}>
-            {text.length}/{MAX}
+        )}
+
+        {user ? (
+          <div className="mt-3">
+            {about && (
+              <p className="flex items-center justify-between gap-3 bg-sage px-3 text-sm tabular-nums">
+                <span>
+                  Sharing <strong>{label(about).text}</strong>
+                </span>
+                <button type="button" className="link tap" onClick={() => attach(null)}>
+                  Remove
+                </button>
+              </p>
+            )}
+            <Composer
+              id="chat-text"
+              label="Message"
+              placeholder={about ? 'What did you make of it?' : 'Say something about the match'}
+              value={draft}
+              onChange={setDraft}
+              onSubmit={() => send.mutate(about ? withOver(about, draft) : draft)}
+              max={about ? MAX - withOver(about, 'x').length + 1 : MAX}
+              wait={wait}
+              pending={send.isPending}
+              action={{ idle: 'Send', busy: 'Sending…', waiting: 'You can send again' }}
+            />
+          </div>
+        ) : (
+          <p className="mt-2">
+            <Link to={loginUrl(pathname + search)} className="link tap">
+              Log in to chat
+            </Link>
           </p>
-          <p role="status" aria-live="polite" className="sr-only">
-            {wait > 0 ? `Slow down. You can send again in ${wait} seconds.` : ''}
-          </p>
-        </form>
-      ) : (
-        <p className="rounded-md border border-border-subtle bg-surface-1 px-4 py-3 text-secondary">
-          <Link to={loginUrl(pathname + search)} className="font-medium text-accent underline">
-            Log in to chat
-          </Link>
-        </p>
-      )}
-    </section>
+        )}
+      </section>
+      <div className="hidden desk:block">
+        <Feed />
+      </div>
+    </div>
   );
 }

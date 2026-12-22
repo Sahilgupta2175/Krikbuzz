@@ -31,8 +31,8 @@ describe('Board tab', () => {
     api();
     renderAt('/match/demo?tab=board');
     await goLive();
-    expect(await screen.findByText('No points yet')).toBeTruthy();
-    expect(screen.getByText('Predict the next over to get on the board.')).toBeTruthy();
+    expect(await screen.findByText('No points yet.')).toBeTruthy();
+    expect(screen.getByText('Call the runs in the next over to be the first on the board.')).toBeTruthy();
   });
 
   it('lists fans with rank, exact count and points, ties sharing a rank', async () => {
@@ -43,9 +43,9 @@ describe('Board tab', () => {
     api();
     renderAt('/match/demo?tab=board');
     await goLive();
-    const list = await screen.findByRole('list');
-    const rows = within(list).getAllByRole('listitem').map((r) => r.textContent);
-    expect(rows).toEqual(['1Asha2 exact20 pts', '2Bala1 exact13 pts', '2Cara1 exact13 pts', '4Dev0 exact0 pts']);
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').map((r) => [...r.children].map((c) => c.textContent));
+    expect(rows).toEqual([['Rank', 'Fan', 'Overs', 'Exact', 'Points'], ['1', 'Asha', '3', '2', '20'], ['2', 'Bala', '3', '1', '13'], ['2', 'Cara', '3', '1', '13'], ['4', 'Dev', '3', '0', '0']]);
   });
 
   it('marks my own row', async () => {
@@ -54,11 +54,11 @@ describe('Board tab', () => {
     api();
     renderAt('/match/demo?tab=board');
     await goLive();
-    const mine = (await screen.findByRole('list')).querySelector('[aria-current]') as HTMLElement; // the header also says "Hi, Priya"
+    const mine = (await screen.findByRole('table')).querySelector('[aria-current]') as HTMLElement; // the header also says "Hi, Priya"
     expect(mine.textContent).toContain('Priya');
-    expect(within(mine).getByText('(you)')).toBeTruthy();
+    expect(within(mine).getByText('You')).toBeTruthy();
     expect(mine.getAttribute('aria-current')).toBe('true');
-    expect(screen.queryByText(/^You: #/)).toBeNull(); // already in the list
+    expect(screen.queryByText(/are number/)).toBeNull(); // already in the list
   });
 
   it('shows my rank underneath when I am outside the top list', async () => {
@@ -67,14 +67,22 @@ describe('Board tab', () => {
     api();
     renderAt('/match/demo?tab=board');
     await goLive();
-    expect(await screen.findByText('You: #14 · 6 pts')).toBeTruthy();
+    expect((await screen.findByText(/are number/)).closest('p')?.textContent).toBe('You are number 146');
+  });
+
+  it('takes a fan from the board to the prediction for the next over', async () => {
+    api();
+    renderAt('/match/demo?tab=board');
+    await goLive();
+    await userEvent.click(await screen.findByRole('button', { name: 'Predict the next over' }));
+    expect(screen.getByRole('tab', { name: 'Predict' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('refreshes at once when the server pushes new standings', async () => {
     const fetchMock = api();
     renderAt('/match/demo?tab=board');
     await goLive();
-    await screen.findByText('No points yet');
+    await screen.findByText('No points yet.');
 
     board = () => ({ match_id: 'demo', leaderboard: [row(1, 'a', 'Asha', 10, 1)] });
     await send({ type: 'leaderboard', match_id: 'demo', innings: 1, over: 4, actual_runs: 7, leaderboard: [] });

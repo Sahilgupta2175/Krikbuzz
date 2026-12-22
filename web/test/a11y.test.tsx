@@ -101,7 +101,7 @@ describe('accessibility (M7)', () => {
       const { container, unmount } = renderAt(`/match/demo?tab=${tab}`);
       await goLive();
       await screen.findByRole('tabpanel');
-      await screen.findByText(/Predict over|Leaderboard|What a shot|Ask about this match/);
+      await screen.findByRole('heading', { name: /How many runs in over|Leaderboard|Fan chat|Ask about this match/ });
       expect(await violationsIn(container)).toEqual([]);
       unmount();
     }

@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { OfflineBanner } from '../../components/OfflineBanner';
 import { RetryButton } from '../../components/Banner';
+import { OfflineBanner } from '../../components/OfflineBanner';
+import { Page } from '../../components/Page';
 import { useOnline } from '../../lib/use-online';
 import type { MatchSnapshot } from '../../lib/offline-snapshot';
 import { useLiveMatch } from '../../stores/live-match';
-import { Feed } from './Feed';
-import { ScoreHeader } from './ScoreHeader';
-import { SummaryCard } from './SummaryCard';
-import { ThisOver } from './ThisOver';
+import { ChaseStrip } from './ChaseStrip';
+import { LiveSection } from './LiveSection';
+import { ScoreHero } from './ScoreHero';
+import { useCurrent } from './use-current';
 
 type Props = { snapshot: MatchSnapshot; fetching: boolean; onRetry: () => void };
 
@@ -16,8 +17,10 @@ type Props = { snapshot: MatchSnapshot; fetching: boolean; onRetry: () => void }
 // the connection returns, because the match request is repeated on reconnect.
 export function OfflineScorecard({ snapshot, fetching, onRetry }: Props) {
   const online = useOnline();
+  const { match } = snapshot;
+  const current = useCurrent(match);
 
-  // The header, over strip and feed all read the live store, so the saved balls go in there
+  // Every part of the page reads the live store, so the saved balls go in there
   useEffect(() => {
     useLiveMatch.getState().restore(snapshot.match.id, snapshot.balls, snapshot.saved_at, online ? 'failed' : 'offline');
   }, [snapshot, online]);
@@ -37,14 +40,15 @@ export function OfflineScorecard({ snapshot, fetching, onRetry }: Props) {
 
   const state = !online ? 'offline' : fetching ? 'back' : 'unreachable';
   return (
-    <>
-      <ScoreHeader match={snapshot.match} />
-      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl space-y-4 px-4 py-4 pb-24 md:px-6 md:pb-6">
-        <OfflineBanner state={state} savedAt={snapshot.saved_at} action={state === 'back' ? undefined : <RetryButton onClick={onRetry} />} />
-        <ThisOver />
-        <SummaryCard match={snapshot.match} />
-        <Feed />
+    <Page meta={`${match.title} / ${current.matchName}`}>
+      <main id="main" tabIndex={-1} className="outline-none">
+        <div className="pt-4">
+          <OfflineBanner state={state} savedAt={snapshot.saved_at} action={state === 'back' ? undefined : <RetryButton onClick={onRetry} />} />
+        </div>
+        <ScoreHero match={match} current={current} />
+        <ChaseStrip current={current} />
+        <LiveSection match={match} current={current} />
       </main>
-    </>
+    </Page>
   );
 }

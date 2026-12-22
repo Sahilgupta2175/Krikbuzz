@@ -49,6 +49,7 @@ flowchart LR
 | AI facts, number guard, call budget | [`api/src/modules/ai/`](api/src/modules/ai/) |
 | Chat limit and moderation | [`api/src/modules/chat/`](api/src/modules/chat/) |
 | Browser side of reconnect | [`web/src/lib/live-client.ts`](web/src/lib/live-client.ts) |
+| Scorecard and over-by-over figures (pure) | [`web/src/lib/innings.ts`](web/src/lib/innings.ts), [`story.ts`](web/src/lib/story.ts) |
 | Offline | [`web/sw/sw.js`](web/sw/sw.js), [`web/src/lib/offline-snapshot.ts`](web/src/lib/offline-snapshot.ts) |
 
 Backend code is layered routes, then services, then repositories (plain SQL through `pg`). The simulator engine, scoreboard, buckets, rate limiter, AI facts and number guard do no I/O, so they are tested directly.
@@ -95,6 +96,14 @@ The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, t
 
 ## 5. Features
 
+### Reading the match back
+The browser already holds every ball of the innings, so the over chart, the story of each over, the scorecard and the comparison of a chase are computed there, with no extra endpoint. The API stays the authority for the present: score, target and rates come from the server with each ball.
+
+- `innings.ts` uses the same scoring rules as the API's fact sheet (byes are not charged to a bowler, a run out is not his wicket), so the scorecard and "Ask the match" agree. An innings whose first ball is missing is left out, not added up wrongly.
+- **What is selected is separate from what is live.** The chosen over is in the address (`?over=36.18`). Nothing that shows the present reads it, so looking back never changes the score, the chase or the next prediction.
+- The headline of an over is picked by rules from its deliveries. No model is involved.
+- An over shared in chat travels as a reference (`[Over 18, innings 36]`). Readers' browsers look the figures up in the recorded balls, so a message cannot carry an official-looking made-up score.
+
 ### Predictions
 A fan picks a runs bucket (`0-5`, `6-10`, `11+`) for an over that has not started. The request takes `FOR SHARE` on the match row, which storing a ball must update, so PostgreSQL orders the two: the prediction commits first, or it waits, sees the ball and is refused (`409 OVER_LOCKED`). A unique constraint allows one prediction per fan per over. Scoring is 10 for the right bucket and 3 for an adjacent one. It only touches open rows, so running it twice changes nothing.
 
@@ -104,14 +113,14 @@ Checks run in a fixed order: match exists, rate limit (5 messages per rolling 10
 ### AI: facts first, words second
 The model never does the cricket maths.
 
-- **Ask the match:** code computes a fact sheet from stored balls. The model only phrases it, within 4 s. Out-of-scope questions are refused without calling it.
+- **Ask the match:** code computes a fact sheet from stored balls. The model only phrases it, within 4 s. Out-of-scope questions are refused without calling it. A question can be limited to one over, which gets a fact sheet of its own.
 - **Commentary:** the model sees one ball's fields. **Innings summary:** code picks three highlights and the model rewords them.
 - **Number guard:** output containing a number that is not in the facts is thrown away. It also has to pass the word list.
 - **Fallback:** on any failure a deterministic answer or template is used (or the fixed refusal).
 - **Budget:** moderation and Ask are always served; commentary only gets the spare calls, and only while fans are watching. A provider that fails three times, or returns `429`, is skipped for a while.
 
 ### Offline
-A hand-written service worker precaches the app shell and static files from its own origin. It never touches the API or the WebSocket. The last scorecard of each match (newest 12 balls) and the match list are kept in `localStorage`. They are shown with "You're offline" and the time they were saved, and the page goes live again by itself.
+A hand-written service worker precaches the app shell and static files from its own origin. It never touches the API or the WebSocket. The last scorecard of each match (up to 300 balls, enough for both innings) and the match list are kept in `localStorage`, so the over chart and the scorecard work offline too. They are shown with "You're offline" and the time they were saved, and the page goes live again by itself.
 
 ## 6. Data model
 
@@ -224,4 +233,5 @@ While following, fans see a ball about half a second later than the driver's fan
 - [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
 - [The same test with a slow database](docs/reports/load-2026-12-22-slow-db.md) (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
 - [The same test against the live API](docs/reports/load-2026-12-22-live.md) (Render in Singapore, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
-- Not verified: the AI features against a real LLM key.
+- Accessibility: axe on every screen of the production build in Chrome, contrast included, at phone and desktop width: no violations. Layout checked from 320 to 1440 px.
+- Not verified: the AI features against a real LLM key, and the app with a real screen reader.

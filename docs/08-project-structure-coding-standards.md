@@ -59,27 +59,27 @@ krikbuzz-live/
     ├── package.json
     ├── .env.example             # VITE_API_URL, VITE_WS_URL (public only)
     ├── index.html
-    ├── vite.config.ts           # + vite-plugin-pwa
+    ├── vite.config.ts
+    ├── sw/sw.js                 # hand-written service worker
     ├── vercel.json              # SPA rewrite + security headers/CSP
     ├── public/                  # icons, manifest assets
     ├── src/
-    │   ├── main.tsx, App.tsx, router.tsx
-    │   ├── styles/tokens.css, globals.css
+    │   ├── main.tsx, App.tsx    # routes, page-level error boundary
+    │   ├── styles/index.css     # design tokens (Tailwind @theme) + base styles
     │   ├── types/api.ts         # wire types (mirror of docs/06)
     │   ├── lib/
     │   │   ├── api.ts           # fetch wrapper: base URL, bearer, error envelope → ApiError
     │   │   ├── live-client.ts   # WebSocket: since, backoff, dedupe, gap-fill
-    │   │   ├── format.ts        # overs, run rate, bucket labels
+    │   │   ├── innings.ts       # overs, batting and bowling figures from the balls
+    │   │   ├── story.ts, situation.ts  # the words: an over's headline, where the match stands
+    │   │   ├── over-ref.ts      # one over in the address bar and in chat
     │   │   └── offline-snapshot.ts
-    │   ├── stores/              # auth.ts, live-match.ts (zustand)
-    │   ├── components/ui/       # shadcn primitives (button, tabs, dialog, input, skeleton, sonner…)
-    │   ├── components/          # BallChip, LiveBadge, ConnectionStatus, EmptyState, Banner, ScoreHeader
+    │   ├── stores/              # live-match, chat, ask, auth (zustand)
+    │   ├── components/          # Banner, EmptyState, Skeleton, Delivery, Tabs, Composer, Stadium…
     │   ├── features/
-    │   │   ├── matches/  feed/  predictions/  leaderboard/  chat/  ask/  admin/  auth/
-    │   └── pages/               # MatchesPage, MatchCentrePage, LoginPage, SignupPage, AdminPage, NotFoundPage
-    └── tests/
-        ├── unit/                # live-client, format
-        └── e2e/                 # playwright specs + axe
+    │   │   ├── matches/  live/  scorecard/  predict/  board/  chat/  ask/
+    │   └── pages/               # MatchesPage, MatchCentrePage, AuthPage, AdminPage, NotFoundPage
+    └── test/                    # Vitest + Testing Library + axe
 ```
 
 **Why no npm workspaces / shared package:** Vercel and Render each build one folder with zero monorepo config. The server sends computed `score`, so the client needs no cricket maths. Wire types are small and guarded by contract tests. Trade-off: `web/src/types/api.ts` is maintained by hand.
@@ -153,8 +153,7 @@ krikbuzz-live/
 
 | Tier | Folder | Rule |
 |---|---|---|
-| Primitives | `components/ui/` | shadcn copies, themed via tokens. Never feature logic. |
-| Shared composites | `components/` | Cricket-aware but data-agnostic (`BallChip({kind,label})`, `ScoreHeader({score})`) |
+| Shared | `components/` | Cricket-aware but data-agnostic (`DeliveryStrip({balls})`, `Banner({kind})`) |
 | Feature components | `features/<x>/` | Wire data (hooks) to composites |
 | Pages | `pages/` | Layout + composition only |
 

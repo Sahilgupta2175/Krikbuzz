@@ -197,6 +197,8 @@ Moderation: a short word list first (strong profanity incl. Hinglish, threats, l
 ### C10 `POST /api/matches/:id/ask` [PDF] (optional auth)
 Request `{ "question": "What's the run rate?" }` (1–300 chars).
 
+Optional [REC]: `"over": { "innings": 36, "over": 17 }` limits the question to one over, numbered like the balls (innings from 1, over from 0). The facts are then computed from that over alone: its deliveries, runs, wickets, batters, the score either side of it and, in a chase, what was needed before and after. Without `over` nothing changes.
+
 `200`
 ```json
 {
@@ -211,7 +213,7 @@ Refusal (still 200):
 ```json
 { "answer": "I don't have that in this match's data.", "refused": true, "facts_used": [], "as_of_seq": 4821 }
 ```
-Errors: 400 · 404 · 429 (10/min/user, 5/min/IP anonymous).
+Errors: 400 `VALIDATION_ERROR` · 404 `MATCH_NOT_FOUND` · 404 `OVER_NOT_FOUND` (that over has not been bowled, or is no longer kept) · 429 (10/min/user, 5/min/IP anonymous).
 
 ### C11 `POST /api/matches/:id/simulate` [PDF] (admin only)
 Request [ASM]:

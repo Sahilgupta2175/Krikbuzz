@@ -122,4 +122,49 @@ describe('C10 POST /api/matches/:id/ask', () => {
     const res = await ask(id, await fanToken(), 'zzqx-secret-phrase');
     expect(JSON.stringify(res.body)).not.toContain('zzqx-secret-phrase');
   });
+
+  describe('limited to one over', () => {
+    const askOver = async (id: string, over: unknown, question: string) =>
+      request(app).post(`/api/matches/${id}/ask`).set('Authorization', `Bearer ${await fanToken()}`).send({ question, over } as object);
+
+    it('answers from that over, and is as of its last ball even when the match has moved on', async () => {
+      const id = await liveMatch(20);
+      const balls = await ballsSince(pool, id, 0, 100);
+      const first = balls.filter((b) => b.over === 0);
+      const runs = first.reduce((n, b) => n + b.runs_bat + b.extras, 0);
+      const res = await askOver(id, { innings: 1, over: 0 }, 'What happened in this over?');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ refused: false, as_of_seq: first.at(-1)!.seq });
+      expect(res.body.answer).toContain(`Over 1 went for ${runs} run`);
+      expect(res.body.answer).toContain(`to ${first.at(-1)!.score.runs}/${first.at(-1)!.score.wickets}.`);
+    });
+
+    it('two overs never share a cached answer', async () => {
+      const id = await liveMatch(20);
+      const a = await askOver(id, { innings: 1, over: 0 }, 'what happened?');
+      const b = await askOver(id, { innings: 1, over: 1 }, 'what happened?');
+      expect(a.body.answer).toMatch(/^Over 1 /);
+      expect(b.body.answer).toMatch(/^Over 2 /);
+    });
+
+    it('refuses what the over cannot answer', async () => {
+      const id = await liveMatch(8);
+      const res = await askOver(id, { innings: 1, over: 0 }, 'Who will win?');
+      expect(res.body).toMatchObject({ answer: REFUSAL, refused: true });
+    });
+
+    it('404 for an over that has not been bowled', async () => {
+      const id = await liveMatch(2);
+      for (const over of [{ innings: 1, over: 9 }, { innings: 5, over: 0 }]) {
+        const res = await askOver(id, over, 'what happened?');
+        expect(res.status).toBe(404);
+        expect(res.body.error.code).toBe('OVER_NOT_FOUND');
+      }
+    });
+
+    it.each([[{ innings: 0, over: 0 }], [{ innings: 1, over: -1 }], [{ innings: 1 }], ['1.1'], [{ innings: 1, over: 1.5 }]])('400 for a malformed over: %j', async (over) => {
+      const id = await liveMatch(1);
+      expect((await askOver(id, over, 'what happened?')).status).toBe(400);
+    });
+  });
 });

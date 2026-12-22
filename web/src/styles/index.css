@@ -1,61 +1,69 @@
 @import 'tailwindcss';
 
-/* Design tokens from docs/03-ui-ux-design.md section 3 ("Floodlights", dark-first).
-   60% canvas, 30% surfaces + text, 10% accent and event colours.
-   Tailwind v4 turns each --color-* into utilities: bg-canvas, bg-surface-1, text-secondary, ring-accent... */
+/* The digital cricket scorebook (docs/03): a printed programme, not a dashboard.
+   Paper covers most of the page, ink carries the score and the charts, warm colours mark the moments that matter.
+   Contrast on paper: ink 10.9, quiet 5.7, red 4.8, focus 5.5, edge 3.4 (borders of controls only). On ink: butter 9.1, mist 7.5. */
 @theme {
-  --color-canvas: #0a0f1c;
-  --color-surface-1: #121a2a;
-  --color-surface-2: #1a2336;
-  --color-surface-3: #232e45;
-  --color-border-subtle: #2a3650;
-  --color-border-control: #64748f; /* >= 3:1 on every surface (WCAG 1.4.11) */
+  --color-*: initial;
+  --color-paper: #fbf6e9;
+  --color-leaf: #fdfaf2; /* cells and inputs, a touch lighter than the page */
+  --color-ink: #103f36;
+  --color-ink-deep: #0b2e27; /* ink, pressed or hovered */
+  --color-quiet: #4f665c;
+  --color-rule: #bfccbb;
+  --color-edge: #748a7c;
+  --color-red: #c83a21;
+  --color-orange: #f85731; /* the selected bar only: a fill, never text */
+  --color-sunset: #ff613b; /* the sun only */
+  --color-butter: #ffe08b;
+  --color-sage: #d4e8ce;
+  --color-mist: #c0d3c6; /* quiet copy on ink */
+  --color-focus: #305ad7;
 
-  --color-primary: #eaf0f8; /* main text and score */
-  --color-secondary: #a3b1c6;
-  --color-muted: #8593ab; /* not for use on surface-3 (4.37:1) */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'DM Sans', Arial, sans-serif;
 
-  --color-accent: #b6f24a;
-  --color-accent-hover: #c8f76e;
-  --color-on-accent: #0a0f1c;
-
-  --color-live: #ff5a5f; /* text on canvas/surface-1/2 only */
-  --color-four: #3db8f5;
-  --color-six: #a98bff;
-  --color-success: #3ddc84;
-  --color-warning: #ffb547;
-  --color-error: #ff6b6b;
-
-  --font-display: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
+  /* Phone first. sm: past the smallest phones, tab: tablet, desk: desktop */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 376px;
+  --breakpoint-tab: 721px;
+  --breakpoint-desk: 931px;
 }
 
 @layer base {
   html {
-    background: var(--color-canvas);
-    color-scheme: dark;
+    background: var(--color-paper);
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 1rem;
-    line-height: 1.5;
-    color: var(--color-primary);
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
   }
-  /* Changing digits must not jitter */
-  .tabular {
-    font-variant-numeric: tabular-nums;
+  button,
+  summary {
+    cursor: pointer;
+    touch-action: manipulation;
   }
-  /* docs/03 section 11: visible 2px lime focus ring, never removed */
+  button:disabled {
+    cursor: default;
+  }
+  /* Never removed. Blue on paper, butter on the green strip where blue would vanish. */
   :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+  .on-ink :focus-visible {
+    outline-color: var(--color-butter);
+  }
+  ::selection {
+    background: var(--color-butter);
+    color: var(--color-ink);
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -68,17 +76,140 @@
   }
 }
 
-/* A new delivery slides into the top of the feed (docs/03 section 12). Reduced motion is handled globally above. */
-@keyframes ball-in {
-  from {
-    opacity: 0;
-    transform: translateX(12px);
+@layer components {
+  /* One shared left edge for the masthead, the score, the chart and the story */
+  .wrap {
+    width: calc(100% - 28px);
+    max-width: 1120px;
+    margin-inline: auto;
+    @variant sm {
+      width: calc(100% - 36px);
+    }
+    @variant tab {
+      width: 91%;
+    }
   }
-  to {
-    opacity: 1;
-    transform: none;
+  .headline {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+  }
+  .kicker {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+  }
+  .btn {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--color-ink);
+    background: var(--color-ink);
+    padding-inline: 20px;
+    color: var(--color-paper);
+    font-weight: 700;
+    transition: background-color 150ms, color 150ms;
+    &:hover:enabled,
+    &:is(a):hover {
+      background: var(--color-ink-deep);
+    }
+    &:disabled {
+      border-color: var(--color-rule);
+      background: transparent;
+      color: var(--color-quiet);
+    }
+  }
+  .btn-line {
+    background: transparent;
+    color: var(--color-ink);
+    &:hover:enabled,
+    &:is(a):hover {
+      background: var(--color-ink);
+      color: var(--color-paper);
+    }
+  }
+  .link {
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+  /* A 44 px tall target that still looks like a line of text */
+  .tap {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+  .field {
+    min-height: 44px;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--color-edge);
+    border-radius: 0;
+    background: var(--color-leaf);
+    padding-inline: 12px;
+    color: var(--color-ink);
+    font-size: 1rem;
+    &::placeholder {
+      color: var(--color-quiet);
+      opacity: 1;
+    }
+    &[aria-invalid='true'] {
+      border: 2px solid var(--color-red);
+    }
+  }
+  /* Pale diagonal hatching means "nothing here yet": overs still to come, and content still loading */
+  .hatch {
+    background: repeating-linear-gradient(-45deg, transparent 0 3px, #cfd8c7 3px 5px);
   }
 }
-.animate-ball-in {
-  animation: ball-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-9deg) scale(1.5);
+  }
+}
+@keyframes wait {
+  50% {
+    opacity: 0.45;
+  }
+}
+@utility animate-fade {
+  animation: fade 160ms ease-out;
+}
+@utility animate-land {
+  animation: land 180ms ease-out;
+}
+@utility animate-grow {
+  animation: grow 200ms ease-out;
+}
+@utility animate-stamp {
+  animation: stamp 200ms ease-in;
+}
+@utility animate-wait {
+  animation: wait 1.6s ease-in-out infinite;
 }

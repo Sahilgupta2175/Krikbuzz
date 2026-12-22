@@ -24,7 +24,7 @@ function api(match = detail()) {
     '/api/health': () => ({ status: 'ok' }),
   });
 }
-const bucket = (name: string) => screen.getByRole('button', { name });
+const bucket = (label: string) => screen.getByText(label, { selector: 'button > span' }).closest('button') as HTMLButtonElement;
 
 beforeEach(() => {
   FakeSocket.reset();
@@ -38,9 +38,9 @@ describe('Predict tab', () => {
     api();
     renderAt('/match/demo?tab=predict');
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
-    expect(screen.queryByRole('heading', { name: /Predict over/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /How many runs in over/ })).toBeNull();
     await goLive();
-    expect(await screen.findByRole('heading', { name: 'Predict over 2 runs' })).toBeTruthy(); // 3 balls bowled: over 1 is next
+    expect(await screen.findByRole('heading', { name: 'How many runs in over 2?' })).toBeTruthy(); // 3 balls bowled: over 1 is next
   });
 
   it('asks a visitor to log in, and a tap on a bucket sends them to log in and back', async () => {
@@ -69,7 +69,7 @@ describe('Predict tab', () => {
     expect(requests).toEqual([{ bucket: '6-10', innings: 1, over: 1 }]); // the API value, over 0-based
     expect(await screen.findByText(/Locked in: 6–10/)).toBeTruthy();
     expect(bucket('6–10').getAttribute('aria-pressed')).toBe('true');
-    for (const b of ['0–5', '6–10', '11+']) expect((bucket(b) as HTMLButtonElement).disabled).toBe(true); // can't change it
+    for (const b of ['0–5', '6–10', '11+']) expect(bucket(b).disabled).toBe(true); // can't change it
   });
 
   it('shows what is already predicted for the next over when the page opens', async () => {
@@ -91,11 +91,11 @@ describe('Predict tab', () => {
     await screen.findByText(/Locked in/);
 
     for (const s of [4, 5, 6]) await send(makeBall(s)); // finishes over 0
-    expect(screen.getByRole('heading', { name: 'Predict over 2 runs' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'How many runs in over 2?' })).toBeTruthy();
     await send(makeBall(7)); // first ball of over 1: it is now locked, so the card moves on
-    expect(await screen.findByRole('heading', { name: 'Predict over 3 runs' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'How many runs in over 3?' })).toBeTruthy();
     expect(screen.queryByText(/Locked in/)).toBeNull();
-    expect((bucket('0–5') as HTMLButtonElement).disabled).toBe(false);
+    expect(bucket('0–5').disabled).toBe(false);
   });
 
   it.each([
@@ -111,7 +111,7 @@ describe('Predict tab', () => {
     await goLive();
     await userEvent.click(bucket('0–5'));
     expect((await screen.findByText(text)).closest('[role]')).toBeTruthy();
-    expect((bucket('0–5') as HTMLButtonElement).disabled).toBe(false); // can try again
+    expect(bucket('0–5').disabled).toBe(false); // can try again
   });
 
   it('a network failure is an error, not silence', async () => {
@@ -138,9 +138,10 @@ describe('Predict tab', () => {
     api();
     renderAt('/match/demo?tab=predict');
     await goLive();
-    const list = await screen.findByRole('region', { name: /Your predictions · 13 points/ });
+    const list = await screen.findByRole('region', { name: 'Your predictions' });
+    expect(within(list).getByText('13 points in this match')).toBeTruthy();
     const rows = within(list).getAllByRole('listitem').map((r) => r.textContent);
-    expect(rows).toEqual(['Over 2 · 6–10Waiting', 'Over 1 · 6–109 runs · +10', 'Over 5 · 0–57 runs · +3', 'Over 6 · 11+Not bowled']);
+    expect(rows).toEqual(['Over 2 you said 6–10Waiting', 'Over 1 you said 6–109 runs +10', 'Over 5 you said 0–57 runs +3', 'Over 6 you said 11+Not bowled']);
   });
 
   it('announces points when an over is scored, only for new results', async () => {
@@ -165,8 +166,8 @@ describe('Predict tab', () => {
     api(detail({ status: 'completed' }));
     renderAt('/match/demo?tab=predict');
     await goLive();
-    expect(await screen.findByText('This match has finished')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '0–5' })).toBeNull();
+    expect(await screen.findByText('This match has finished.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /0–5/ })).toBeNull();
   });
 
   it('a 401 from the API logs the fan out', async () => {

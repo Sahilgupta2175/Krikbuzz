@@ -8,3 +8,10 @@ export const formatClock = (ms: number) => {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+/** The time alone for today, with the date in front for any other day: "21 Dec, 07:41" */
+export const formatWhen = (ms: number, now = Date.now()) => {
+  const d = new Date(ms);
+  const today = d.toDateString() === new Date(now).toDateString();
+  return today ? formatClock(ms) : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${formatClock(ms)}`;
+};

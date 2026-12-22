@@ -64,7 +64,7 @@ export type Facts = {
 
 const two = (n: number) => n.toFixed(2);
 
-function ballSymbol(b: FactBall): string {
+export function ballSymbol(b: FactBall): string {
   if (b.wicket) return 'W';
   if (b.extra_type === 'wide') return b.extras > 1 ? `wd${b.extras}` : 'wd';
   if (b.extra_type === 'noball') return b.runs_bat > 0 ? `nb${b.runs_bat}` : 'nb';
@@ -213,10 +213,12 @@ const CUE: Record<string, RegExp> = {
 };
 
 /** The facts an answer actually used: a chip counts when everything in its value appears in the answer */
-export function usedChips(answer: string, f: Facts): FactChip[] {
-  return factChips(f).filter((c) => {
+export function chipsIn(answer: string, chips: FactChip[]): FactChip[] {
+  return chips.filter((c) => {
     if (!c.value.split(/\s+/).every((tok) => appears(tok, answer))) return false;
     const cue = CUE[c.key];
     return !cue || cue.test(answer);
   });
 }
+
+export const usedChips = (answer: string, f: Facts): FactChip[] => chipsIn(answer, factChips(f));
