@@ -15,6 +15,8 @@ const clean = (s: string) => s.replace(/[\u200B\u200C\u2060\uFEFF\u00AD]/g, '').
 
 const AskBody = z.object({
   question: z.string().transform(clean).pipe(z.string().min(1, 'Ask a question first').max(300, 'Use at most 300 characters')),
+  // Optional: limit the question to one over, numbered like the balls (innings from 1, over from 0)
+  over: z.object({ innings: z.number().int().min(1).max(2_000_000_000), over: z.number().int().min(0).max(999) }).optional(),
 });
 
 // 10 per minute for a logged-in fan, 5 per minute for an anonymous visitor (per IP). Each call can cost an LLM call.
@@ -27,11 +29,11 @@ const perAsker = rateLimit({
   handler: (_req, _res, next) => next(new AppError(429, 'RATE_LIMITED', 'You are asking too fast. Try again in a minute.')),
 });
 
-// C10 POST /api/matches/:id/ask { question } -> 200 { answer, refused, facts_used, as_of_seq }
+// C10 POST /api/matches/:id/ask { question, over? } -> 200 { answer, refused, facts_used, as_of_seq }
 askRouter.post('/:id/ask', optionalAuth, perAsker, async (req, res) => {
   const matchId = matchIdParam(req);
-  const { question } = parseInput(AskBody, req.body);
-  const result = await asker.ask(matchId, question, pool);
-  if (!result) throw new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
+  const { question, over } = parseInput(AskBody, req.body);
+  const result = over ? await asker.askOver(matchId, over, question, pool) : await asker.ask(matchId, question, pool);
+  if (!result) throw over ? new AppError(404, 'OVER_NOT_FOUND', 'That over has not been bowled, or is no longer kept') : new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
   res.json(result);
 });

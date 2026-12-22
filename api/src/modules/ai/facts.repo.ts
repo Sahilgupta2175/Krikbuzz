@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { getMatchRow } from '../matches/matches.repo.js';
 import { formatOvers, sumBalls } from '../matches/scoreboard.js';
 import { buildFacts, type FactBall, type FactsInput, type Facts } from './facts.js';
+import { buildOverFacts, type OverFacts } from './over-facts.js';
 
 type Db = Pool | PoolClient;
 
@@ -47,6 +48,23 @@ export async function loadFacts(db: Db, matchId: string): Promise<{ facts: Facts
     previous,
   });
   return { facts, asOfSeq };
+}
+
+export type OverRef = { innings: number; over: number };
+
+/** The fact sheet of one over, and the last ball it covers. null if it was not bowled or is no longer kept. */
+export async function loadOverFacts(db: Db, matchId: string, ref: OverRef): Promise<{ facts: OverFacts; asOfSeq: number } | null> {
+  const { rows } = await db.query<FactBall & { seq: string; batting_team: string; target: number | null }>(
+    `select b.seq, b.over_no, b.ball_in_over, b.legal, b.runs_bat, b.extras, b.extra_type, b.wicket, b.dismissal, b.batter, b.non_striker, b.bowler,
+            i.batting_team, i.target
+       from balls b join innings i on i.match_id = b.match_id and i.number = b.innings
+      where b.match_id = $1 and b.innings = $2 and b.over_no <= $3 order by b.seq`,
+    [matchId, ref.innings, ref.over],
+  );
+  const last = rows.at(-1);
+  if (!last) return null;
+  const facts = buildOverFacts({ over: ref.over, inningsInMatch: ((ref.innings - 1) % 2) + 1, battingTeam: last.batting_team, target: last.target, balls: rows });
+  return facts && { facts, asOfSeq: Number(last.seq) };
 }
 
 /** Everything the summary of one finished innings is built from. null if there is no such innings. */

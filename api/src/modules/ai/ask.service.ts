@@ -5,13 +5,16 @@ import type { Pool, PoolClient } from 'pg';
 import { logger } from '../../lib/logger.js';
 import { wordlistVerdict } from '../chat/wordlist.js';
 import { answerFromFacts, isOutOfScope, REFUSAL } from './answer-from-facts.js';
-import { loadFacts } from './facts.repo.js';
+import { loadFacts, loadOverFacts, type OverRef } from './facts.repo.js';
 import { usedChips, type FactChip, type Facts } from './facts.js';
 import { llm as defaultLlm, type LlmClient } from './llm-client.js';
 import { allowedNumbers, passesNumberGuard } from './number-guard.js';
+import { answerAboutOver, usedOverChips, type OverFacts } from './over-facts.js';
 
 export type AskResult = { answer: string; refused: boolean; facts_used: FactChip[]; as_of_seq: number };
 type Loaded = { facts: Facts; asOfSeq: number };
+/** What a question is about: its fact sheet, and how to answer from it without an LLM */
+type Sheet = { facts: Facts | OverFacts; fromFacts: (question: string) => string | null; chips: (answer: string) => FactChip[] };
 
 const SYSTEM = `You answer questions about ONE live cricket match using ONLY the FACTS JSON.
 Rules:
@@ -42,9 +45,9 @@ export function createAsker(deps: { llm?: Pick<LlmClient, 'configured' | 'comple
   const cache = new Map<string, Omit<AskResult, 'as_of_seq'>>(); // insertion order doubles as LRU order
 
   const refusal = (asOfSeq: number): AskResult => ({ answer: REFUSAL, refused: true, facts_used: [], as_of_seq: asOfSeq });
-  const grounded = (answer: string, facts: Facts, asOfSeq: number): AskResult => ({ answer, refused: false, facts_used: usedChips(answer, facts), as_of_seq: asOfSeq });
+  const grounded = (answer: string, sheet: Sheet, asOfSeq: number): AskResult => ({ answer, refused: false, facts_used: sheet.chips(answer), as_of_seq: asOfSeq });
 
-  async function phrase(question: string, facts: Facts): Promise<{ text: string | null; outcome: string }> {
+  async function phrase(question: string, facts: Sheet['facts']): Promise<{ text: string | null; outcome: string }> {
     if (!client.configured) return { text: null, outcome: 'no_llm' };
     const factsJson = JSON.stringify(facts);
     const reply = await client.complete({
@@ -71,11 +74,22 @@ export function createAsker(deps: { llm?: Pick<LlmClient, 'configured' | 'comple
     const loaded = load ? await load(matchId) : db ? await loadFacts(db, matchId) : null;
     if (!loaded) return null;
     const { facts, asOfSeq } = loaded;
+    return answer(matchId, question, asOfSeq, { facts, fromFacts: (q) => answerFromFacts(q, facts), chips: (a) => usedChips(a, facts) });
+  }
 
+  /** The same, limited to one over. Returns null if that over is not there. */
+  async function askOver(matchId: string, over: OverRef, question: string, db: Pool | PoolClient): Promise<AskResult | null> {
+    const loaded = await loadOverFacts(db, matchId, over);
+    if (!loaded) return null;
+    const { facts, asOfSeq } = loaded;
+    return answer(`${matchId}|over`, question, asOfSeq, { facts, fromFacts: (q) => answerAboutOver(q, facts), chips: (a) => usedOverChips(a, facts) });
+  }
+
+  async function answer(scope: string, question: string, asOfSeq: number, sheet: Sheet): Promise<AskResult> {
     // predictions, other matches and attempts to change the rules never reach the model
     if (isOutOfScope(question)) return refusal(asOfSeq);
 
-    const key = `${matchId}|${asOfSeq}|${normQuestion(question)}`;
+    const key = `${scope}|${asOfSeq}|${normQuestion(question)}`;
     const hit = cache.get(key);
     if (hit) {
       cache.delete(key);
@@ -83,15 +97,15 @@ export function createAsker(deps: { llm?: Pick<LlmClient, 'configured' | 'comple
       return { ...hit, as_of_seq: asOfSeq };
     }
 
-    const { text, outcome } = await phrase(question, facts);
+    const { text, outcome } = await phrase(question, sheet.facts);
     let result: AskResult;
     if (text === REFUSAL) result = refusal(asOfSeq);
-    else if (text !== null) result = grounded(text, facts, asOfSeq);
+    else if (text !== null) result = grounded(text, sheet, asOfSeq);
     else {
-      const fallback = answerFromFacts(question, facts);
-      result = fallback === null ? refusal(asOfSeq) : grounded(fallback, facts, asOfSeq);
+      const fallback = sheet.fromFacts(question);
+      result = fallback === null ? refusal(asOfSeq) : grounded(fallback, sheet, asOfSeq);
     }
-    logger.info({ match_id: matchId, outcome, refused: result.refused, as_of_seq: asOfSeq }, 'ask'); // never the question text
+    logger.info({ scope, outcome, refused: result.refused, as_of_seq: asOfSeq }, 'ask'); // never the question text
 
     // A failed LLM call is not cached, so the next fan gets a fresh try once the provider is back
     if (outcome !== 'llm_failed') {
@@ -101,7 +115,7 @@ export function createAsker(deps: { llm?: Pick<LlmClient, 'configured' | 'comple
     return result;
   }
 
-  return { ask, get cacheSize() { return cache.size; } };
+  return { ask, askOver, get cacheSize() { return cache.size; } };
 }
 
 export const asker = createAsker();
