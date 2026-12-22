@@ -65,7 +65,7 @@ Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]*
 | LIVE | Matches page and live match centre (score, over, feed, connection status) | 🟨 Built and tested, goes live on the next Vercel deploy |
 | M4 | Over predictions, locking, scoring, live leaderboard | 🟨 API and browser screens built and tested (login, Predict and Board tabs, live standings). Goes live on the next deploy |
 | M5 | Fan chat, 5 msgs/10 s rate limit, AI moderation (422) | 🟨 API and Chat tab built and tested (limit with countdown, word-list plus optional LLM moderation, live broadcast, history, 48 h pruning). Goes live on the next deploy |
-| M6 | AI commentary per ball + grounded "Ask the match" | 🟨 API built and tested: per-ball commentary (LLM when the budget allows, template otherwise, sent as its own `commentary` WebSocket message) and `POST /api/matches/:id/ask` (facts computed in code, number guard, fixed refusal, 20-question golden set). Ask tab and commentary in the feed come next |
+| M6 | AI commentary per ball + grounded "Ask the match" | 🟨 API, Ask tab and feed commentary built and tested: per-ball commentary (LLM when the budget allows, template otherwise, shown in the feed with an AI mark) and Ask the match (facts computed in code, number guard, fixed refusal, 20-question golden set, fact chips). Never run against a real LLM key yet. Innings summary (G2) still to do |
 | M7 | Responsive, accessible UI with loading/empty/error states | ⬜ Planned |
 | SIM | Always-live `demo` match + admin simulate | 🟨 Built and tested, goes live on the next Render deploy |
 | G1 | Redis pub/sub hub across 2 instances | ⬜ Optional |

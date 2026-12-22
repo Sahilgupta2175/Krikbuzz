@@ -59,11 +59,12 @@ describe('accessibility (M7)', () => {
     expect(await violationsIn(container)).toEqual([]);
   });
 
-  it.each(['predict', 'chat', 'board'])('the %s tab has no axe violations, logged in and logged out', async (tab) => {
+  it.each(['predict', 'chat', 'ask', 'board'])('the %s tab has no axe violations, logged in and logged out', async (tab) => {
     const routes = {
       '/api/matches/demo': () => ({ match: detail() }),
       '/api/matches/demo/balls': () => ({ balls: [] }),
       '/api/matches/demo/chat': () => ({ messages: [{ id: 1, match_id: 'demo', user: { id: 'u-1', name: 'Priya' }, text: 'What a shot!', created_at: '2026-12-23T10:00:00.000Z' }] }),
+      '/api/matches/demo/ask': () => ({ answer: 'Mumbai are scoring at 8.76 an over.', refused: false, facts_used: [{ key: 'run_rate', label: 'Run rate', value: '8.76' }], as_of_seq: 3 }),
       '/api/matches/demo/leaderboard': () => ({ match_id: 'demo', leaderboard: [{ rank: 1, user_id: 'u-1', name: 'Priya', points: 13, predictions: 2, exact: 1 }], me: { rank: 1, points: 13 } }),
       '/api/matches/demo/predictions/me': () => ({ total_points: 13, predictions: [{ id: 1, match_id: 'demo', innings: 1, over: 0, bucket: '6-10', actual_runs: 9, points: 10, status: 'scored', created_at: '2026-12-23T10:00:00.000Z' }] }),
       '/api/health': () => ({ status: 'ok' }),
@@ -75,7 +76,7 @@ describe('accessibility (M7)', () => {
       const { container, unmount } = renderAt(`/match/demo?tab=${tab}`);
       await goLive();
       await screen.findByRole('tabpanel');
-      await screen.findByText(/Predict over|Leaderboard|What a shot/);
+      await screen.findByText(/Predict over|Leaderboard|What a shot|Ask about this match/);
       expect(await violationsIn(container)).toEqual([]);
       unmount();
     }

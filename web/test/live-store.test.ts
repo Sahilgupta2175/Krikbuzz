@@ -78,3 +78,26 @@ describe('live match store', () => {
     expect(store()).toMatchObject({ conn: 'failed', failure: 'nope' });
   });
 });
+
+describe('commentary arrives after the ball', () => {
+  it('attaches the line to its ball', () => {
+    store().applyBall(makeBall(1));
+    store().applyBall(makeBall(2));
+    store().applyCommentary(2, 'Lovely shot.', 'llm');
+    expect(store().balls.map((b) => b.commentary)).toEqual([null, 'Lovely shot.']);
+    expect(store().balls[1]?.commentary_source).toBe('llm');
+  });
+  it('ignores a ball it does not have, and a ball that already has its line', () => {
+    store().applyBall(makeBall(1, { commentary: 'First line.', commentary_source: 'template' }));
+    store().applyCommentary(1, 'Second line.', 'llm');
+    store().applyCommentary(9, 'Nobody home.', 'llm');
+    expect(store().balls).toHaveLength(1);
+    expect(store().balls[0]?.commentary).toBe('First line.');
+  });
+  it('does not touch the last seq or the announcement', () => {
+    store().applyBall(makeBall(1));
+    const before = { lastSeq: store().lastSeq, announcement: store().announcement };
+    store().applyCommentary(1, 'Line.', 'template');
+    expect({ lastSeq: store().lastSeq, announcement: store().announcement }).toEqual(before);
+  });
+});
