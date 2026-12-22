@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "load-test": "tsx scripts/ws-load-test.ts"
+    "load-test": "tsx scripts/ws-load-test.ts",
+    "live-check": "tsx scripts/live-check.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
