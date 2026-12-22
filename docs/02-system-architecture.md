@@ -140,7 +140,7 @@ flowchart TB
     LS[Zustand liveMatch store<br/>balls by seq, score, lastSeq, conn state]
     LC[LiveClient ws.ts<br/>connect · since · backoff · dedupe · gap-fill]
     UI[Feature components<br/>Scoreboard · Feed · Predict · Leaderboard · Chat · Ask · Admin]
-    SW[Service worker<br/>vite-plugin-pwa]
+    SW[Service worker<br/>hand-written]
     IDB[(localStorage<br/>token, lastSeq, last scorecard)]
   end
   API[(API)]

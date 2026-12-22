@@ -13,8 +13,8 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | Layer | Choice | Tag |
 |---|---|---|
 | Language | **TypeScript** (frontend and backend) | [REC] |
-| Frontend | **React 19 + Vite**, React Router, TanStack Query, Zustand, **Tailwind CSS v4**, **shadcn/ui** (Radix), lucide icons | [PDF] React/Vite + [REC] |
-| PWA | `vite-plugin-pwa` (Workbox) | [REC] for B2 |
+| Frontend | **React 19 + Vite**, React Router, TanStack Query, Zustand, **Tailwind CSS v4** | [PDF] React/Vite + [REC] |
+| PWA | Hand-written service worker | [REC] for B2 |
 | Backend | **Node.js 24 LTS + Express 5 + `ws`**, one long-running process | [PDF] |
 | Validation | **zod** (request bodies, env vars, LLM JSON) | [REC] |
 | Database | **PostgreSQL** on **Supabase free**, accessed with **`pg`** + plain SQL migrations | [PDF] Postgres + [REC] |
@@ -39,9 +39,8 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **TanStack Query** | REST caching, retries, **loading/error states** for M7 | SWR, hand-rolled `useEffect` | Built-in `isPending`/`isError` map directly onto our state matrix. Mutation states for predict/chat. |
 | **Zustand** | Live match store (balls by seq, score, connection state) updated ~1/s from WS | Context + useReducer, Redux Toolkit | ~1 KB, selector subscriptions avoid re-rendering the whole tree every ball |
 | **Tailwind CSS v4** | Fast, consistent styling from tokens | CSS Modules, styled-components | `@theme` maps our design tokens to utilities. No runtime CSS-in-JS cost. |
-| **shadcn/ui (Radix)** | Accessible primitives: Tabs, Dialog, Toast, Tooltip | MUI, Chakra, Headless UI | Copy-in components = no heavy dependency. Radix handles focus traps and roving tabindex (M7). Fully themeable. |
-| **lucide-react** | Icons | Heroicons | Tree-shakeable, consistent stroke style |
-| **@fontsource** (Barlow Condensed, Geist) | Self-hosted fonts | Google Fonts CDN | Offline PWA, no third-party request, no layout shift |
+| **Native HTML controls** | Buttons, inputs, tables, `details`, ARIA tabs written once | shadcn/ui (Radix), MUI, Headless UI | **Changed from the first plan:** the only composite widget needed is one set of tabs, about 60 lines. No component library to ship or theme. |
+| **@fontsource** (Fraunces, DM Sans) | Self-hosted fonts | Google Fonts CDN | Offline PWA, no third-party request, no layout shift |
 | **Hand-written service worker** (`web/sw/sw.js`, stamped by a 15-line Vite plugin) | Manifest + service worker (B2) | vite-plugin-pwa | **Changed from the first plan:** the worker is about 60 lines (precache list from the build, network-first pages, cache-first static files, never touches the API), has no dependency to keep in step with Vite, and is unit-tested by running the real file against a fake worker scope |
 | **Web Speech API** (browser) | Voice Ask (B3) | Whisper API | Zero cost, zero backend. Chrome/Edge support SpeechRecognition. Hidden where unsupported. |
 
@@ -123,7 +122,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | Live stream (balls, score, commentary map, connection, lastSeq) | Zustand `liveMatch` store | High-frequency updates with selector-level re-renders |
 | Auth (token, user) | Zustand `auth` store persisted to localStorage | Contract-mandated bearer token |
 | UI (active tab) | URL search param | Shareable, back-button friendly |
-| Offline scorecard | localStorage snapshot (last score + last 12 balls) | B2. Small and synchronous. |
+| Offline scorecard | localStorage snapshot (last score + up to 300 balls, both innings) | B2. Small and synchronous. |
 | Server in-memory | Hub subscriptions, per-match score cache, chat rate-limit windows, moderation LRU, LLM budget | Rebuilt on boot from DB where needed |
 
 ---
