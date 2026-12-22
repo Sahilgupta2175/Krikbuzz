@@ -97,6 +97,7 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
   const [away, setAway] = useState(false);
   const [seenId, setSeenId] = useState(0);
   const lastId = messages.at(-1)?.id ?? 0;
+  useEffect(() => useChat.getState().markSeen(), [lastId]);
   const lastIsMine = messages.at(-1)?.user.id === user?.id;
   const unseen = away ? messages.filter((m) => m.id > seenId).length : 0;
 

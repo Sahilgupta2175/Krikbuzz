@@ -182,6 +182,7 @@ Both families are open source (SIL OFL) and self-hosted, so there is no font req
 | Secondary text | 13 px | 13 to 14 px |
 | Kicker (small capitals, tracking 0.11em) | 12 px | 12 px |
 | Runs above a bar, the narrowest phones | 11 px, the smallest text in the app | 14 px |
+| Count of new chat messages | 11 px | 11 px |
 
 - `headline` = Fraunces 700, line height 1.15, tracking -0.035em.
 - Every number that can change uses `tabular-nums`, so it does not shake.
@@ -225,7 +226,7 @@ Only `opacity` and `transform` are animated, and each movement answers something
 | Component | What it is |
 |---|---|
 | `Page`, `Wordmark` | Masthead (match name on wide screens, copy score, Admin, Log in or Log out), the column, the footer |
-| `TabList`, `TabPanel` | The sections |
+| `TabList`, `TabPanel` | The sections, and the count of new messages on the Chat name |
 | `ScoreHero` | Connection word, innings, batting team, score, overs, the other side |
 | `ChaseStrip` | The one green block: what is needed, run rate, required rate. On the other sections it also carries the score and stays at the top |
 | `AtTheCrease` | Batters, bowler, and the over in progress |
@@ -282,7 +283,7 @@ The page keeps at most 600 balls, 200 chat messages and 30 answers, so it can st
 | `commentary` | That ball's line swaps from the description to the commentary, with an "AI" mark if a model wrote it |
 | `replay_complete` | Loading ends and the word becomes "Live". After a reconnect: "Caught up 12 balls" for 4 s |
 | `leaderboard` | The board and your own predictions are read again. New points: "Over 17: 9 runs. You scored +10" for 6 s, on any section |
-| `chat` | Added to the chat |
+| `chat` | Added to the chat. On another section, the Chat name shows how many are new: 1 to 9, then "9+" |
 | `innings_summary` | The match is read again and the innings report appears |
 | `innings_start` | Nothing by itself: the first ball of a new innings makes the page read the match again |
 | `error` | An unknown match: "This match does not exist." |
@@ -441,6 +442,7 @@ It is added up in the browser from the recorded balls, with the same rules as th
 |---|---|
 | List | Oldest to newest, history of 50. A message is a name, a time and plain text, **never HTML**. Yours has a darker rule and "(you)" |
 | Scrolling | Follows new messages only if you are at the bottom. Otherwise "New messages ↓" |
+| New messages | On other sections a small ink number sits on the corner of the Chat name, and no name moves. Screen readers get "Chat 3 new". Your own messages do not count, and opening Chat clears it |
 | Shared over | Shown as "Over 18: 9 runs, 1 wicket", a link that opens that over. Only the reference travels in the message. Each reader's page looks up the figures in the recorded balls, so nobody can post a made-up score that looks official |
 | Box | 280 characters. Too fast: the button counts down "Wait 6s". Blocked by moderation: **the text stays in the box** to be edited |
 | Not logged in | "Log in to chat" in place of the box |
@@ -687,7 +689,7 @@ Overs, player figures, partnerships, the comparison and the headlines are all co
 
 | Gap | Effect | Fix |
 |---|---|---|
-| No sign of new chat messages on other sections | A fan has to open Chat to find out | A count in the section's name |
+| Chat messages sent while a fan was offline | A fan who stays on Chat does not see them until they leave the section and come back. On other sections they are not in the count | Read the chat history again after a reconnect |
 | No test with a real screen reader | axe cannot judge how it sounds | Half an hour with TalkBack or NVDA |
 
 ### 14.2 Ideas we left out
@@ -725,6 +727,7 @@ Run it before the submission and again before the walkthrough. "Live link" means
 | Choose an old over while play goes on | Score and chase keep moving | Passed on the live link |
 | Network off for 10 s, then on | "Back online — catching up…", then "Caught up 5 balls", nothing missing | Passed on the live link: live again about a second after the network returned |
 | Short news arrives | Nothing on the page moves | Passed on the production build, on a phone, a tablet and a wide screen |
+| Someone writes in chat while you are on another section | A number on the Chat name, gone once Chat is open | Passed on the production build at 320, 390, 768 and 1440 px |
 | Chat, Board or Predict gets data it cannot read | Its own message, and the score keeps moving | Passed on the production build |
 | Network off, reload | Saved scorecard with its time, live again by itself | Passed on the live link |
 | Ask about the match and about one over | Facts match the squares | Passed on the live link |

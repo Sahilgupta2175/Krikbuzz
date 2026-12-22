@@ -198,7 +198,7 @@ Computed in the browser from the recorded balls, with the same rules as the API'
 The next over as a paper ticket with three buckets, how this innings' overs have gone so far, and your last predictions. A tap saves at once and cannot be undone. It always follows play, whatever over is being read elsewhere.
 
 ### S5 · Chat
-Newest at the bottom. The list scrolls by itself only if you are at the bottom, otherwise "New messages ↓" appears. Too fast: the button counts down. Blocked: the text stays in the box to be edited.
+On the other sections, a small number on the Chat name says how many messages are new. Newest at the bottom. The list scrolls by itself only if you are at the bottom, otherwise "New messages ↓" appears. Too fast: the button counts down. Blocked: the text stays in the box to be edited.
 
 ### S6 · Ask
 Suggestions, a question of up to 300 characters, answers with the facts used. An AI-phrased answer is marked. A refusal looks like an answer, not like an error.

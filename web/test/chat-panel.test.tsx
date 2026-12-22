@@ -80,7 +80,7 @@ describe('Chat tab (S5)', () => {
     renderAt('/match/demo');
     await goLive();
     await pushChat(msg(5, 'arrived on the Live tab'));
-    await userEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Chat 1 new' }));
     expect(await screen.findByText('arrived on the Live tab')).toBeTruthy();
   });
 
@@ -132,6 +132,45 @@ describe('Chat tab (S5)', () => {
       expect(calls).toBe(1);
       await act(async () => release());
       await waitFor(() => expect(sendButton().textContent).toBe('Send'));
+    });
+  });
+
+  describe('the count on the section name, for a fan on another section', () => {
+    const chatTab = () => screen.getByRole('tab', { name: /^Chat/ });
+    const openLive = async () => {
+      useAuth.getState().setSession('tok', aUser);
+      api();
+      renderAt('/match/demo');
+      await goLive(1);
+    };
+
+    it('counts new messages from others once each, and opening Chat clears it', async () => {
+      await openLive();
+      expect(chatTab().textContent).toBe('Chat');
+      await pushChat(msg(1, 'hello'));
+      await pushChat(msg(1, 'hello')); // the same message again
+      await pushChat(msg(2, 'from my phone', { id: aUser.id, name: aUser.name }));
+      await pushChat(msg(3, 'what a catch'));
+      expect(screen.getByRole('tab', { name: 'Chat 2 new' })).toBeTruthy();
+
+      history = [msg(1, 'hello'), msg(3, 'what a catch')];
+      await userEvent.click(chatTab());
+      expect(chatTab().textContent).toBe('Chat');
+      await pushChat(msg(4, 'read as it arrives'));
+      expect(chatTab().textContent).toBe('Chat');
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Live' }));
+      expect(chatTab().textContent).toBe('Chat'); // everything above was seen
+      await pushChat(msg(5, 'and another'));
+      expect(screen.getByRole('tab', { name: 'Chat 1 new' })).toBeTruthy();
+    });
+
+    it('stops counting at 9+', async () => {
+      await openLive();
+      for (let id = 1; id <= 9; id++) await pushChat(msg(id, 'x'));
+      expect(screen.getByRole('tab', { name: 'Chat 9 new' })).toBeTruthy();
+      await pushChat(msg(10, 'x'));
+      expect(screen.getByRole('tab', { name: 'Chat 9+ new' })).toBeTruthy();
     });
   });
 
