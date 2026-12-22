@@ -43,6 +43,12 @@ export function useLiveFeed(matchId: string, since: number): void {
         }
       },
       onReady: store.markReady,
+      // The server pushed new standings after an over was scored: refresh the board and my own points
+      onMessage: (msg) => {
+        if (msg.type !== 'leaderboard') return;
+        void queryClient.invalidateQueries({ queryKey: ['leaderboard', matchId] });
+        void queryClient.invalidateQueries({ queryKey: ['mine', matchId] });
+      },
       onCaughtUp: (count) => {
         store.setNotice(`Caught up ${count} ball${count === 1 ? '' : 's'}`);
         clearTimeout(noticeTimer);
