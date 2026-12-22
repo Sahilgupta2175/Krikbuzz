@@ -66,3 +66,24 @@ export type ServerMessage =
   | { type: 'replay_complete'; match_id: string; last_seq: number }
   | { type: 'error'; code: string; message: string }
   | { type: string; [key: string]: unknown };
+
+export type User = { id: string; email: string; name: string; role: 'fan' | 'admin'; created_at: string };
+export type AuthResponse = { token: string; user: User };
+
+export type Bucket = '0-5' | '6-10' | '11+';
+
+export type Prediction = {
+  id: number;
+  match_id: string;
+  innings: number;
+  /** 0-based, like the ball labels */
+  over: number;
+  bucket: Bucket;
+  actual_runs: number | null;
+  points: number | null;
+  status: 'open' | 'scored' | 'void';
+  created_at: string;
+};
+
+export type LeaderboardRow = { rank: number; user_id: string; name: string; points: number; predictions: number; exact: number };
+export type LeaderboardResponse = { match_id: string; leaderboard: LeaderboardRow[]; me?: { rank: number; points: number } };

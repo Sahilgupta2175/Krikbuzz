@@ -1,4 +1,6 @@
 // The single HTTP gateway (docs/08 section 4.3): components never call fetch directly.
+import { useAuth } from '../stores/auth';
+
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8080').replace(/\/$/, '');
 
 // The WebSocket lives on the same host as the API unless VITE_WS_URL says otherwise
@@ -10,20 +12,40 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: string,
     message: string,
+    /** Per-field problems of a 400 VALIDATION_ERROR: [{ field, message }] */
+    public readonly details: { field: string; message: string }[] = [],
   ) {
     super(message);
   }
 }
 
-// Every API error uses one envelope (docs/06 section 3): { error: { code, message } }
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { signal, headers: { Accept: 'application/json' } });
+type ErrorBody = { error?: { code?: string; message?: string; details?: { field: string; message: string }[] } } | null;
+
+// Every API error uses one envelope (docs/06 section 3): { error: { code, message } }.
+// The login token, when there is one, is attached to every request. A 401 on such a request means the
+// token has expired or been rejected, so the fan is logged out instead of being stuck with a dead session.
+async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const token = useAuth.getState().token;
+  const res = await fetch(`${API_URL}${path}`, {
+    method,
+    signal,
+    headers: {
+      Accept: 'application/json',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-    throw new ApiError(res.status, body?.error?.code ?? 'HTTP_ERROR', body?.error?.message ?? `Request failed (${res.status})`);
+    const err = (await res.json().catch(() => null)) as ErrorBody;
+    if (res.status === 401 && token) useAuth.getState().logout();
+    throw new ApiError(res.status, err?.error?.code ?? 'HTTP_ERROR', err?.error?.message ?? `Request failed (${res.status})`, err?.error?.details);
   }
   return (await res.json()) as T;
 }
+
+export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal);
+export const apiPost = <T>(path: string, body: unknown) => request<T>('POST', path, body);
 
 /** Round-trip time to the API in milliseconds, measured with the cheap liveness endpoint (no database call) */
 export async function measurePing(): Promise<number> {
