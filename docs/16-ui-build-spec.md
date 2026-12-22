@@ -272,7 +272,7 @@ An over with more than eight deliveries wraps onto two lines.
 2. The WebSocket opens from the last ball it already has. If the REST request fails or takes over 5 s, the socket replays the history instead.
 3. If the socket drops, it reconnects from the last ball seen after 0.5, 1, 2, then 5 s. The missed balls are replayed in order and drawn in one go. When the browser says it is offline, the socket is given up at once, because Chrome can keep it open and never report a close.
 4. Chat is not replayed by the server, so once the page is live again it reads the chat history. On Chat the missed messages join the list. On another section, those sent after the last ball before the outage join the count.
-4. If a ball number is ever skipped, the hole is filled over REST before anything newer is shown.
+5. If a ball number is ever skipped, the hole is filled over REST before anything newer is shown.
 
 The page keeps at most 600 balls, 200 chat messages and 30 answers, so it can stay open all day.
 
@@ -727,7 +727,7 @@ Run it before the submission and again before the walkthrough. "Live link" means
 | Choose an old over while play goes on | Score and chase keep moving | Passed on the live link |
 | Network off for 10 s, then on | "Back online — catching up…", then "Caught up 5 balls", nothing missing | Passed on the live link: live again about a second after the network returned |
 | Short news arrives | Nothing on the page moves | Passed on the production build, on a phone, a tablet and a wide screen |
-| Someone writes in chat while your network is off | In the list, or in the count on another section, as soon as you are live again | Passed on the production build |
+| Someone writes in chat while your network is off | In the list, or in the count on another section, as soon as you are live again | Passed on the production build with a second fan. On the live link with a pretend message only: **a real one needs a login** |
 | Someone writes in chat while you are on another section | A number on the Chat name, gone once Chat is open | Passed on the production build at 320, 390, 768 and 1440 px |
 | Chat, Board or Predict gets data it cannot read | Its own message, and the score keeps moving | Passed on the production build |
 | Network off, reload | Saved scorecard with its time, live again by itself | Passed on the live link |
