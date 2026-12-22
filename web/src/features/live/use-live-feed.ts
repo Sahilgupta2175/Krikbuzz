@@ -2,8 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { apiGet, measurePing, wsUrl } from '../../lib/api';
 import { LiveClient } from '../../lib/live-client';
+import { useChat } from '../../stores/chat';
 import { useLiveMatch } from '../../stores/live-match';
-import type { Ball, MatchDetail } from '../../types/api';
+import type { Ball, ChatMessage, MatchDetail } from '../../types/api';
 
 const PING_EVERY_MS = 20_000;
 const NOTICE_MS = 4000;
@@ -15,6 +16,7 @@ export function useLiveFeed(matchId: string, since: number): void {
   useEffect(() => {
     const store = useLiveMatch.getState();
     store.reset(matchId, since);
+    useChat.getState().reset(matchId);
 
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
     const ping = () => {
@@ -45,6 +47,7 @@ export function useLiveFeed(matchId: string, since: number): void {
       onReady: store.markReady,
       // The server pushed new standings after an over was scored: refresh the board and my own points
       onMessage: (msg) => {
+        if (msg.type === 'chat') return useChat.getState().add(msg.message as ChatMessage);
         if (msg.type !== 'leaderboard') return;
         void queryClient.invalidateQueries({ queryKey: ['leaderboard', matchId] });
         void queryClient.invalidateQueries({ queryKey: ['mine', matchId] });

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiGet } from './api';
 import { useAuth } from '../stores/auth';
-import type { LeaderboardResponse, MatchDetail, MatchSummary, Prediction } from '../types/api';
+import type { ChatMessage, LeaderboardResponse, MatchDetail, MatchSummary, Prediction } from '../types/api';
 
 // Match list. Re-fetched every few seconds so the cards on the home page stay roughly live.
 export const useMatches = () =>
@@ -39,3 +39,13 @@ export const useMyPredictions = (matchId: string) => {
     refetchInterval: 5000, // an over is only about 15 seconds long, so keep the "scored" state close behind it
   });
 };
+
+// The latest messages, loaded once per match. After that new ones arrive over the WebSocket.
+export const useChatHistory = (matchId: string) =>
+  useQuery({
+    queryKey: ['chat', matchId],
+    queryFn: ({ signal }) => apiGet<{ messages: ChatMessage[] }>(`/api/matches/${encodeURIComponent(matchId)}/chat?limit=50`, signal).then((r) => r.messages),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    gcTime: 0, // leaving the tab forgets it, so coming back loads fresh history and fills any gap
+  });
