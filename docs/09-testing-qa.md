@@ -238,7 +238,7 @@ See the checklist in [07 §10](07-security-privacy.md#10-security-testing-checkl
 - [x] Offline PWA scorecard works (bonus): unit tests for the snapshot, the worker and the offline UI; also checked in real Chrome with the API and web servers stopped, and with browser offline emulation
 - [ ] `gitleaks git --log-opts="--all"` clean. No `.env` ever committed.
 - [ ] README: setup, `.env.example`, test logins, feature status, AI usage log
-- [ ] ARCHITECTURE.md: diagram, data model, trade-offs
+- [x] ARCHITECTURE.md: diagram, data model, trade-offs
 - [ ] Commits on each of Dec 21–27
 - [ ] Repo public. Created after Dec 21 00:00.
 - [ ] Submission text ≤ 600 chars matches what was built

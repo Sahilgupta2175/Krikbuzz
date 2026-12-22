@@ -136,4 +136,4 @@ The brief scores "AI judgment", so this log records where AI helped and how its 
 - Public repo, created after Dec 21 00:00, **commits every day Dec 21–27**.
 - **No secrets** in the repo or its history (`.env` is git-ignored, gitleaks runs in CI).
 - Required endpoints and names kept **exactly** ([API doc](docs/06-api-design.md)).
-- `ARCHITECTURE.md` (diagram, data model, trade-offs) is produced from docs 02 and 05 before submission.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md): the system as built (diagrams, data model, trade-offs, known issues).
