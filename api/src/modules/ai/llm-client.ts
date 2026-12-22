@@ -1,0 +1,107 @@
+// A small gateway to OpenAI-compatible chat endpoints (Groq primary, Gemini fallback; docs/12 section 2).
+// Called only from the server, so the keys never reach a browser. Every call has a hard timeout and
+// returns null on any failure: callers always have a deterministic fallback and never wait on the LLM.
+import { env } from '../../config/env.js';
+import { logger } from '../../lib/logger.js';
+
+export type Provider = { name: string; baseUrl: string; apiKey: string; model: string };
+
+export type CompleteOptions = {
+  /** For logs only: "moderation", "commentary"... Never the prompt itself, which may hold fans' text. */
+  purpose: string;
+  system: string;
+  user: string;
+  maxTokens: number;
+  temperature?: number;
+  timeoutMs: number;
+  /** Ask for a JSON object (the caller still validates what comes back) */
+  json?: boolean;
+};
+
+export type LlmClient = {
+  readonly configured: boolean;
+  complete(o: CompleteOptions): Promise<string | null>;
+};
+
+const FAILURES_TO_OPEN = 3;
+const OPEN_FOR_MS = 60_000;
+
+export function createLlmClient(
+  providers: Provider[],
+  deps: { fetchFn?: typeof fetch; now?: () => number } = {},
+): LlmClient {
+  const fetchFn = deps.fetchFn ?? fetch;
+  const now = deps.now ?? Date.now;
+  // Circuit breaker per provider: after 3 failures in a row it is skipped for a minute, so a dead or
+  // rate-limited provider costs nothing instead of a timeout on every message
+  const circuit = new Map<string, { failures: number; openUntil: number }>(providers.map((p) => [p.name, { failures: 0, openUntil: 0 }]));
+
+  async function call(p: Provider, o: CompleteOptions): Promise<string | null> {
+    const state = circuit.get(p.name) as { failures: number; openUntil: number };
+    if (now() < state.openUntil) return null;
+
+    const started = now();
+    let outcome = 'ok';
+    try {
+      const res = await fetchFn(`${p.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.apiKey}` },
+        body: JSON.stringify({
+          model: p.model,
+          messages: [{ role: 'system', content: o.system }, { role: 'user', content: o.user }],
+          max_tokens: o.maxTokens,
+          temperature: o.temperature ?? 0,
+          ...(o.json ? { response_format: { type: 'json_object' } } : {}),
+        }),
+        signal: AbortSignal.timeout(o.timeoutMs),
+      });
+      if (!res.ok) {
+        outcome = String(res.status);
+        if (res.status === 429) {
+          const wait = Number(res.headers.get('retry-after'));
+          state.openUntil = now() + (Number.isFinite(wait) && wait > 0 ? wait * 1000 : OPEN_FOR_MS); // rate limited: stop asking
+        }
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+      const text = body.choices?.[0]?.message?.content;
+      if (typeof text !== 'string' || text.trim() === '') {
+        outcome = 'empty';
+        throw new Error('no content');
+      }
+      state.failures = 0;
+      return text;
+    } catch (err) {
+      if (outcome === 'ok') outcome = (err as Error).name === 'TimeoutError' || (err as Error).name === 'AbortError' ? 'timeout' : 'error';
+      state.failures += 1;
+      if (state.failures >= FAILURES_TO_OPEN) state.openUntil = Math.max(state.openUntil, now() + OPEN_FOR_MS);
+      return null;
+    } finally {
+      logger.info({ purpose: o.purpose, provider: p.name, model: p.model, ms: now() - started, outcome }, 'llm');
+    }
+  }
+
+  return {
+    configured: providers.length > 0,
+    async complete(o) {
+      for (const p of providers) {
+        const text = await call(p, o);
+        if (text !== null) return text;
+      }
+      return null;
+    },
+  };
+}
+
+export function providersFromEnv(): Provider[] {
+  const out: Provider[] = [];
+  if (env.LLM_PRIMARY_BASE_URL && env.LLM_PRIMARY_API_KEY && env.LLM_PRIMARY_MODEL) {
+    out.push({ name: 'primary', baseUrl: env.LLM_PRIMARY_BASE_URL, apiKey: env.LLM_PRIMARY_API_KEY, model: env.LLM_PRIMARY_MODEL });
+  }
+  if (env.LLM_FALLBACK_BASE_URL && env.LLM_FALLBACK_API_KEY && env.LLM_FALLBACK_MODEL) {
+    out.push({ name: 'fallback', baseUrl: env.LLM_FALLBACK_BASE_URL, apiKey: env.LLM_FALLBACK_API_KEY, model: env.LLM_FALLBACK_MODEL });
+  }
+  return out;
+}
+
+export const llm: LlmClient = createLlmClient(providersFromEnv());

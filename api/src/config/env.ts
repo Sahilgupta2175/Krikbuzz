@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 // Validated once at boot. Crash early with a readable message instead of failing later.
 // Each feature branch adds the variables it needs (LLM keys, Redis...).
+// An empty value in .env ("LLM_PRIMARY_API_KEY=") means "not set"
+const optional = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
@@ -21,6 +24,15 @@ const EnvSchema = z.object({
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
   SEED_ADMIN_PASSWORD: z.string().min(8),
   SEED_FAN_PASSWORD: z.string().min(8),
+
+  // OpenAI-compatible LLM endpoints (Groq primary, Gemini fallback). All optional: without them chat moderation
+  // uses the word list alone and the AI features answer from templates (docs/12). Keys never leave the server.
+  LLM_PRIMARY_BASE_URL: optional(z.url()),
+  LLM_PRIMARY_API_KEY: optional(z.string().min(8)),
+  LLM_PRIMARY_MODEL: optional(z.string().min(1)),
+  LLM_FALLBACK_BASE_URL: optional(z.url()),
+  LLM_FALLBACK_API_KEY: optional(z.string().min(8)),
+  LLM_FALLBACK_MODEL: optional(z.string().min(1)),
 
   // The brief needs at least one ball every 3 seconds, so the ceiling is a hard 3000 ms
   SIM_BALL_MIN_MS: z.coerce.number().int().min(100).default(2000),

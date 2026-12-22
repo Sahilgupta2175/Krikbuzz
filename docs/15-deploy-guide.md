@@ -250,7 +250,7 @@ On a branch, in the usual flow, put the real URLs in [README.md](../README.md) (
 | Render | `SEED_ADMIN_PASSWORD`, `SEED_FAN_PASSWORD` | passwords you choose for the public demo logins | **yes** (typed in when creating the Blueprint) |
 | Render | `TRUST_PROXY` | `0` by default. Set `1` (or `2`) if §5 step 7 shows a wrong IP | no |
 | Render | `DATABASE_SSL` | `auto` by default. `no-verify` only if the certificate check fails | no |
-| Render | `LLM_*` | see [14 §3](14-deployment-operations.md#3-environment-variables) | **yes, added with the AI feature** |
+| Render | `LLM_PRIMARY_BASE_URL` / `_API_KEY` / `_MODEL` (and the same three with `LLM_FALLBACK_`) | **Optional.** A Groq (or Gemini) OpenAI-compatible endpoint, key and model name. Without them chat moderation uses the word list only, which still works. Set all three of a pair or none. | **yes** (add in the Render dashboard, not in the repo) |
 | Vercel | `VITE_API_URL` | Render API URL | no (public) |
 | Vercel | `VITE_WS_URL` | `wss://<api-host>/ws` | no (public) |
 

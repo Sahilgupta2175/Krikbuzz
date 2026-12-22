@@ -187,7 +187,9 @@ Request `{ "text": "What a shot!" }`. The text is trimmed, control characters st
 { "message": { "id": 5512, "match_id": "demo", "user": { "id": "7f0c…", "name": "Priya" },
                "text": "What a shot!", "created_at": "2026-12-23T10:16:00.000Z" } }
 ```
-Order of checks: validate (400) → **rate limit 5 per rolling 10 s per user (429 + `Retry-After`)** [PDF] → **moderation (422 `MESSAGE_BLOCKED`)** [PDF] → store → broadcast.
+Order of checks: match exists (404) → validate (400) → **rate limit 5 per rolling 10 s per user (429 + `Retry-After` in whole seconds)** [PDF] → **moderation (422 `MESSAGE_BLOCKED`)** [PDF] → store → broadcast. A message that is blocked by moderation still used the fan's turn; one that fails validation did not. The limit follows the fan across matches. Rejected text is never stored, logged or echoed back.
+
+Moderation: a short word list first (strong profanity incl. Hinglish, threats, links; instant and free), then a cache, then an LLM classifier with a 1.5 s timeout. If the LLM is not configured, slow, down or answers badly, the word list's decision stands and chat keeps working. The text is sent to the LLM provider without any user identity (see [07 §9](07-security-privacy.md#9-user-privacy)).
 
 ### `GET /api/matches/:id/chat?limit=50` [REC]
 `200 { "messages": [ …oldest→newest… ] }`. Public.
@@ -307,7 +309,7 @@ Keep `lastSeq` → reconnect with `since=lastSeq` → backoff 0.5 s, 1 s, 2 s, t
 
 | Scope | Limit | Store | Response |
 |---|---|---|---|
-| Chat send | **5 per rolling 10 s per user** [PDF] (every attempt counts) | in-memory sliding window (Redis with G1) | 429 + `Retry-After` |
+| Chat send | **5 per rolling 10 s per user** [PDF] (only attempts that pass the limiter are counted, so `Retry-After` is exact) | in-memory sliding window (Redis with G1) | 429 + `Retry-After` |
 | Login | 30/min per IP **and** 10/min per IP+email | express-rate-limit | 429 |
 | Signup | 30/min per IP | express-rate-limit | 429 |
 | Ask | 10/min per user, 5/min per IP when anonymous | express-rate-limit | 429 |

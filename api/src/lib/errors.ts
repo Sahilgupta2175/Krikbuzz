@@ -9,6 +9,8 @@ export class AppError extends Error {
     public readonly code: string,
     message: string,
     public readonly details?: unknown,
+    /** Extra response headers, e.g. Retry-After on a 429 */
+    public readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
@@ -22,6 +24,7 @@ type HttpishError = { status?: number; type?: string };
 
 export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
   if (err instanceof AppError) {
+    if (err.headers) res.set(err.headers);
     res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
     return;
   }
