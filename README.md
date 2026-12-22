@@ -49,6 +49,7 @@ flowchart LR
 | 13 | [Cricket Domain & Simulator](docs/13-cricket-domain-simulator.md) | Scoring rules, overs maths, prediction buckets, simulator model, demo loop |
 | 14 | [Deployment & Operations](docs/14-deployment-operations.md) | Topology, env vars, CI/CD, monitoring, incident runbook, uptime to Jan 31 |
 | 15 | [Deploy Guide](docs/15-deploy-guide.md) | **Step-by-step: Supabase, Render, Vercel, verification, troubleshooting** |
+| 16 | [UI Build Spec](docs/16-ui-build-spec.md) | **One doc to build the whole UI from:** every screen and state, realtime events → UI, design tokens, copy deck, what is left, demo checklist, prompts for AI UI tools |
 
 Conventions used in all docs: **[PDF]** = requirement from the brief · **[REC]** = our recommendation · **[ASM]** = assumption to confirm.
 
