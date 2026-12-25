@@ -1,0 +1,408 @@
+diff --git a/web/src/lib/chase.ts b/web/src/lib/chase.ts
+new file mode 100644
+index 0000000..62899d5
+--- /dev/null
++++ b/web/src/lib/chase.ts
+@@ -0,0 +1,59 @@
++// What the score panel says under the score. Rates, target and result are the server's; only the marker
++// "where the other side was at this stage" is read from the stored balls.
++import type { Ball } from '../types/api';
++import { cardOf, inningsOver, runsAfter } from './innings';
++import type { Situation } from './situation';
++import { overTally } from './story';
++import { plural, shortTeam } from './words';
++
++export type First = { batting_team: string; runs: number; wickets: number };
++
++/** The situation in a few words. The team is not named: its name stands right above. */
++export function equation(s: Situation): string {
++  if (s.result) return s.result;
++  if (!s.score || s.score.legal_balls + s.score.runs === 0) return 'Waiting for the first ball';
++  const { runs, target, legal_balls } = s.score;
++  if (inningsOver(s.score, s.oversPerInnings)) {
++    if (target === null) return `${shortTeam(s.bowling)} need ${runs + 1} to win`;
++    return runs >= target ? 'Target reached' : `${plural(target - 1 - runs, 'run')} short`;
++  }
++  if (target !== null) return `Need ${target - runs} from ${plural(s.oversPerInnings * 6 - legal_balls, 'ball')}`;
++  return s.lastOver ? `Last over: ${overTally(s.lastOver)}` : `${plural(legal_balls, 'ball')} bowled`;
++}
++
++/** Who was just out, until the next ball. `innings`: that innings from its first ball. */
++export function outWords(innings: Ball[], oversPerInnings: number): string | null {
++  const last = innings.at(-1);
++  if (!last?.wicket || inningsOver(last.score, oversPerInnings)) return null;
++  const b = cardOf(innings).batters.find((x) => x.name === last.batter);
++  return b ? `Out: ${b.name}, ${b.runs} from ${plural(b.balls, 'ball')}` : null;
++}
++
++/** The bar: how much is done, and where the other side was. Shares run from 0 to 1. */
++export function progress(s: Situation, theirs: number | null): { share: number; marker: number | null; label: string } {
++  const all = s.oversPerInnings * 6;
++  if (!s.score) return { share: 0, marker: null, label: 'Not started' };
++  const { runs, target, legal_balls, overs } = s.score;
++  if (target === null) return { share: legal_balls / all, marker: null, label: `${overs} of ${s.oversPerInnings} overs bowled` };
++  return { share: Math.min(1, runs / target), marker: theirs === null ? null : Math.min(1, theirs / target), label: `${runs} of the ${target} needed` };
++}
++
++/** The runs the first innings had at this stage. null: it is not here from its first ball, so nothing is claimed. */
++export const atThisStage = (first: Ball[] | null, legal: number) => (first === null || first.length === 0 ? null : runsAfter(first, legal));
++
++export function verdict(mine: number, theirs: number, other: string): string {
++  const d = mine - theirs;
++  return d === 0 ? `Level with ${other}` : `${plural(Math.abs(d), 'run')} ${d > 0 ? 'ahead of' : 'behind'} ${other}`;
++}
++
++/** One or two short lines under the bar */
++export function paceLines(s: Situation, first: First | undefined, theirs: number | null): string[] {
++  if (!s.score) return [];
++  const { score } = s;
++  const made = first && `${shortTeam(first.batting_team)} made ${first.runs}/${first.wickets}.`;
++  if (inningsOver(score, s.oversPerInnings) || score.legal_balls === 0) return made ? [made] : [];
++  const rate = `Scoring at ${score.run_rate.toFixed(2)} an over`;
++  if (!first) return [`${rate}. ${shortTeam(s.bowling)} bat next.`];
++  const lead = theirs === null ? made : `${verdict(score.runs, theirs, shortTeam(first.batting_team))} at this stage`;
++  return [lead as string, score.required_run_rate === null ? rate : `${rate}, need ${score.required_run_rate.toFixed(2)}`];
++}
+diff --git a/web/src/lib/chat-lines.ts b/web/src/lib/chat-lines.ts
+new file mode 100644
+index 0000000..6213e88
+--- /dev/null
++++ b/web/src/lib/chat-lines.ts
+@@ -0,0 +1,30 @@
++// Chat messages with the match between them, so an old message still makes sense.
++import type { Ball, ChatMessage } from '../types/api';
++import { oversOf } from './innings';
++import { BIG_OVER } from './moments';
++
++export type ChatLine = { kind: 'message'; id: string; message: ChatMessage } | { kind: 'match'; id: string; text: string; ball?: Ball };
++
++export function withMatch(messages: ChatMessage[], balls: Ball[], oversPerInnings: number): ChatLine[] {
++  const from = messages[0]?.created_at;
++  if (from === undefined) return [];
++  const since = Date.parse(from);
++  const events: { at: number; line: ChatLine }[] = [];
++  balls.forEach((b, i) => {
++    const at = Date.parse(b.created_at);
++    if (at < since) return;
++    const add = (kind: string, text: string, ball?: Ball) => events.push({ at, line: { kind: 'match', id: `${b.seq}-${kind}`, text, ball } });
++    if (i > 0 && balls[i - 1]?.innings !== b.innings) add('innings', 'New innings');
++    if (b.wicket) add('wicket', `${b.batter} out, ${b.score.runs}/${b.score.wickets}`, b);
++  });
++  for (const innings of new Set(balls.map((b) => b.innings))) {
++    for (const o of oversOf(balls, innings, oversPerInnings)) {
++      const last = o.balls.at(-1) as Ball;
++      const at = Date.parse(last.created_at);
++      if (o.complete && o.runs >= BIG_OVER && at >= since) events.push({ at, line: { kind: 'match', id: `${last.seq}-over`, text: `Over ${o.over + 1}, ${o.runs} runs` } });
++    }
++  }
++  const all = [...events, ...messages.map((m) => ({ at: Date.parse(m.created_at), line: { kind: 'message', id: `m${m.id}`, message: m } as ChatLine }))].sort((a, b) => a.at - b.at);
++  // Two dividers without a message between them become one, the latest
++  return all.filter((e, i) => e.line.kind === 'message' || all[i + 1]?.line.kind !== 'match').map((e) => e.line);
++}
+diff --git a/web/src/lib/moments.ts b/web/src/lib/moments.ts
+new file mode 100644
+index 0000000..c8233b0
+--- /dev/null
++++ b/web/src/lib/moments.ts
+@@ -0,0 +1,58 @@
++// Key moments, found by rule and never by opinion: a fan can check each one in the ball marks.
++import type { Ball } from '../types/api';
++import { cardOf, oversOf, runsAfter } from './innings';
++import { shortTeam } from './words';
++
++export const BIG_OVER = 15;
++export type Moment = {
++  key: string;
++  /** 0-based, to open it in the chart */
++  over: number;
++  /** The delivery, or undefined when the whole over is the moment */
++  ball?: Ball;
++  /** Runs of the over, for a moment that is a whole over */
++  runs?: number;
++  fact: string;
++  rest: string;
++};
++
++/** Newest first. `mine` is one innings; `first` is the innings being chased, when it is here from its first ball. */
++export function moments(mine: Ball[], oversPerInnings: number, first: Ball[] = [], team = ''): Moment[] {
++  const out: { at: number; moment: Moment }[] = [];
++  const innings = mine[0]?.innings;
++  if (innings === undefined) return [];
++  const before = new Map<string, number>();
++
++  mine.forEach((b, i) => {
++    const had = before.get(b.batter) ?? 0;
++    const has = had + b.runs_bat;
++    before.set(b.batter, has);
++    const score = `${b.score.runs}/${b.score.wickets}`;
++    const add = (kind: string, fact: string, rest: string) => out.push({ at: b.seq, moment: { key: `${b.seq}-${kind}`, over: b.over, ball: b, fact, rest } });
++    if (b.runs_bat === 6) add('six', `Six by ${b.batter}`, `, ${score}`);
++    for (const mark of [50, 100]) if (had < mark && has >= mark) add(String(mark), `${mark} for ${b.batter}`, `, from ${cardOf(mine.slice(0, i + 1)).batters.find((x) => x.name === b.batter)?.balls} balls`);
++    if (b.wicket) add('wicket', `${b.batter} out for ${has}`, `, ${b.dismissal ?? 'out'}, ${score}`);
++    if (b.score.target !== null && b.score.runs >= b.score.target) add('won', 'The target is reached', `, ${score}`);
++  });
++
++  const overs = oversOf(mine, innings, oversPerInnings).filter((o) => o.complete);
++  let swing = { by: 0, over: -1 };
++  for (const o of overs) {
++    const last = o.balls.at(-1) as Ball;
++    const bowler = (o.balls[0] as Ball).bowler;
++    const add = (kind: string, fact: string, rest: string) => out.push({ at: last.seq + 0.5, moment: { key: `${last.seq}-${kind}`, over: o.over, runs: o.runs, fact, rest } });
++    if (o.runs >= BIG_OVER) add('big', `${o.runs} off over ${o.over + 1}`, `, bowled by ${bowler}`);
++    if (o.runs === 0) add('maiden', 'A maiden', `, over ${o.over + 1} by ${bowler}`);
++    if (first.length > 0) {
++      const theirs = runsAfter(first, o.after.legal_balls) - runsAfter(first, o.before.legal_balls);
++      if (Math.abs(o.runs - theirs) > Math.abs(swing.by)) swing = { by: o.runs - theirs, over: o.over };
++    }
++  }
++  const turn = overs.find((o) => o.over === swing.over);
++  if (turn && Math.abs(swing.by) >= 6) {
++    const who = team ? `${shortTeam(team)} ` : '';
++    const last = turn.balls.at(-1) as Ball;
++    out.push({ at: last.seq + 0.6, moment: { key: `${last.seq}-swing`, over: turn.over, runs: turn.runs, fact: 'Biggest swing', rest: `, over ${turn.over + 1}: ${who}${swing.by > 0 ? 'gained' : 'lost'} ${Math.abs(swing.by)} on the other side` } });
++  }
++  return out.sort((a, b) => b.at - a.at).map((e) => e.moment);
++}
+diff --git a/web/src/lib/spoken.ts b/web/src/lib/spoken.ts
+new file mode 100644
+index 0000000..0d53e63
+--- /dev/null
++++ b/web/src/lib/spoken.ts
+@@ -0,0 +1,18 @@
++// What a screen reader is told without asking. Every ball every 2.5 seconds would drown a fan, so only what matters.
++import type { Ball } from '../types/api';
++import { describeBall } from './ball';
++import { plural } from './words';
++
++const need = ({ score: s }: Ball) => (s.target !== null && s.runs < s.target ? `. Need ${s.target - s.runs}` : '');
++export const scoreWords = (b: Ball) => `${b.score.runs} for ${b.score.wickets}, ${b.score.overs} overs${need(b)}`;
++
++/** `level`: the fan's setting. null: nothing new to say. */
++export function spoken(prev: Ball | undefined, b: Ball, level: 'key' | 'overs' | 'off'): string | null {
++  if (level === 'off') return null;
++  if (level === 'key') {
++    if (b.wicket) return `${describeBall(b)}. ${scoreWords(b)}`;
++    if (prev && prev.innings !== b.innings) return `New innings. ${b.score.target === null ? '' : `${plural(b.score.target, 'run')} to win. `}${scoreWords(b)}`;
++  }
++  if (b.legal && b.ball_in_over === 6) return `End of over ${b.over + 1}. ${scoreWords(b)}`;
++  return null;
++}
+diff --git a/web/src/lib/standing.ts b/web/src/lib/standing.ts
+new file mode 100644
+index 0000000..ffbcf7e
+--- /dev/null
++++ b/web/src/lib/standing.ts
+@@ -0,0 +1,29 @@
++import type { LeaderboardResponse } from '../types/api';
++import { plural } from './words';
++
++/** The leaderboard's headline is about the fan. Only the server's points are used, by subtraction. */
++export function standing({ leaderboard, me }: LeaderboardResponse, myId?: string): { title: string; hint: string | null } {
++  const top = leaderboard[0];
++  if (!top) return { title: 'No points yet. Be the first.', hint: null };
++  const i = leaderboard.findIndex((r) => r.user_id === myId);
++  if (i < 0) {
++    const last = leaderboard.at(-1) as typeof top;
++    if (me && myId) return { title: `You are number ${me.rank}`, hint: `${plural(Math.max(1, last.points - me.points + 1), 'point')} off this list.` };
++    return { title: `${top.name} leads with ${plural(top.points, 'point')}`, hint: myId ? 'Predict an over to join in.' : 'Log in to play along.' };
++  }
++  const mine = leaderboard[i] as typeof top;
++  const ahead = leaderboard.slice(0, i).findLast((r) => r.points > mine.points);
++  if (ahead) {
++    const gap = ahead.points - mine.points;
++    return { title: `${plural(gap, 'point')} behind ${ahead.name}`, hint: gap < 10 ? 'One right answer puts you ahead.' : gap === 10 ? 'One right answer puts you level.' : gap < 20 ? 'Two right answers put you ahead.' : null };
++  }
++  const next = leaderboard.find((r) => r !== mine);
++  if (!next) return { title: 'You lead', hint: 'Nobody else has scored yet.' };
++  return next.points === mine.points ? { title: `Level with ${next.name} at the top`, hint: 'One right answer puts you ahead.' } : { title: `You lead by ${plural(mine.points - next.points, 'point')}`, hint: null };
++}
++
++/** Places won (+) or lost (-) since the list before. Fans who were not on it are left out. */
++export function movedPlaces(before: LeaderboardResponse['leaderboard'], now: LeaderboardResponse['leaderboard']): Map<string, number> {
++  const was = new Map(before.map((r) => [r.user_id, r.rank]));
++  return new Map(now.flatMap((r) => (was.has(r.user_id) && was.get(r.user_id) !== r.rank ? [[r.user_id, (was.get(r.user_id) as number) - r.rank] as const] : [])));
++}
+diff --git a/web/src/stores/live-match.ts b/web/src/stores/live-match.ts
+index 19272a4..8b4cec3 100644
+--- a/web/src/stores/live-match.ts
++++ b/web/src/stores/live-match.ts
+@@ -1,7 +1,8 @@
+ import { create } from 'zustand';
+-import { describeBall } from '../lib/ball';
+ import type { ConnState } from '../lib/live-client';
++import { scoreWords, spoken } from '../lib/spoken';
+ import type { Ball } from '../types/api';
++import { useSettings } from './settings';
+ 
+ export type { ConnState };
+ 
+@@ -41,16 +42,6 @@ type LiveState = {
+   fail: (message: string) => void;
+ };
+ 
+-const scoreWords = (b: Ball) => `${b.score.runs} for ${b.score.wickets}, ${b.score.overs} overs`;
+-
+-// Key moments only: announcing every ball every 2.5 seconds would drown a screen-reader user (docs/03 section 11)
+-function announce(prev: Ball | undefined, b: Ball): string | null {
+-  if (b.wicket) return `${describeBall(b)}. ${scoreWords(b)}`;
+-  if (prev && prev.innings !== b.innings) return `New innings. ${scoreWords(b)}`;
+-  if (b.legal && b.ball_in_over === 6) return `End of over ${b.over + 1}. ${scoreWords(b)}`;
+-  return null;
+-}
+-
+ export const useLiveMatch = create<LiveState>((set) => ({
+   matchId: null,
+   balls: [],
+@@ -78,7 +69,7 @@ export const useLiveMatch = create<LiveState>((set) => ({
+       if (!last) return s;
+       const balls = [...s.balls, ...fresh].slice(-MAX_BALLS);
+       const lastBallAt = s.conn === 'live' ? Date.now() : Date.parse(last.created_at);
+-      return { balls, lastSeq: last.seq, announcement: announce(balls.at(-2), last) ?? s.announcement, asOf: Date.now(), lastBallAt };
++      return { balls, lastSeq: last.seq, announcement: spoken(balls.at(-2), last, useSettings.getState().spoken) ?? s.announcement, asOf: Date.now(), lastBallAt };
+     }),
+ 
+   applyCommentary: (seq, text, source) =>
+diff --git a/web/test/moments.test.ts b/web/test/moments.test.ts
+new file mode 100644
+index 0000000..74c6d2b
+--- /dev/null
++++ b/web/test/moments.test.ts
+@@ -0,0 +1,38 @@
++import { describe, expect, it } from 'vitest';
++import { withMatch } from '../src/lib/chat-lines';
++import { moments } from '../src/lib/moments';
++import type { ChatMessage } from '../src/types/api';
++import { bowl } from './innings-data';
++
++const facts = (codes: string, first = '') => moments(bowl(codes, { innings: 2, target: 90 }), 20, first ? bowl(first) : [], 'Mumbai Monsoons').map((m) => m.fact + m.rest);
++
++describe('key moments', () => {
++  it('lists wickets and sixes, newest first, with the score', () => {
++    expect(facts('1 6 0 W 0 1')).toEqual(['A. Rao out for 7, caught, 7/1', 'Six by A. Rao, 7/0']);
++  });
++  it('lists an over of fifteen, a maiden, and fifty with its balls', () => {
++    expect(facts('4 4 4 1 1 1')).toEqual(['15 off over 1, bowled by T. Patkar']);
++    expect(facts('0 0 0 0 0 0')).toEqual(['A maiden, over 1 by T. Patkar']);
++    expect(facts('4 4 4 4 4 4 4 4 4 4 4 4 4')).toContain('50 for A. Rao, from 13 balls');
++  });
++  it('names the over that moved the comparison most, from six runs up', () => {
++    expect(facts('4 4 0 1 1 0', '0 0 1 0 0 0')).toEqual(['Biggest swing, over 1: Mumbai gained 9 on the other side']);
++    expect(facts('1 1 0 1 1 0', '0 0 1 0 0 0')).toEqual([]);
++  });
++  it('is empty before the first ball', () => expect(moments([], 20)).toEqual([]));
++});
++
++describe('chat with the match in it', () => {
++  const at = (s: number) => new Date(Date.UTC(2026, 11, 23, 10, 0, s)).toISOString();
++  const say = (id: number, s: number): ChatMessage => ({ id, match_id: 'demo', user: { id: 'u', name: 'Asha' }, text: `m${id}`, created_at: at(s) });
++  const balls = bowl('W 1 W 6 6 6').map((b, i) => ({ ...b, created_at: at(i * 10) }));
++
++  it('puts wickets and big overs between the messages, and joins neighbours', () => {
++    const lines = withMatch([say(1, 5), say(2, 15), say(3, 55)], balls, 20);
++    expect(lines.map((l) => (l.kind === 'message' ? l.message.text : l.text))).toEqual(['m1', 'm2', 'Over 1, 19 runs', 'm3']);
++  });
++  it('shows nothing from before the first message', () => {
++    expect(withMatch([say(1, 58)], balls, 20)).toHaveLength(1);
++    expect(withMatch([], balls, 20)).toEqual([]);
++  });
++});
+diff --git a/web/test/panel-words.test.ts b/web/test/panel-words.test.ts
+new file mode 100644
+index 0000000..9ffdb83
+--- /dev/null
++++ b/web/test/panel-words.test.ts
+@@ -0,0 +1,44 @@
++import { describe, expect, it } from 'vitest';
++import { atThisStage, equation, outWords, paceLines, progress } from '../src/lib/chase';
++import { oversOf } from '../src/lib/innings';
++import type { Situation } from '../src/lib/situation';
++import { bowl } from './innings-data';
++
++const of = (balls = bowl('1'), more: Partial<Situation> = {}): Situation => {
++  const last = balls.at(-1)!;
++  return { score: last.score, batting: 'Mumbai Monsoons', bowling: 'Delhi Dynamos', oversPerInnings: 20, lastOver: oversOf(balls, last.innings, 20).findLast((o) => o.complete), ...more };
++};
++const first = { batting_team: 'Delhi Dynamos', runs: 40, wickets: 3 };
++
++describe('the words of the score panel', () => {
++  it.each([
++    ['before a ball', of(undefined, { score: null }), 'Waiting for the first ball'],
++    ['in the first over', of(bowl('1 0 4')), '3 balls bowled'],
++    ['in a first innings', of(bowl('1 0 4 W 2 0 1')), 'Last over: 7 runs, 1 wicket'],
++    ['in a chase', of(bowl('1 0 4', { target: 41 })), 'Need 36 from 117 balls'],
++    ['between innings', of(bowl('1 W W W W W W W W W W')), 'Delhi need 2 to win'],
++    ['short of the target', of(bowl('1 W W W W W W W W W W', { target: 41 })), '39 runs short'],
++    ['at the end', of(bowl('6', { target: 5 }), { result: 'Mumbai Monsoons won by 10 wickets' }), 'Mumbai Monsoons won by 10 wickets'],
++  ])('%s', (_name, s, text) => expect(equation(s)).toBe(text));
++
++  it('says who is ahead at the same stage, and the server\'s own rates', () => {
++    const theirs = atThisStage(bowl('1 1 1 6'), 3);
++    const s = of(bowl('1 0 4', { innings: 2, target: 41 }));
++    expect(theirs).toBe(3);
++    expect(paceLines(s, first, theirs)).toEqual(['2 runs ahead of Delhi at this stage', `Scoring at 10.00 an over, need ${s.score!.required_run_rate!.toFixed(2)}`]);
++    expect(progress(s, theirs)).toEqual({ share: 5 / 41, marker: 3 / 41, label: '5 of the 41 needed' });
++  });
++
++  it('names who was just out, until the next ball', () => {
++    expect(outWords(bowl('4 1 W'), 20)).toBe('Out: A. Rao, 5 from 3 balls');
++    expect(outWords(bowl('4 1 W 0'), 20)).toBeNull();
++    expect(outWords(bowl('1 W W W W W W W W W W'), 20)).toBeNull(); // the innings is over: there is more to say
++  });
++
++  it('claims nothing about an innings whose start is missing', () => {
++    const s = of(bowl('1 0 4', { innings: 2, target: 41 }));
++    expect(atThisStage(null, 3)).toBeNull();
++    expect(paceLines(s, first, null)[0]).toBe('Delhi made 40/3.');
++    expect(progress(s, null).marker).toBeNull();
++  });
++});
+diff --git a/web/test/spoken.test.ts b/web/test/spoken.test.ts
+new file mode 100644
+index 0000000..3060f1e
+--- /dev/null
++++ b/web/test/spoken.test.ts
+@@ -0,0 +1,19 @@
++import { expect, it } from 'vitest';
++import { spoken } from '../src/lib/spoken';
++import { bowl } from './innings-data';
++
++const last = (codes: string, target?: number) => {
++  const balls = bowl(codes, { innings: target ? 2 : 1, target });
++  return [balls.at(-2), balls.at(-1)!] as const;
++};
++it('says wickets, ends of overs and new innings, and nothing between them', () => {
++  expect(spoken(...last('1 W'), 'key')).toBe('Wicket! A. Rao is caught. 1 for 1, 0.2 overs');
++  expect(spoken(...last('1 1 1 1 1 1', 40), 'key')).toBe('End of over 1. 6 for 0, 1.0 overs. Need 34');
++  expect(spoken(bowl('1')[0], last('4', 40)[1], 'key')).toBe('New innings. 40 runs to win. 4 for 0, 0.1 overs. Need 36');
++  expect(spoken(...last('1 6'), 'key')).toBeNull();
++});
++it('follows the setting', () => {
++  expect(spoken(...last('1 W'), 'overs')).toBeNull();
++  expect(spoken(...last('1 1 1 1 1 1'), 'overs')).toContain('End of over 1');
++  expect(spoken(...last('1 1 1 1 1 1'), 'off')).toBeNull();
++});
+diff --git a/web/test/standing.test.ts b/web/test/standing.test.ts
+new file mode 100644
+index 0000000..5031b8e
+--- /dev/null
++++ b/web/test/standing.test.ts
+@@ -0,0 +1,19 @@
++import { expect, it } from 'vitest';
++import { movedPlaces, standing } from '../src/lib/standing';
++
++const row = (user_id: string, rank: number, points: number) => ({ user_id, name: user_id, rank, points, predictions: 5, exact: 1 });
++const list = [row('Kavya', 1, 46), row('Kabir', 2, 33), row('me', 3, 23)];
++const say = (leaderboard: typeof list, id?: string, me?: { rank: number; points: number }) => Object.values(standing({ match_id: 'demo', leaderboard, me }, id)).filter(Boolean).join(' | ');
++
++it.each([
++  ['behind by exactly one answer', say(list, 'me'), '10 points behind Kabir | One right answer puts you level.'],
++  ['shared rank: the next one with more points counts', say([row('Kavya', 1, 46), row('Kabir', 2, 40), row('me', 2, 40)], 'me'), '6 points behind Kavya | One right answer puts you ahead.'],
++  ['leading', say(list, 'Kavya'), 'You lead by 13 points'],
++  ['outside the list', say(list, 'x', { rank: 34, points: 11 }), 'You are number 34 | 13 points off this list.'],
++  ['a guest', say(list), 'Kavya leads with 46 points | Log in to play along.'],
++  ['nobody yet', say([]), 'No points yet. Be the first.'],
++])('%s', (_n, got, want) => expect(got).toBe(want));
++
++it('counts the places won and lost since the list before', () => {
++  expect([...movedPlaces(list, [row('me', 1, 50), row('Kavya', 2, 46), row('Kabir', 3, 33), row('new', 4, 3)])]).toEqual([['me', 2], ['Kavya', -1], ['Kabir', -1]]);
++});

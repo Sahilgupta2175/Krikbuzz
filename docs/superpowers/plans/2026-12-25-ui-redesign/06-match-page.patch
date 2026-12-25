@@ -1,0 +1,3617 @@
+diff --git a/web/src/components/AiMark.tsx b/web/src/components/AiMark.tsx
+index ceb0ea3..e103044 100644
+--- a/web/src/components/AiMark.tsx
++++ b/web/src/components/AiMark.tsx
+@@ -1,11 +1,6 @@
+ /** Marks a line the language model wrote. Everything without it comes straight from the recorded balls. */
+-export function AiMark() {
+-  return (
+-    <>
+-      <span className="sr-only"> (AI-written)</span>
+-      <span aria-hidden="true" className="ml-2 inline-block border border-edge px-1 align-[1px] font-sans text-[11px] leading-4 font-bold tracking-normal text-quiet not-italic">
+-        AI
+-      </span>
+-    </>
+-  );
+-}
++export const AiMark = () => (
++  <span className="label soft ml-1 whitespace-nowrap" title="Written by an AI model from the recorded balls">
++    AI<span className="sr-only">-written</span>
++  </span>
++);
+diff --git a/web/src/components/ConnectionStatus.tsx b/web/src/components/ConnectionStatus.tsx
+index fc62540..04b964b 100644
+--- a/web/src/components/ConnectionStatus.tsx
++++ b/web/src/components/ConnectionStatus.tsx
+@@ -1,28 +1,22 @@
+ import type { ConnState } from '../stores/live-match';
+ 
+-const TEXT: Record<ConnState, string> = {
+-  connecting: 'Connecting…',
++export const STATE_WORDS: Record<ConnState, string> = {
++  connecting: 'Connecting',
+   live: 'Live',
+-  catching_up: 'Catching up…',
+-  reconnecting: 'Reconnecting…',
++  catching_up: 'Catching up',
++  reconnecting: 'Reconnecting',
+   offline: 'Offline',
+   failed: "Can't connect",
+ };
+ 
+-// A dot and a word, so the state is never colour alone. The dot is solid only while the numbers really are live.
++// A shape and a word, so the state is never colour alone. The dot is solid only while the numbers really are live.
+ // `paused`: the connection is fine, but nobody is bowling, so "Live" would not be true.
+-export function ConnectionStatus({ state, paused = false, onInk = false }: { state: ConnState; paused?: boolean; onInk?: boolean }) {
+-  const connected = state === 'live';
+-  const live = connected && !paused;
+-  const waiting = !connected && state !== 'offline' && state !== 'failed';
+-  const tone = onInk ? (live ? 'text-paper' : 'text-mist') : live || state === 'failed' ? 'text-red' : 'text-quiet';
++export function ConnectionStatus({ state, paused = false }: { state: ConnState; paused?: boolean }) {
++  const idle = state === 'live' && paused;
+   return (
+-    <p role="status" className={`kicker flex shrink-0 items-center gap-1.5 ${tone}`}>
+-      <span
+-        aria-hidden="true"
+-        className={`size-2 rounded-full ${live ? (onInk ? 'bg-butter' : 'bg-current') : 'border-2 border-current'} ${waiting ? 'animate-wait' : ''}`}
+-      />
+-      <span>{connected && paused ? 'Paused' : TEXT[state]}</span>
++    <p role="status" className={`status shrink-0 ${idle ? 'bars' : state === 'live' ? '' : 'ring'}`}>
++      <i aria-hidden="true" />
++      <span>{idle ? 'Paused' : STATE_WORDS[state]}</span>
+     </p>
+   );
+ }
+diff --git a/web/src/components/Destinations.tsx b/web/src/components/Destinations.tsx
+new file mode 100644
+index 0000000..d34a532
+--- /dev/null
++++ b/web/src/components/Destinations.tsx
+@@ -0,0 +1,41 @@
++import { Icon, type IconName } from './Icon';
++import { moveFocus } from './Segments';
++
++const ALL = [
++  ['live', 'Live'],
++  ['scorecard', 'Scorecard'],
++  ['predict', 'Predict'],
++  ['chat', 'Chat'],
++  ['ask', 'Ask'],
++] as const satisfies readonly (readonly [IconName, string])[];
++export type Destination = (typeof ALL)[number][0];
++
++/** The five places inside a match: a bar under the thumb, from 1024 px words at the top of the right side */
++export function Destinations({ value, newInChat, onChange }: { value: Destination; newInChat: number; onChange: (to: Destination) => void }) {
++  return (
++    <nav aria-label="Match">
++      <div role="tablist" tabIndex={-1} aria-label="Match sections" className="tabs" onKeyDown={(e) => moveFocus(e, (i) => onChange((ALL[i] as (typeof ALL)[number])[0]))}>
++        {ALL.map(([id, label]) => {
++          const count = id === 'chat' && newInChat > 0 ? (newInChat > 9 ? '9+' : String(newInChat)) : null;
++          return (
++            <button
++              key={id}
++              id={`tab-${id}`}
++              type="button"
++              role="tab"
++              aria-label={count ? `${label} ${count} new` : undefined}
++              aria-selected={id === value}
++              aria-controls={`panel-${id}`}
++              tabIndex={id === value ? 0 : -1}
++              onClick={() => onChange(id)}
++            >
++              <Icon name={id} />
++              {label}
++              {count && <span className="count">{count}</span>}
++            </button>
++          );
++        })}
++      </div>
++    </nav>
++  );
++}
+diff --git a/web/src/components/Fineprint.tsx b/web/src/components/Fineprint.tsx
+new file mode 100644
+index 0000000..890e9db
+--- /dev/null
++++ b/web/src/components/Fineprint.tsx
+@@ -0,0 +1,9 @@
++import type { ReactNode } from 'react';
++import { Link } from 'react-router';
++
++/** The line at the foot of every long page. The league is fictional, and the product says so. */
++export const Fineprint = ({ children }: { children?: ReactNode }) => (
++  <footer className="small soft num px-1 py-4">
++    {children} Simulated league: teams and players are fictional. <Link to="/me" className="underline underline-offset-4">Settings</Link>
++  </footer>
++);
+diff --git a/web/src/components/InningsChoice.tsx b/web/src/components/InningsChoice.tsx
+deleted file mode 100644
+index acb28cf..0000000
+--- a/web/src/components/InningsChoice.tsx
++++ /dev/null
+@@ -1,23 +0,0 @@
+-export type InningsOption = { innings: number; label: string };
+-
+-/** Which innings a chart or a scorecard shows */
+-export function InningsChoice({ choices, value, onChange }: { choices: InningsOption[]; value: number; onChange: (innings: number) => void }) {
+-  return (
+-    <div role="group" aria-label="Innings" className="flex w-full flex-wrap gap-x-6">
+-      {choices.map((c) => {
+-        const chosen = c.innings === value;
+-        return (
+-          <button
+-            key={c.innings}
+-            type="button"
+-            aria-pressed={chosen}
+-            onClick={() => onChange(c.innings)}
+-            className={`tap text-sm tabular-nums ${chosen ? 'font-bold text-red underline decoration-2 underline-offset-[6px]' : 'text-quiet hover:text-ink'}`}
+-          >
+-            {c.label}
+-          </button>
+-        );
+-      })}
+-    </div>
+-  );
+-}
+diff --git a/web/src/components/OfflineBanner.tsx b/web/src/components/OfflineBanner.tsx
+index 0c08a4a..bf568b5 100644
+--- a/web/src/components/OfflineBanner.tsx
++++ b/web/src/components/OfflineBanner.tsx
+@@ -12,10 +12,11 @@ type Props = {
+ 
+ // One wording for every "this is not live" moment (docs/03 S9). It always says how old the numbers are.
+ export function OfflineBanner({ state, savedAt, action }: Props) {
+-  const at = savedAt === null ? '' : ` saved at ${formatWhen(savedAt)}`;
+-  if (state === 'back') return <Banner kind="info" action={action}>Back online — catching up…</Banner>;
+-  if (state === 'unreachable') {
+-    return <Banner kind="warning" action={action}>We can&apos;t reach the server — showing scorecard{at || ' from earlier'}.</Banner>;
+-  }
+-  return <Banner kind="warning" action={action}>You&apos;re offline — showing scorecard{at || ' from earlier'}.</Banner>;
++  const at = savedAt === null ? 'from earlier' : `saved at ${formatWhen(savedAt)}`;
++  if (state === 'back') return <Banner kind="info" action={action}>Back online. Catching up.</Banner>;
++  return (
++    <Banner kind="warning" action={action}>
++      {state === 'unreachable' ? "We can't reach the server" : "You're offline"}. Showing the scorecard {at}.
++    </Banner>
++  );
+ }
+diff --git a/web/src/components/Tabs.tsx b/web/src/components/Tabs.tsx
+deleted file mode 100644
+index 840b0b9..0000000
+--- a/web/src/components/Tabs.tsx
++++ /dev/null
+@@ -1,73 +0,0 @@
+-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+-
+-/** `count` is how many new things wait in a section. It hangs over the corner of the name, so the names never move. */
+-export type TabDef = { id: string; label: string; count?: number };
+-
+-// The section line of the programme. Accessible tabs: roving tabindex, arrow keys, Home and End. On a phone it sits
+-// at the bottom within thumb reach; from tablet width up it runs under the masthead, so it never moves.
+-export function TabList({ tabs, value, onChange }: { tabs: TabDef[]; value: string; onChange: (id: string) => void }) {
+-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+-
+-  const onKeyDown = (e: KeyboardEvent) => {
+-    const i = tabs.findIndex((t) => t.id === value);
+-    const move = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+-    if (move === null) return;
+-    e.preventDefault();
+-    const target = tabs[(move + tabs.length) % tabs.length] as TabDef;
+-    onChange(target.id);
+-    refs.current[target.id]?.focus();
+-  };
+-
+-  return (
+-    <div
+-      role="tablist"
+-      aria-label="Match sections"
+-      className="fixed inset-x-0 bottom-0 z-20 flex justify-between border-t-2 border-ink bg-paper px-1 pb-[env(safe-area-inset-bottom)] tab:static tab:justify-start tab:gap-7 tab:border-t-0 tab:border-b tab:border-rule tab:px-0"
+-    >
+-      {tabs.map((t) => {
+-        const selected = t.id === value;
+-        const count = t.count ? (t.count > 9 ? '9+' : String(t.count)) : null;
+-        return (
+-          <button
+-            key={t.id}
+-            ref={(el) => {
+-              refs.current[t.id] = el;
+-            }}
+-            id={`tab-${t.id}`}
+-            role="tab"
+-            type="button"
+-            aria-label={count ? `${t.label} ${count} new` : undefined}
+-            aria-selected={selected}
+-            aria-controls={`panel-${t.id}`}
+-            tabIndex={selected ? 0 : -1}
+-            onClick={() => onChange(t.id)}
+-            onKeyDown={onKeyDown}
+-            className={`relative min-h-14 flex-auto px-1 text-xs outline-offset-[-3px] sm:text-[13px] tab:min-h-12 tab:flex-none tab:px-0 tab:text-[15px] tab:outline-offset-3 ${
+-              selected
+-                ? 'font-bold text-red before:absolute before:inset-x-1.5 before:top-[-2px] before:h-1 before:bg-red tab:before:inset-x-0 tab:before:top-auto tab:before:bottom-[-1px] tab:before:h-[3px]'
+-                : 'text-quiet hover:text-ink'
+-            }`}
+-          >
+-            <span className="relative">
+-              {t.label}
+-              {count && (
+-                <>
+-                  {' '}
+-                  <span className="absolute bottom-full left-full -ml-1.5 min-w-4 bg-ink px-1 text-center text-[11px] leading-4 font-bold text-paper tabular-nums tab:-mb-1 tab:-ml-0.5">{count}</span>
+-                </>
+-              )}
+-            </span>
+-          </button>
+-        );
+-      })}
+-    </div>
+-  );
+-}
+-
+-export function TabPanel({ value, children }: { value: string; children: ReactNode }) {
+-  return (
+-    <div key={value} role="tabpanel" id={`panel-${value}`} aria-labelledby={`tab-${value}`} tabIndex={0} className="animate-fade outline-offset-8">
+-      {children}
+-    </div>
+-  );
+-}
+diff --git a/web/src/components/TopBar.tsx b/web/src/components/TopBar.tsx
+new file mode 100644
+index 0000000..939e879
+--- /dev/null
++++ b/web/src/components/TopBar.tsx
+@@ -0,0 +1,43 @@
++import type { ReactNode } from 'react';
++import { Link, useLocation } from 'react-router';
++import { loginUrl } from '../lib/redirect';
++import { useAuth } from '../stores/auth';
++import { Wordmark } from './Wordmark';
++
++function Account() {
++  const user = useAuth((s) => s.user);
++  const { pathname, search } = useLocation();
++  // On the login and signup pages the form is the way in; a link would loop back to them
++  if (pathname === '/login' || pathname === '/signup') return null;
++  if (!user) {
++    return (
++      <Link to={loginUrl(pathname + search)} className="btn bare">
++        Log in
++      </Link>
++    );
++  }
++  return (
++    <>
++      {user.role === 'admin' && (
++        <Link to="/admin" className="btn bare max-md:hidden">
++          Match control
++        </Link>
++      )}
++      <Link to="/me" className="btn bare">
++        <span className="max-w-32 truncate">{user.name}</span>
++        <span className="sr-only">, your page and settings</span>
++      </Link>
++    </>
++  );
++}
++
++export const TopBar = ({ children, actions, className = '' }: { children?: ReactNode; actions?: ReactNode; className?: string }) => (
++  <header className={`topbar ${className}`}>
++    <Wordmark />
++    {children}
++    <div className="flex min-w-0 items-center">
++      {actions}
++      <Account />
++    </div>
++  </header>
++);
+diff --git a/web/src/components/Wordmark.tsx b/web/src/components/Wordmark.tsx
+index ef6a8ea..9a0feae 100644
+--- a/web/src/components/Wordmark.tsx
++++ b/web/src/components/Wordmark.tsx
+@@ -1,20 +1,17 @@
+ import { Link } from 'react-router';
+ 
+-export function Wordmark() {
+-  return (
+-    <Link
+-      to="/"
+-      aria-label="Krikbuzz Live, all matches"
+-      className="tap shrink-0 gap-1.5 font-display text-[30px] leading-none font-bold tracking-[-0.07em] italic tab:gap-2.5 tab:text-4xl"
+-    >
+-      <svg aria-hidden="true" viewBox="0 0 36 36" className="size-7 tab:size-8.5">
+-        <circle fill="#de4326" cx="18" cy="18" r="17.5" />
+-        <g fill="none" stroke="#fbf6e9" strokeWidth="1.45" transform="rotate(38 18 18)">
+-          <path d="M17 .5Q11 17 17 35.5M21 .8Q15 18 21 35" />
+-          <path d="M13 2Q7 17 13 34M25 2Q19 18 25 34" strokeDasharray="2.4 1.8" />
+-        </g>
+-      </svg>
+-      krikbuzz
+-    </Link>
+-  );
+-}
++const ROWS = [5, 9, 13, 17, 21];
++
++export const Wordmark = () => (
++  <Link to="/" aria-label="Krikbuzz Live, all matches" className="wordmark shrink-0">
++    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
++      <g transform="rotate(17 13 13)" strokeWidth="1.5" strokeLinecap="round">
++        <path d="M13 1a12 12 0 0 0 0 24z" fill="var(--accent)" />
++        <path d="M13 1a12 12 0 0 1 0 24z" fill="var(--sec2)" />
++        <path d={ROWS.map((y) => `M9.4 ${y}h2`).join('')} stroke="var(--on-accent)" />
++        <path d={ROWS.map((y) => `M14.6 ${y}h2`).join('')} stroke="var(--accent)" />
++      </g>
++    </svg>
++    krikbuzz
++  </Link>
++);
+diff --git a/web/src/features/ball/RestingBall.tsx b/web/src/features/ball/RestingBall.tsx
+new file mode 100644
+index 0000000..b94bc04
+--- /dev/null
++++ b/web/src/features/ball/RestingBall.tsx
+@@ -0,0 +1,2 @@
++/** The ball in the score panel. A still picture for now; step 9 lets it roll. Decorative. */
++export const RestingBall = () => <img src="/ball.webp" alt="" className="rest" />;
+diff --git a/web/src/features/board/BoardPanel.tsx b/web/src/features/board/BoardPanel.tsx
+deleted file mode 100644
+index bbd8353..0000000
+--- a/web/src/features/board/BoardPanel.tsx
++++ /dev/null
+@@ -1,89 +0,0 @@
+-import { Banner, RetryButton } from '../../components/Banner';
+-import { EmptyState } from '../../components/EmptyState';
+-import { Skeleton } from '../../components/Skeleton';
+-import { useLeaderboard } from '../../lib/queries';
+-import { useAuth } from '../../stores/auth';
+-
+-export function BoardPanel({ matchId, onPredict }: { matchId: string; onPredict: () => void }) {
+-  const { data, isPending, isError, refetch } = useLeaderboard(matchId);
+-  const myId = useAuth((s) => s.user?.id);
+-  const predict = (
+-    <button type="button" className="btn" onClick={onPredict}>
+-      Predict the next over
+-    </button>
+-  );
+-
+-  if (isPending) {
+-    return (
+-      <div role="group" aria-busy="true" aria-label="Loading the leaderboard" className="space-y-2 pt-6">
+-        {[0, 1, 2, 3, 4].map((i) => (
+-          <Skeleton key={i} className="h-11 w-full" />
+-        ))}
+-      </div>
+-    );
+-  }
+-  if (isError) {
+-    return (
+-      <div className="pt-6">
+-        <Banner kind="error" action={<RetryButton onClick={() => void refetch()} />}>
+-          We couldn&apos;t load the leaderboard.
+-        </Banner>
+-      </div>
+-    );
+-  }
+-  if (data.leaderboard.length === 0) {
+-    return <EmptyState title="No points yet." hint="Call the runs in the next over to be the first on the board." action={predict} />;
+-  }
+-
+-  const meInList = data.leaderboard.some((r) => r.user_id === myId);
+-  return (
+-    <section aria-labelledby="board-title" className="grid gap-x-14 gap-y-8 pt-6 pb-10 desk:grid-cols-[1.25fr_1fr]">
+-      <div>
+-        <h2 id="board-title" className="headline text-[26px] tab:text-[33px]">
+-          Leaderboard
+-        </h2>
+-        <table className="mt-3 w-full table-fixed text-[15px] tabular-nums">
+-          <thead className="border-b-[1.5px] border-ink text-[13px] text-quiet">
+-            <tr>
+-              <th scope="col" className="w-12 py-2 pl-2 text-left font-normal">Rank</th>
+-              <th scope="col" className="py-2 text-left font-normal">Fan</th>
+-              <th scope="col" className="hidden w-20 py-2 text-right font-normal tab:table-cell">Overs</th>
+-              <th scope="col" className="w-16 py-2 text-right font-normal tab:w-20">Exact</th>
+-              <th scope="col" className="w-16 py-2 pr-2 text-right font-normal tab:w-20">Points</th>
+-            </tr>
+-          </thead>
+-          <tbody>
+-            {data.leaderboard.map((r) => {
+-              const mine = r.user_id === myId;
+-              return (
+-                <tr key={r.user_id} aria-current={mine ? 'true' : undefined} className={`border-b border-rule ${mine ? 'bg-sage' : ''}`}>
+-                  <td className="py-2.5 pl-2 font-bold">{r.rank}</td>
+-                  <th scope="row" className="truncate py-2.5 pr-3 text-left font-normal">
+-                    {mine && <strong className="mr-2">You</strong>}
+-                    {r.name}
+-                  </th>
+-                  <td className="hidden py-2.5 text-right tab:table-cell">{r.predictions}</td>
+-                  <td className="py-2.5 text-right">{r.exact}</td>
+-                  <td className="py-2.5 pr-2 text-right font-bold">{r.points}</td>
+-                </tr>
+-              );
+-            })}
+-          </tbody>
+-        </table>
+-        {data.me && !meInList && (
+-          <p className="flex justify-between bg-sage px-2 py-2.5 tabular-nums">
+-            <span>
+-              <strong>You</strong> are number {data.me.rank}
+-            </span>
+-            <strong>{data.me.points}</strong>
+-          </p>
+-        )}
+-      </div>
+-      <div className="desk:pt-14">
+-        <p className="font-display text-xl leading-snug">Call the runs in the next over before it starts. The right range earns 10 points, the one beside it 3.</p>
+-        <p className="mt-2 text-quiet">Standings update the moment an over is scored. Points only, nothing to buy or win.</p>
+-        <div className="mt-5">{predict}</div>
+-      </div>
+-    </section>
+-  );
+-}
+diff --git a/web/src/features/board/Leaderboard.tsx b/web/src/features/board/Leaderboard.tsx
+new file mode 100644
+index 0000000..5beb5a8
+--- /dev/null
++++ b/web/src/features/board/Leaderboard.tsx
+@@ -0,0 +1,91 @@
++import { useLayoutEffect, useRef, useState } from 'react';
++import { Banner, RetryButton } from '../../components/Banner';
++import { EmptyState } from '../../components/EmptyState';
++import { Skeleton } from '../../components/Skeleton';
++import { useLeaderboard } from '../../lib/queries';
++import { movedPlaces, standing } from '../../lib/standing';
++import { useAuth } from '../../stores/auth';
++import { lessMovement } from '../../stores/settings';
++import type { LeaderboardRow } from '../../types/api';
++
++/** Rows travel to their new places when an over is scored */
++function useTravel(rows: LeaderboardRow[]) {
++  const list = useRef<HTMLOListElement>(null);
++  const was = useRef(new Map<string, number>());
++  useLayoutEffect(() => {
++    const now = new Map<string, number>();
++    for (const li of list.current?.children ?? []) {
++      const { id } = (li as HTMLElement).dataset;
++      const top = (li as HTMLElement).offsetTop;
++      if (id === undefined) continue;
++      now.set(id, top);
++      const from = was.current.get(id);
++      if (from !== undefined && from !== top && !lessMovement()) li.animate?.([{ transform: `translateY(${from - top}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.3,.7,.3,1)' });
++    }
++    was.current = now;
++  }, [rows]);
++  return list;
++}
++
++export function Leaderboard({ matchId, onPredict }: { matchId: string; onPredict: () => void }) {
++  const { data, isPending, isError, refetch } = useLeaderboard(matchId);
++  const myId = useAuth((s) => s.user?.id);
++  const rows = data?.leaderboard;
++  // The list before this one, to say who moved. It stays until the next scored over.
++  const [seen, setSeen] = useState({ rows, moved: new Map<string, number>() });
++  if (rows !== seen.rows) setSeen({ rows, moved: seen.rows && rows ? movedPlaces(seen.rows, rows) : new Map() });
++  const list = useTravel(rows ?? []);
++  const predict = (
++    <button type="button" className="btn solid" onClick={onPredict}>
++      Predict the next over
++    </button>
++  );
++
++  if (isPending) return <Skeleton lines={8} label="Loading the leaderboard" />;
++  if (isError)
++    return (
++      <Banner kind="error" action={<RetryButton onClick={() => void refetch()} />}>
++        We couldn&apos;t load the leaderboard.
++      </Banner>
++    );
++  if (data.leaderboard.length === 0) return <EmptyState title="No points yet. Be the first." action={predict} />;
++
++  const { title, hint } = standing(data, myId);
++  return (
++    <section aria-labelledby="board-title">
++      <h2 id="board-title" className="h1 num">
++        {title}
++      </h2>
++      {hint && <p className="soft num mt-1">{hint}</p>}
++      <ol ref={list} className="card relative mt-4 p-1.5">
++        {data.leaderboard.map((r) => {
++          const mine = r.user_id === myId;
++          const moved = seen.moved.get(r.user_id);
++          return (
++            <li key={r.user_id} data-id={r.user_id} aria-current={mine ? 'true' : undefined} className={`rank num ${mine ? 'me' : ''}`}>
++              <span className="n">{r.rank}</span>
++              <span className="who min-w-0">
++                <b className="block truncate">{mine ? 'You' : r.name}</b>
++                <span className="small soft block">
++                  {r.exact} of {r.predictions} exactly right
++                </span>
++              </span>
++              {moved !== undefined && (
++                <span className="small whitespace-nowrap">
++                  <span aria-hidden="true">{moved > 0 ? '▲' : '▼'} </span>
++                  <span className="sr-only">{moved > 0 ? 'up ' : 'down '}</span>
++                  {Math.abs(moved)}
++                </span>
++              )}
++              <span className="p">
++                {r.points}
++                <span className="sr-only"> points</span>
++              </span>
++            </li>
++          );
++        })}
++      </ol>
++      <div className="mt-4">{predict}</div>
++    </section>
++  );
++}
+diff --git a/web/src/features/live/AtTheCrease.tsx b/web/src/features/live/AtTheCrease.tsx
+deleted file mode 100644
+index ac05ae3..0000000
+--- a/web/src/features/live/AtTheCrease.tsx
++++ /dev/null
+@@ -1,46 +0,0 @@
+-import { DeliveryStrip } from '../../components/Delivery';
+-import { cardOf, oversText, wholeInnings } from '../../lib/innings';
+-import { useLiveMatch } from '../../stores/live-match';
+-import type { Current } from './use-current';
+-
+-// Ball by ball, right now: who is in, who is bowling, and the over so far
+-export function AtTheCrease({ current }: { current: Current }) {
+-  const balls = useLiveMatch((s) => s.balls);
+-  const last = balls.at(-1);
+-  const over = current.overs.at(-1);
+-  if (!last || !over) return null;
+-
+-  const card = wholeInnings(balls).includes(last.innings) ? cardOf(balls.filter((b) => b.innings === last.innings)) : null;
+-  const pair = [last.batter, last.non_striker].filter((name) => !(last.wicket && name === last.batter));
+-  const bowler = card?.bowlers.find((b) => b.name === last.bowler);
+-  const toCome = over.complete ? 0 : 6 - over.balls.filter((b) => b.legal).length;
+-
+-  return (
+-    <section aria-label="At the crease" className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-rule py-4 text-[15px] tab:grid-cols-[auto_auto_1fr] tab:gap-x-10 desk:gap-x-14">
+-      <div>
+-        <h2 className="text-[13px] text-quiet">Batting</h2>
+-        <ul className="tabular-nums desk:flex desk:gap-6">
+-          {pair.map((name) => {
+-            const b = card?.batters.find((x) => x.name === name);
+-            return (
+-              <li key={name}>
+-                {name} {b && <strong>{b.runs}</strong>} {b && <span className="text-quiet">({b.balls})</span>}
+-              </li>
+-            );
+-          })}
+-          {pair.length === 1 && <li className="text-quiet">New batter next</li>}
+-        </ul>
+-      </div>
+-      <div>
+-        <h2 className="text-[13px] text-quiet">Bowling</h2>
+-        <p className="tabular-nums">
+-          {last.bowler} {bowler && <strong>{`${bowler.wickets}/${bowler.runs}`}</strong>} {bowler && <span className="text-quiet">({oversText(bowler.legal)})</span>}
+-        </p>
+-      </div>
+-      <section aria-label={`Over ${over.over + 1}`} className="col-span-2 flex items-center gap-4 tab:col-span-1 tab:justify-end">
+-        <h2 className="shrink-0 text-[13px] text-quiet">{over.complete ? `Over ${over.over + 1}` : 'This over'}</h2>
+-        <DeliveryStrip balls={over.balls} toCome={toCome} height="h-9" />
+-      </section>
+-    </section>
+-  );
+-}
+diff --git a/web/src/features/live/ChaseStrip.tsx b/web/src/features/live/ChaseStrip.tsx
+deleted file mode 100644
+index bfa8293..0000000
+--- a/web/src/features/live/ChaseStrip.tsx
++++ /dev/null
+@@ -1,62 +0,0 @@
+-import { ConnectionStatus } from '../../components/ConnectionStatus';
+-import { situation } from '../../lib/situation';
+-import { useLiveMatch } from '../../stores/live-match';
+-import type { Current } from './use-current';
+-
+-const Rate = ({ label, value }: { label: string; value: number }) => (
+-  <div className="flex items-baseline gap-1.5 text-xs text-mist tab:flex-col tab:gap-0 tab:text-[13px] desk:flex-row desk:items-baseline desk:gap-2 not-first:border-l not-first:border-[#66877d] not-first:pl-[11px] tab:not-first:pl-3 desk:not-first:pl-[23px]">
+-    <dt>{label}</dt>
+-    <dd className="text-sm font-bold text-paper tabular-nums tab:text-lg">{value.toFixed(2)}</dd>
+-  </div>
+-);
+-
+-// The one solid block on the page: what the batting side needs, in a sentence. On the sections without the big
+-// score (`withScore`) it carries the score too, and the page keeps it at the top, so the match is never out of sight.
+-export function ChaseStrip({ current, withScore = false }: { current: Current; withScore?: boolean }) {
+-  const conn = useLiveMatch((s) => s.conn);
+-  const { score, batting, result } = current;
+-  const required = result ? null : (score?.required_run_rate ?? null);
+-
+-  return (
+-    <section
+-      aria-label={score?.target ? 'The chase' : 'The innings so far'}
+-      className="on-ink bg-ink px-3 pt-[13px] pb-3 text-paper sm:px-4 tab:flex tab:items-center tab:justify-between tab:gap-[18px] tab:px-5 tab:py-[18px] desk:px-7 desk:py-5"
+-    >
+-      {withScore && (
+-        <div className="flex items-baseline justify-between gap-4 max-tab:mb-1.5 tab:border-r tab:border-[#66877d] tab:pr-[18px] desk:pr-7">
+-          <div className="flex min-w-0 items-baseline gap-2.5 tab:block">
+-            {/* One line always: a longer word beside it ("Reconnecting…") must not push the page down */}
+-            <h1 className="min-w-0 truncate text-sm font-bold text-mist">{batting}</h1>
+-            <p className="text-[26px] leading-none font-bold tracking-[-0.06em] whitespace-nowrap tabular-nums tab:mt-1 tab:text-[34px]">
+-              <span className="sr-only">{score ? `${score.runs} for ${score.wickets}, ${score.overs} overs` : 'No score yet'}</span>
+-              <span aria-hidden="true">
+-                {score ? `${score.runs}/${score.wickets}` : '–'}
+-                {score && <span className="ml-2 text-sm font-normal tracking-normal text-mist">{score.overs}</span>}
+-              </span>
+-            </p>
+-          </div>
+-          <div className="tab:hidden">
+-            <ConnectionStatus state={conn} paused={current.paused} onInk />
+-          </div>
+-        </div>
+-      )}
+-      <p className={`flex-1 font-display leading-tight text-balance tracking-[-0.025em] ${withScore ? 'text-lg tab:text-[22px]' : 'text-[clamp(20px,5.7vw,27px)] tab:text-[clamp(23px,2.42vw,32px)]'}`}>
+-        {situation(current).map((p, i) =>
+-          p.strong ? (
+-            <strong key={i} className="font-bold text-butter italic tabular-nums">
+-              {p.text}
+-            </strong>
+-          ) : (
+-            <span key={i}>{p.text}</span>
+-          ),
+-        )}
+-      </p>
+-      {score && score.legal_balls > 0 && (
+-        <dl className={`mt-2 flex shrink-0 items-baseline gap-[11px] tab:mt-0 tab:gap-3 desk:gap-[23px] ${withScore ? 'max-tab:hidden' : ''}`}>
+-          <Rate label="Run rate" value={score.run_rate} />
+-          {required !== null && required > 0 && <Rate label="Required" value={required} />}
+-        </dl>
+-      )}
+-    </section>
+-  );
+-}
+diff --git a/web/src/features/live/CompactBar.tsx b/web/src/features/live/CompactBar.tsx
+new file mode 100644
+index 0000000..dbf0f60
+--- /dev/null
++++ b/web/src/features/live/CompactBar.tsx
+@@ -0,0 +1,25 @@
++import { STATE_WORDS } from '../../components/ConnectionStatus';
++import { equation, progress } from '../../lib/chase';
++import { useLiveMatch } from '../../stores/live-match';
++import type { Current } from './use-current';
++
++/** The score on every other destination, and on Live once the panel has scrolled away. One press leads back to it. */
++export function CompactBar({ current, shown, onOpen }: { current: Current; shown: boolean; onOpen: () => void }) {
++  const conn = useLiveMatch((s) => s.conn);
++  const { score, situation, batting, paused } = current;
++  const { share } = progress(situation, null);
++  return (
++    <button type="button" className={`compact ${shown ? '' : 'away'}`} onClick={onOpen}>
++      <span className="num flex h-14 items-center justify-between gap-3">
++        <span className="h2 whitespace-nowrap">
++          {score ? `${score.runs}/${score.wickets}` : 'No score yet'} {score && <span className="soft text-base font-normal tracking-normal">{score.overs}</span>}
++        </span>
++        <span className="truncate font-semibold">{conn !== 'live' ? STATE_WORDS[conn] : paused ? 'Paused' : score?.target ? equation(situation).replace(/ balls?$/, '') : batting}</span>
++      </span>
++      <span className="sr-only">. Back to Live</span>
++      <span className="thread">
++        <i style={{ width: `${share * 100}%` }} />
++      </span>
++    </button>
++  );
++}
+diff --git a/web/src/features/live/CopyScore.tsx b/web/src/features/live/CopyScore.tsx
+index 738c597..ce2d833 100644
+--- a/web/src/features/live/CopyScore.tsx
++++ b/web/src/features/live/CopyScore.tsx
+@@ -1,14 +1,14 @@
+ import { useEffect, useRef, useState } from 'react';
++import { Icon } from '../../components/Icon';
++import { Sheet } from '../../components/Sheet';
+ import { copyText } from '../../lib/situation';
+-import { useAuth } from '../../stores/auth';
+ import type { Current } from './use-current';
+ 
+-const DONE_MS = 1800;
++const DONE_MS = 2000;
+ 
+ /** Copies the match as it stands now, whatever over the reader is looking at */
+ export function CopyScore({ current, matchId }: { current: Current; matchId: string }) {
+   const [copied, setCopied] = useState(false);
+-  const admin = useAuth((s) => s.user?.role === 'admin'); // one more link in the masthead, so on a phone only the icon fits
+   const [byHand, setByHand] = useState<string | null>(null); // the browser refused: offer the text to select
+   const field = useRef<HTMLInputElement>(null);
+ 
+@@ -33,37 +33,21 @@ export function CopyScore({ current, matchId }: { current: Current; matchId: str
+   };
+ 
+   return (
+-    <div className="relative">
+-      <button type="button" onClick={() => void copy()} className="tap gap-1.5 text-[13px] font-bold hover:underline tab:gap-2 tab:text-sm">
+-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[17px]" fill="none" stroke="currentColor" strokeWidth="1.9">
+-          {copied ? (
+-            <path d="m4 12.5 5.5 5.5L20 6.5" />
+-          ) : (
+-            <>
+-              <rect x="8" y="8" width="13" height="13" rx="2" />
+-              <path d="M16 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1" />
+-            </>
+-          )}
+-        </svg>
+-        {/* Both labels share one box, so the button never changes width */}
+-        <span aria-live="polite" className={`grid whitespace-nowrap ${admin ? 'max-tab:sr-only' : 'max-sm:sr-only'}`}>
+-          <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+-            Copy score
+-          </span>
+-          <span className="col-start-1 row-start-1 text-left">{copied ? 'Copied!' : 'Copy score'}</span>
+-        </span>
++    <>
++      <button type="button" className="btn bare round" aria-label="Copy score" title="Copy score" onClick={() => void copy()}>
++        <Icon name={copied ? 'tick' : 'copy'} />
+       </button>
++      <span role="status" className="sr-only">
++        {copied ? 'Score copied' : ''}
++      </span>
+       {byHand && (
+-        <div className="absolute top-full right-0 z-30 w-72 border border-ink bg-paper p-3">
+-          <label htmlFor="copy-by-hand" className="text-sm">
++        <Sheet title="Copy this text" onClose={() => setByHand(null)}>
++          <label htmlFor="copy-by-hand" className="mt-2 block">
+             Your browser blocked copying. Copy this line:
+           </label>
+-          <input id="copy-by-hand" ref={field} readOnly value={byHand} className="field mt-2" />
+-          <button type="button" className="link tap text-sm" onClick={() => setByHand(null)}>
+-            Close
+-          </button>
+-        </div>
++          <input id="copy-by-hand" ref={field} readOnly value={byHand} className="input mt-2" />
++        </Sheet>
+       )}
+-    </div>
++    </>
+   );
+ }
+diff --git a/web/src/features/live/Crease.tsx b/web/src/features/live/Crease.tsx
+new file mode 100644
+index 0000000..5500358
+--- /dev/null
++++ b/web/src/features/live/Crease.tsx
+@@ -0,0 +1,57 @@
++import type { ReactNode } from 'react';
++import { OverMarks } from '../../components/BallMark';
++import { cardOf, oversText, wholeInnings } from '../../lib/innings';
++import { useLiveMatch } from '../../stores/live-match';
++import type { Current } from './use-current';
++
++const Line = ({ who, does, children, strong = false }: { who: string; does?: string; children?: ReactNode; strong?: boolean }) => (
++  <li className="num flex min-h-8 items-center justify-between gap-3">
++    <span className={strong ? 'font-semibold' : ''}>
++      {who} {does && <span className="soft font-normal">{does}</span>}
++    </span>
++    <span>{children}</span>
++  </li>
++);
++
++/** Who is in, how they are going, who is bowling. The batter on strike is always first. */
++export function Crease({ current }: { current: Current }) {
++  const balls = useLiveMatch((s) => s.balls);
++  const last = balls.at(-1);
++  if (!last || !current.overs.at(-1)) return null;
++
++  const card = wholeInnings(balls).includes(last.innings) ? cardOf(balls.filter((b) => b.innings === last.innings)) : null;
++  // The next ball decides who faces it: after an odd run, and again after the over, they change ends
++  const crossed = (last.runs_bat + (last.extra_type === 'bye' || last.extra_type === 'legbye' ? last.extras : 0)) % 2 === 1;
++  const overDone = current.overs.at(-1)?.complete ?? false;
++  const pair = crossed !== overDone ? [last.non_striker, last.batter] : [last.batter, last.non_striker];
++  const bowler = card?.bowlers.find((b) => b.name === last.bowler);
++
++  return (
++    <ul aria-label="At the crease">
++      {pair.map((name, i) => {
++        if (last.wicket && name === last.batter) return <Line key={name} who="New batter next" />;
++        const b = card?.batters.find((x) => x.name === name);
++        return (
++          <Line key={name} who={name} does={i === 0 ? 'on strike' : undefined} strong={i === 0}>
++            {b && <b>{b.runs}</b>} {b && <span className="soft">({b.balls})</span>}
++          </Line>
++        );
++      })}
++      <Line who={last.bowler} does="bowling">
++        {bowler && <b>{bowler.wickets}</b>} {bowler && `for ${bowler.runs}`} {bowler && <span className="soft">({oversText(bowler.legal)})</span>}
++      </Line>
++    </ul>
++  );
++}
++
++export function ThisOver({ current }: { current: Current }) {
++  const over = current.overs.at(-1);
++  const newest = useLiveMatch((s) => s.balls.at(-1)?.seq);
++  if (!over) return null;
++  return (
++    <section aria-label={`Over ${over.over + 1}`} className="flex items-center justify-between gap-3">
++      <h2 className="h3">{over.complete ? `Over ${over.over + 1}` : 'This over'}</h2>
++      <OverMarks balls={over.balls} toCome={over.complete ? 0 : 6 - over.balls.filter((b) => b.legal).length} fresh={newest} />
++    </section>
++  );
++}
+diff --git a/web/src/features/live/Feed.tsx b/web/src/features/live/Feed.tsx
+index 38f8c73..9dc6599 100644
+--- a/web/src/features/live/Feed.tsx
++++ b/web/src/features/live/Feed.tsx
+@@ -1,78 +1,107 @@
+ import { Fragment, useState } from 'react';
+ import { AiMark } from '../../components/AiMark';
+-import { Delivery } from '../../components/Delivery';
+-import { EmptyState } from '../../components/EmptyState';
++import { BallMark } from '../../components/BallMark';
++import { Segments } from '../../components/Segments';
+ import { Skeleton } from '../../components/Skeleton';
+ import { ballLabel, describeBall } from '../../lib/ball';
+-import type { Over } from '../../lib/innings';
++import { oversOf, wholeInnings, type Over } from '../../lib/innings';
++import { moments } from '../../lib/moments';
++import type { OverRef } from '../../lib/over-ref';
++import { overTally } from '../../lib/story';
++import { shortTeam } from '../../lib/words';
+ import { useLiveMatch } from '../../stores/live-match';
+ import type { Ball } from '../../types/api';
++import type { Current } from './use-current';
+ 
+-const FIRST = 12;
++const FIRST = 6;
+ const MORE = 24;
+ 
+-function BallLine({ ball }: { ball: Ball }) {
+-  return (
+-    <li className="flex animate-fade items-center gap-3 border-b border-rule py-2.5 tab:gap-4">
+-      <span className="w-9 shrink-0 text-sm text-quiet tabular-nums">{ballLabel(ball)}</span>
+-      <Delivery ball={ball} className="size-9 shrink-0" />
+-      <div className="min-w-0">
+-        <p className={`text-pretty ${ball.wicket ? 'font-bold' : ''}`}>
+-          {ball.commentary ?? describeBall(ball)}
+-          {ball.commentary_source === 'llm' && <AiMark />}
+-        </p>
+-        <p className="text-[13px] text-quiet">
+-          {ball.bowler} to {ball.batter}
+-        </p>
+-      </div>
+-    </li>
+-  );
+-}
++const BallLine = ({ ball }: { ball: Ball }) => (
++  <li className="fresh">
++    <span className="no soft small num">{ballLabel(ball)}</span>
++    <BallMark ball={ball} />
++    <p className="say">
++      {ball.commentary ?? describeBall(ball)}
++      {ball.commentary_source === 'llm' && <AiMark />}
++      <span className="sr-only">{`. ${ball.bowler} to ${ball.batter}`}</span>
++    </p>
++  </li>
++);
+ 
+-// Ball by ball, newest first. It follows play, or shows the over being reviewed. A log region that is not
+-// announced: screen-reader users read it on demand, the page announces the key moments instead.
+-export function Feed({ reviewing }: { reviewing?: Over }) {
++type Props = { current: Current; reviewing?: Over; onOpen: (ref: OverRef) => void };
++
++// Newest first. It follows play, or shows the over that is open in the chart. A log region that is not announced:
++// screen-reader users read it on demand, the page itself says the key moments.
++export function Feed({ current, reviewing, onOpen }: Props) {
+   const balls = useLiveMatch((s) => s.balls);
+   const ready = useLiveMatch((s) => s.ready);
+   const [count, setCount] = useState(FIRST);
++  const [view, setView] = useState<'all' | 'key'>('all');
+ 
+-  if (balls.length === 0) {
+-    return ready ? (
+-      <EmptyState title="Waiting for the first ball." hint="Every delivery appears here the moment it is bowled." />
+-    ) : (
+-      <div role="group" aria-busy="true" aria-label="Loading the ball-by-ball feed" className="space-y-2 pt-7">
+-        {[0, 1, 2, 3, 4].map((i) => (
+-          <Skeleton key={i} className="h-14 w-full" />
+-        ))}
+-      </div>
+-    );
+-  }
++  if (balls.length === 0) return ready ? <p className="card soft">Waiting for the first ball.</p> : <Skeleton lines={2} label="Loading the ball-by-ball feed" />;
+ 
++  const { innings, first, oversPerInnings, batting } = current;
++  const whole = wholeInnings(balls);
++  const mine = balls.filter((b) => b.innings === innings);
++  const theirs = first && whole.includes(first.number) ? balls.filter((b) => b.innings === first.number) : [];
++  const key = whole.includes(innings) ? moments(mine, oversPerInnings, theirs, batting) : [];
++  const showKey = view === 'key' && key.length > 0 && !reviewing;
+   const items = (reviewing ? reviewing.balls : balls.slice(-count)).toReversed();
++  const ends = new Map([...new Set(items.map((b) => b.innings))].flatMap((n) => oversOf(balls, n, oversPerInnings).filter((o) => o.complete).map((o) => [(o.balls.at(-1) as Ball).seq, o] as const)));
++  const cityOf = (o: Over) => shortTeam(o.innings === innings ? batting : o.innings === first?.number ? first.batting_team : '');
++
+   return (
+-    <section aria-labelledby="feed-title">
+-      <h2 id="feed-title" className="headline text-[22px] sm:text-[25px]">
+-        Ball by ball{reviewing && `, over ${reviewing.over + 1}`}
+-      </h2>
+-      <div role="log" aria-live="off" aria-label="Ball-by-ball feed" className="mt-3 border-t border-rule">
+-        <ol>
+-          {items.map((b, i) => {
+-            const next = items[i - 1]; // newest first, so the ball above came after this one
+-            return (
+-              <Fragment key={b.seq}>
+-                {next && next.innings !== b.innings && (
+-                  <li className="border-b border-rule bg-sage px-3 py-2 text-sm tabular-nums">
+-                    The innings before ended on <strong>{`${b.score.runs}/${b.score.wickets}`}</strong>
+-                  </li>
+-                )}
+-                <BallLine ball={b} />
+-              </Fragment>
+-            );
+-          })}
+-        </ol>
++    <section aria-labelledby="feed-title" className="card">
++      {key.length > 0 && !reviewing ? (
++        <>
++          <h2 id="feed-title" className="sr-only">
++            Ball by ball
++          </h2>
++          <Segments label="What to list" options={[{ id: 'all', label: 'Every ball' }, { id: 'key', label: 'Key moments' }]} value={view} onChange={setView} />
++        </>
++      ) : (
++        <h2 id="feed-title" className="h3">
++          Ball by ball{reviewing && `, over ${reviewing.over + 1}`}
++        </h2>
++      )}
++      <div role="log" aria-live="off" aria-label={showKey ? 'Key moments' : 'Ball-by-ball feed'} className="mt-2">
++        {showKey ? (
++          <ul className="feed">
++            {key.slice(0, 12).map((m) => (
++              <li key={m.key}>
++                <span className="no soft small num">{m.ball ? ballLabel(m.ball) : m.over + 1}</span>
++                {m.ball ? <BallMark ball={m.ball} /> : <span className="ball num">{m.runs}</span>}
++                <button type="button" className="say min-h-11 text-left" onClick={() => onOpen({ innings, over: m.over })}>
++                  <b>{m.fact}</b>
++                  {m.rest}
++                </button>
++              </li>
++            ))}
++          </ul>
++        ) : (
++          <ol className="feed">
++            {items.map((b, i) => {
++              const next = items[i - 1]; // newest first, so the ball above came after this one
++              const end = reviewing ? undefined : ends.get(b.seq);
++              return (
++                <Fragment key={b.seq}>
++                  {next && next.innings !== b.innings && <li className="h3">The innings before ended on {`${b.score.runs}/${b.score.wickets}`}</li>}
++                  {end && (
++                    <li className="end num">
++                      <button type="button" onClick={() => onOpen({ innings: end.innings, over: end.over })}>
++                        {`End of over ${end.over + 1}: ${overTally(end)}, ${cityOf(end)} ${end.after.runs}/${end.after.wickets}`}
++                      </button>
++                    </li>
++                  )}
++                  <BallLine ball={b} />
++                </Fragment>
++              );
++            })}
++          </ol>
++        )}
+       </div>
+-      {!reviewing && balls.length > count && (
+-        <button type="button" className="link tap mt-1 text-sm" onClick={() => setCount((n) => n + MORE)}>
++      {!reviewing && !showKey && balls.length > count && (
++        <button type="button" className="btn mt-2.5" onClick={() => setCount((n) => n + MORE)}>
+           Show earlier balls
+         </button>
+       )}
+diff --git a/web/src/features/live/InningsReport.tsx b/web/src/features/live/InningsReport.tsx
+index df47511..3f967b5 100644
+--- a/web/src/features/live/InningsReport.tsx
++++ b/web/src/features/live/InningsReport.tsx
+@@ -1,27 +1,26 @@
+ import { AiMark } from '../../components/AiMark';
++import { shortTeam } from '../../lib/words';
+ import type { MatchDetail } from '../../types/api';
+ 
+-// The recap of the most recent finished innings that has one. It is written when the innings ends, so it can
+-// lag the last ball by a moment, and the page re-reads the match when the server announces it.
+-export function InningsReport({ match }: { match: MatchDetail }) {
+-  const latest = match.innings.findLast((i) => i.status === 'completed' && i.summary);
+-  const summary = latest?.summary;
+-  if (!latest || !summary) return null;
+-
++// The recap of a finished innings: the latest one that has it, or the one asked for. It is written when the innings
++// ends, so it can lag the last ball by a moment, and the page reads the match again when the server announces it.
++export function InningsReport({ match, innings }: { match: MatchDetail; innings?: number }) {
++  const item = match.innings.findLast((i) => i.status === 'completed' && i.summary && (innings === undefined || i.number === innings));
++  const summary = item?.summary;
++  if (!item || !summary) return null;
+   return (
+-    <section aria-label="Innings summary">
+-      <h2 className="headline text-[22px] sm:text-[25px]">
+-        Innings report
+-        {summary.source === 'llm' && <AiMark />}
++    <section aria-label="Innings summary" className="card">
++      <h2 className="h2 num">
++        {shortTeam(item.batting_team)} finish on {`${item.runs}/${item.wickets}`}
+       </h2>
+-      <p className="mt-1 text-sm text-quiet tabular-nums">
+-        {latest.batting_team} {`${latest.runs}/${latest.wickets}`}
+-        {latest.result && !summary.text.includes(latest.result) && `. ${latest.result}`}
++      {item.result && !summary.text.includes(item.result) && <p className="soft">{item.result}</p>}
++      <p className="mt-1.5">
++        {summary.text}
++        {summary.source === 'llm' && <AiMark />}
+       </p>
+-      <p className="mt-3 font-display text-lg leading-snug">{summary.text}</p>
+-      <ul className="mt-3 border-t border-rule">
++      <ul className="lines mt-2">
+         {summary.highlights.map((h) => (
+-          <li key={h} className="border-b border-rule py-2 text-[15px]">
++          <li key={h} className="py-2">
+             {h}
+           </li>
+         ))}
+diff --git a/web/src/features/live/LiveSection.tsx b/web/src/features/live/LiveSection.tsx
+index 66aa73e..4a3161d 100644
+--- a/web/src/features/live/LiveSection.tsx
++++ b/web/src/features/live/LiveSection.tsx
+@@ -1,34 +1,48 @@
++import type { ReactNode } from 'react';
+ import { Skeleton } from '../../components/Skeleton';
+ import type { OverRef } from '../../lib/over-ref';
+ import { useLiveMatch } from '../../stores/live-match';
+ import type { MatchDetail } from '../../types/api';
+-import { Comparison } from '../scorecard/Comparison';
+-import { AtTheCrease } from './AtTheCrease';
++import { Crease, ThisOver } from './Crease';
+ import { Feed } from './Feed';
+ import { InningsReport } from './InningsReport';
+-import { OverByOver } from './OverByOver';
++import { RunsEachOver } from './RunsEachOver';
+ import type { Current } from './use-current';
+-import { useOverHistory } from './use-over-history';
++import type { OverHistory } from './use-over-history';
+ 
+-type Props = { match: MatchDetail; current: Current; onAsk?: (ref: OverRef) => void; onShare?: (ref: OverRef) => void };
++type Props = {
++  match: MatchDetail;
++  current: Current;
++  history: OverHistory | null;
++  /** The next prediction, between the chart and the feed when there is no room beside them */
++  predict?: ReactNode;
++  onAsk?: (ref: OverRef) => void;
++  onShare?: (ref: OverRef) => void;
++  onOpen: (ref: OverRef) => void;
++};
+ 
+-// Everything below the green strip on the Live section. The saved scorecard uses it too, without the two actions.
+-export function LiveSection({ match, current, onAsk, onShare }: Props) {
+-  const history = useOverHistory(match);
+-  const waiting = useLiveMatch((s) => !s.ready && s.balls.length === 0);
++const REPORT_FOR_OVERS = 3;
+ 
++// Live, under the score panel. The saved scorecard uses it too, without the parts that need the server.
++export function LiveSection({ match, current, history, predict, onAsk, onShare, onOpen }: Props) {
++  const waiting = useLiveMatch((s) => !s.ready && s.balls.length === 0);
++  const early = (current.score?.legal_balls ?? 0) <= REPORT_FOR_OVERS * 6;
+   return (
+     <>
+-      {match.status !== 'completed' && <AtTheCrease current={current} />}
+-      {history && <OverByOver history={history} oversPerInnings={match.overs_per_innings} onAsk={onAsk} onShare={onShare} />}
+-      {waiting && <Skeleton className="mt-7 h-[180px] w-full" />}
+-      <div className="grid gap-x-8 gap-y-10 border-t border-rule pt-6 pb-10 desk:grid-cols-[1.25fr_1fr] desk:gap-x-14">
+-        <Feed reviewing={history && !history.following ? history.over : undefined} />
+-        <div className="space-y-10">
+-          <Comparison current={current} oversPerInnings={match.overs_per_innings} />
+-          <InningsReport match={match} />
++      {match.status !== 'completed' && current.overs.length > 0 && (
++        <div className="card">
++          <ThisOver current={current} />
++          <div className="lg:hidden">
++            <div className="rule" />
++            <Crease current={current} />
++          </div>
+         </div>
+-      </div>
++      )}
++      {waiting && <Skeleton lines={4} label="Loading the overs" className="card" />}
++      {history && <RunsEachOver match={match} history={history} onAsk={onAsk} onShare={onShare} />}
++      {predict}
++      {(early || match.status === 'completed') && <InningsReport match={match} />}
++      <Feed current={current} reviewing={history && !history.following ? history.over : undefined} onOpen={onOpen} />
+     </>
+   );
+ }
+diff --git a/web/src/features/live/LiveView.tsx b/web/src/features/live/LiveView.tsx
+index 563692f..40e07d7 100644
+--- a/web/src/features/live/LiveView.tsx
++++ b/web/src/features/live/LiveView.tsx
+@@ -1,67 +1,96 @@
+-import { useEffect, useState } from 'react';
+-import { useSearchParams } from 'react-router';
++import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
++import { useLocation, useNavigate, useSearchParams } from 'react-router';
+ import { Banner } from '../../components/Banner';
++import { Destinations, type Destination } from '../../components/Destinations';
+ import { ErrorBoundary } from '../../components/ErrorBoundary';
+ import { OfflineBanner } from '../../components/OfflineBanner';
+-import { Page } from '../../components/Page';
+-import { TabList, TabPanel, type TabDef } from '../../components/Tabs';
++import { Fineprint } from '../../components/Fineprint';
++import { Panel, Segments } from '../../components/Segments';
++import { TopBar } from '../../components/TopBar';
+ import { formatClock } from '../../lib/format';
+ import { overParam, type OverRef } from '../../lib/over-ref';
++import { useLeaderboard } from '../../lib/queries';
+ import { asText, situation } from '../../lib/situation';
++import { useMedia } from '../../lib/use-media';
+ import { useTitle } from '../../lib/use-title';
++import { ordinal, plural } from '../../lib/words';
+ import { useAuth } from '../../stores/auth';
+ import { useChat } from '../../stores/chat';
+ import { useLiveMatch } from '../../stores/live-match';
+ import type { MatchDetail } from '../../types/api';
+ import { AskPanel } from '../ask/AskPanel';
+-import { BoardPanel } from '../board/BoardPanel';
++import { Leaderboard } from '../board/Leaderboard';
+ import { ChatPanel } from '../chat/ChatPanel';
++import { MatchesSheet } from '../matches/MatchesSheet';
++import { PredictCard } from '../predict/PredictCard';
+ import { PredictPanel } from '../predict/PredictPanel';
+ import { useScoredNotices } from '../predict/use-scored-notices';
+ import { Scorecard } from '../scorecard/Scorecard';
+-import { ChaseStrip } from './ChaseStrip';
++import { CompactBar } from './CompactBar';
+ import { CopyScore } from './CopyScore';
++import { ThisOver } from './Crease';
+ import { LiveSection } from './LiveSection';
+-import { ScoreHero } from './ScoreHero';
++import { ScorePanel } from './ScorePanel';
+ import { SinceYouLeft } from './SinceYouLeft';
+ import { WicketAlerts } from './WicketAlerts';
+ import { useCurrent, useOverChoice } from './use-current';
+ import { useLiveFeed } from './use-live-feed';
++import { useOverHistory } from './use-over-history';
+ import { useSnapshotSaver } from './use-snapshot-saver';
+ 
+ // Two full innings with extras: the match being played, or the last match while a new one begins
+ const WINDOW = 300;
+ 
+-const TABS: TabDef[] = [
+-  { id: 'live', label: 'Live' },
+-  { id: 'scorecard', label: 'Scorecard' },
+-  { id: 'predict', label: 'Predict' },
+-  { id: 'chat', label: 'Chat' },
+-  { id: 'ask', label: 'Ask' },
+-  { id: 'board', label: 'Board' },
+-];
++// ?tab= in the address, and the destination it belongs to. "board" is older than this design and stays valid.
++const TABS = { live: 'live', scorecard: 'scorecard', compare: 'scorecard', predict: 'predict', board: 'predict', chat: 'chat', ask: 'ask' } as const satisfies Record<string, Destination>;
++type Tab = keyof typeof TABS;
+ 
+-/** How fresh the numbers are, in the footer: the measured round trip and the time of the last ball */
++/** How fresh the numbers are: the time of the last ball and the measured round trip */
+ function Freshness() {
+   const pingMs = useLiveMatch((s) => s.pingMs);
+   const asOf = useLiveMatch((s) => s.asOf);
+   return (
+-    <p className="tabular-nums">
+-      {asOf !== null && `Updated ${formatClock(asOf)}`}
+-      {pingMs !== null && <span title="Round-trip time to the server">{asOf !== null && ', '}{pingMs} ms to the server</span>}
+-    </p>
++    <>
++      {asOf !== null && ` Updated ${formatClock(asOf)}.`}
++      {pingMs !== null && <span title="Round-trip time to the server"> {pingMs} ms to the server.</span>}
++    </>
+   );
+ }
+ 
+-/** News that goes away by itself: "Caught up 5 balls", "You scored +10". It lies over the page and takes no room, so nothing moves. */
+-function News({ matchId }: { matchId: string }) {
++/** News that goes away by itself. It lies over the page and takes no room, so nothing moves. */
++function News({ matchId, high }: { matchId: string; high: boolean }) {
+   useScoredNotices(matchId);
+   const notice = useLiveMatch((s) => s.notice);
+-  return (
+-    <div role="status" className="pointer-events-none sticky top-0 z-10 h-0">
+-      {notice && <p className="mx-auto w-fit max-w-full animate-fade border border-t-0 border-ink bg-sage px-3 py-1 text-sm font-bold tabular-nums">{notice}</p>}
+-    </div>
+-  );
++  return <div role="status">{notice && <p className={`news num ${high ? 'high' : ''}`}>{notice}</p>}</div>;
++}
++
++function MyPlace({ matchId }: { matchId: string }) {
++  const { data } = useLeaderboard(matchId);
++  const myId = useAuth((s) => s.user?.id);
++  const me = data?.leaderboard.find((r) => r.user_id === myId) ?? data?.me;
++  return me ? <span className="num font-semibold">{`${plural(me.points, 'point')}, ${ordinal(me.rank)}`}</span> : null;
++}
++
++/** A sheet is a step in the history, so Back closes it instead of leaving the match */
++function useSheet(): [string | null, (name: string) => void, () => void] {
++  const [params, setParams] = useSearchParams();
++  const { state } = useLocation() as { state: { sheet?: true } | null };
++  const navigate = useNavigate();
++  const open = (name: string) => setParams((p) => (p.set('sheet', name), p), { state: { sheet: true } });
++  const close = () => (state?.sheet ? void navigate(-1) : setParams((p) => (p.delete('sheet'), p), { replace: true }));
++  return [params.get('sheet'), open, close];
++}
++
++/** True once the score panel has left the top of the window */
++function usePanelGone() {
++  const [gone, setGone] = useState(false);
++  const watch = useCallback((panel: HTMLDivElement | null) => {
++    if (!panel || typeof IntersectionObserver === 'undefined') return;
++    const seen = new IntersectionObserver(([e]) => setGone(e !== undefined && !e.isIntersecting));
++    seen.observe(panel);
++    return () => seen.disconnect();
++  }, []);
++  return [gone, watch] as const;
+ }
+ 
+ export function LiveView({ match }: { match: MatchDetail }) {
+@@ -76,86 +105,143 @@ export function LiveView({ match }: { match: MatchDetail }) {
+   const asOf = useLiveMatch((s) => s.asOf);
+   const wasOffline = useLiveMatch((s) => s.wasOffline);
+   const current = useCurrent(match);
++  const history = useOverHistory(match);
+   const [, chooseOver] = useOverChoice();
+   useTitle(current.score ? `${current.score.runs}/${current.score.wickets} ${asText(situation(current))}` : `${match.team_a} v ${match.team_b}`);
+ 
+-  // The section lives in the URL (?tab=predict) so it can be linked to and the back button works
+   const [params, setParams] = useSearchParams();
+   const asked = params.get('tab');
+-  const tab = TABS.some((t) => t.id === asked) ? (asked as string) : 'live';
++  const tab: Tab = asked !== null && Object.hasOwn(TABS, asked) ? (asked as Tab) : 'live';
++  const place = TABS[tab];
++  const [sheet, openSheet, closeSheet] = useSheet();
++  const [panelGone, watchPanel] = usePanelGone();
++  const beside = useMedia('(width >= 1280px)');
++  const signedIn = useAuth((s) => s.user !== null);
+   const userId = useAuth((s) => s.user?.id);
+   // `?.` because this runs outside the Chat section: one bad message must not take the score down
+   const newInChat = useChat((s) => s.messages.filter((m) => m.id > s.seenId && m.user?.id !== userId).length);
+-  const tabs = TABS.map((t) => (t.id === 'chat' && tab !== 'chat' ? { ...t, count: newInChat } : t));
+-  const open = (id: string, over?: OverRef) =>
+-    setParams(
+-      (p) => {
+-        if (id === 'live') p.delete('tab');
+-        else p.set('tab', id);
+-        if (over) p.set('over', overParam(over));
+-        return p;
+-      },
+-      { replace: true },
+-    );
+ 
+-  // A new section starts at its top, not wherever the last one was scrolled to
+-  useEffect(() => {
++  const open = (to: Tab, over?: OverRef) =>
++    setParams((p) => {
++      if (to === 'live') p.delete('tab');
++      else p.set('tab', to);
++      if (over) p.set('over', overParam(over));
++      return p;
++    });
++  const go = (to: Destination) => {
++    if (to !== place) return open(to);
++    if (to === 'live') chooseOver(null);
++    else if (tab !== to) open(to);
+     window.scrollTo(0, 0);
++  };
++  const openOnLive = (ref: OverRef) => open('live', ref);
++
++  // Each section keeps its own place on the page while the match is open
++  const places = useRef<Partial<Record<Tab, number>>>({});
++  useLayoutEffect(() => {
++    const kept = places.current;
++    window.scrollTo(0, kept[tab] ?? 0);
++    const onScroll = () => {
++      kept[tab] = window.scrollY;
++    };
++    window.addEventListener('scroll', onScroll, { passive: true });
++    return () => window.removeEventListener('scroll', onScroll);
+   }, [tab]);
++  useEffect(() => {
++    if (asked !== null && tab === 'live') setParams((p) => (p.delete('tab'), p), { replace: true });
++  }, [asked, tab, setParams]);
++
++  const onLive = place === 'live';
++  const predict = (
++    <ErrorBoundary around="extra" resetKey={tab}>
++      <PredictCard match={match} current={current} />
++    </ErrorBoundary>
++  );
+ 
+   return (
+-    <Page docked meta={`${match.title} / ${current.matchName}`} actions={<CopyScore current={current} matchId={match.id} />} note={<Freshness />}>
+-      <nav aria-label="Match">
+-        <TabList tabs={tabs} value={tab} onChange={(id) => open(id)} />
+-      </nav>
++    <div className="match">
++      <TopBar className={onLive ? '' : 'only-nav'} actions={<CopyScore current={current} matchId={match.id} />}>
++        <Destinations value={place} newInChat={place === 'chat' ? 0 : newInChat} onChange={go} />
++      </TopBar>
++      <CompactBar current={current} shown={!onLive || panelGone} onOpen={() => (onLive ? window.scrollTo(0, 0) : open('live'))} />
++      <ErrorBoundary around="extra" resetKey={match.id}>
++        <News matchId={match.id} high={place === 'chat' || place === 'ask'} />
++      </ErrorBoundary>
+       {/* Screen readers hear key moments (wickets, end of over, new innings), not every ball */}
+       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+         {announcement}
+       </div>
+-      <main id="main" tabIndex={-1} className="outline-none">
+-        {tab === 'live' && <ScoreHero match={match} current={current} />}
+-        {/* Off the Live section the strip stays at the top, and the news hangs under it. On Live the news stays at the top by itself. */}
+-        <div className={tab === 'live' ? 'contents' : 'sticky top-0 z-10'}>
+-          <ChaseStrip current={current} withScore={tab !== 'live'} />
+-          <ErrorBoundary around="extra" resetKey={match.id}>
+-            <News matchId={match.id} />
+-          </ErrorBoundary>
++      <main id="main" tabIndex={-1} className={`page outline-none ${onLive ? '' : 'max-lg:pt-20'}`}>
++        <h1 className="sr-only">{`${match.team_a} v ${match.team_b}`}</h1>
++        <div ref={watchPanel} className={onLive ? '' : 'max-lg:hidden'}>
++          <ScorePanel match={match} current={current} onTeam={() => openSheet('matches')} />
+         </div>
+-        <div className="empty:hidden space-y-3 py-4">
+-          {failure && <Banner kind="error">{failure}</Banner>}
+-          {conn === 'offline' && <OfflineBanner state="offline" savedAt={asOf} />}
+-          {wasOffline && (conn === 'reconnecting' || conn === 'catching_up') && <OfflineBanner state="back" savedAt={asOf} />}
++        <div className="mt-3 empty:hidden lg:mb-4">
++          {failure ? (
++            <Banner kind="error">{failure}</Banner>
++          ) : conn === 'offline' ? (
++            <OfflineBanner state="offline" savedAt={asOf} />
++          ) : wasOffline && (conn === 'reconnecting' || conn === 'catching_up') ? (
++            <OfflineBanner state="back" savedAt={asOf} />
++          ) : null}
+         </div>
+-        <TabPanel value={tab}>
+-          <ErrorBoundary around="section" resetKey={tab}>
+-            {tab === 'scorecard' ? (
+-              <Scorecard match={match} />
+-            ) : tab === 'predict' ? (
+-              <PredictPanel match={match} current={current} />
+-            ) : tab === 'chat' ? (
+-              <ChatPanel match={match} />
+-            ) : tab === 'ask' ? (
+-              <AskPanel match={match} />
+-            ) : tab === 'board' ? (
+-              <BoardPanel matchId={match.id} onPredict={() => open('predict')} />
+-            ) : (
+-              <>
+-                <SinceYouLeft match={match} onOpen={chooseOver} />
+-                <WicketAlerts match={match} />
+-                <LiveSection
+-                  match={match}
+-                  current={current}
+-                  onAsk={(ref) => open('ask', ref)}
+-                  onShare={(ref) => {
+-                    useChat.getState().attach(ref);
+-                    open('chat');
+-                  }}
+-                />
+-              </>
+-            )}
+-          </ErrorBoundary>
+-        </TabPanel>
++        <div className="cols">
++          <Panel id={place}>
++            <ErrorBoundary around="section" resetKey={tab}>
++              {onLive ? (
++                <div className="stack max-lg:mt-3">
++                  <ErrorBoundary around="extra" resetKey={match.id}>
++                    <SinceYouLeft match={match} onOpen={chooseOver} />
++                  </ErrorBoundary>
++                  <LiveSection
++                    match={match}
++                    current={current}
++                    history={history}
++                    predict={beside ? undefined : predict}
++                    onOpen={chooseOver}
++                    onAsk={(ref) => open('ask', ref)}
++                    onShare={(ref) => {
++                      useChat.getState().attach(ref);
++                      open('chat');
++                    }}
++                  />
++                  <WicketAlerts match={match} />
++                </div>
++              ) : place === 'scorecard' ? (
++                <Scorecard match={match} current={current} compare={tab === 'compare'} onCompare={(on) => open(on ? 'compare' : 'scorecard')} onOpen={openOnLive} />
++              ) : place === 'predict' ? (
++                <div className="main">
++                  <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
++                    <Segments label="Predict" options={[{ id: 'predict', label: 'Predict' }, { id: 'board', label: 'Leaderboard' }]} value={tab === 'board' ? 'board' : 'predict'} onChange={open} />
++                    {signedIn && <MyPlace matchId={match.id} />}
++                  </div>
++                  {tab === 'board' ? <Leaderboard matchId={match.id} onPredict={() => open('predict')} /> : <PredictPanel match={match} current={current} />}
++                </div>
++              ) : place === 'chat' ? (
++                <ChatPanel match={match} />
++              ) : (
++                <AskPanel match={match} />
++              )}
++            </ErrorBoundary>
++          </Panel>
++          {beside && (
++            <aside className="aside" aria-label="Meanwhile">
++              {!onLive && current.overs.length > 0 && (
++                <div className="card">
++                  <ThisOver current={current} />
++                </div>
++              )}
++              {place !== 'predict' && predict}
++            </aside>
++          )}
++        </div>
++        {onLive && (
++          <Fineprint>
++            {current.matchName}, {current.inningsName ?? 'not started'}.<Freshness />
++          </Fineprint>
++        )}
+       </main>
+-    </Page>
++      {sheet === 'matches' && <MatchesSheet current={match.id} onClose={closeSheet} />}
++    </div>
+   );
+ }
+diff --git a/web/src/features/live/OfflineScorecard.tsx b/web/src/features/live/OfflineScorecard.tsx
+index f6aef92..60c55ff 100644
+--- a/web/src/features/live/OfflineScorecard.tsx
++++ b/web/src/features/live/OfflineScorecard.tsx
+@@ -1,14 +1,17 @@
+-import { useEffect, useRef } from 'react';
++import { useEffect, useRef, useState } from 'react';
+ import { RetryButton } from '../../components/Banner';
+ import { OfflineBanner } from '../../components/OfflineBanner';
+-import { Page } from '../../components/Page';
++import { Fineprint } from '../../components/Fineprint';
++import { Segments } from '../../components/Segments';
++import { TopBar } from '../../components/TopBar';
+ import { useOnline } from '../../lib/use-online';
+ import type { MatchSnapshot } from '../../lib/offline-snapshot';
+ import { useLiveMatch } from '../../stores/live-match';
+-import { ChaseStrip } from './ChaseStrip';
++import { Scorecard } from '../scorecard/Scorecard';
+ import { LiveSection } from './LiveSection';
+-import { ScoreHero } from './ScoreHero';
+-import { useCurrent } from './use-current';
++import { ScorePanel } from './ScorePanel';
++import { useCurrent, useOverChoice } from './use-current';
++import { useOverHistory } from './use-over-history';
+ 
+ type Props = { snapshot: MatchSnapshot; fetching: boolean; onRetry: () => void };
+ 
+@@ -38,17 +41,25 @@ export function OfflineScorecard({ snapshot, fetching, onRetry }: Props) {
+     return () => window.removeEventListener('online', again);
+   }, []);
+ 
++  const history = useOverHistory(match);
++  const [, chooseOver] = useOverChoice();
++  const [view, setView] = useState<'live' | 'scorecard'>('live');
+   const state = !online ? 'offline' : fetching ? 'back' : 'unreachable';
+   return (
+-    <Page meta={`${match.title} / ${current.matchName}`}>
+-      <main id="main" tabIndex={-1} className="outline-none">
+-        <div className="pt-4">
+-          <OfflineBanner state={state} savedAt={snapshot.saved_at} action={state === 'back' ? undefined : <RetryButton onClick={onRetry} />} />
++    <div className="match">
++      <TopBar />
++      <main id="main" tabIndex={-1} className="page outline-none">
++        <h1 className="sr-only">{`${match.team_a} v ${match.team_b}`}</h1>
++        <ScorePanel match={match} current={current} />
++        <div className="stack mt-3">
++          <OfflineBanner state={state} savedAt={snapshot.saved_at} action={state === 'back' ? undefined : <RetryButton onClick={onRetry} label="Try now" />} />
++          <div>
++            <Segments label="Saved match" options={[{ id: 'live', label: 'Live' }, { id: 'scorecard', label: 'Scorecard' }]} value={view} onChange={setView} />
++          </div>
++          {view === 'live' ? <LiveSection match={match} current={current} history={history} onOpen={chooseOver} /> : <Scorecard match={match} current={current} />}
+         </div>
+-        <ScoreHero match={match} current={current} />
+-        <ChaseStrip current={current} />
+-        <LiveSection match={match} current={current} />
++        <Fineprint />
+       </main>
+-    </Page>
++    </div>
+   );
+ }
+diff --git a/web/src/features/live/OverByOver.tsx b/web/src/features/live/OverByOver.tsx
+deleted file mode 100644
+index ccde46a..0000000
+--- a/web/src/features/live/OverByOver.tsx
++++ /dev/null
+@@ -1,144 +0,0 @@
+-import type { ReactNode } from 'react';
+-import { DeliveryStrip } from '../../components/Delivery';
+-import { InningsChoice } from '../../components/InningsChoice';
+-import { inningsOver, type Over } from '../../lib/innings';
+-import type { OverRef } from '../../lib/over-ref';
+-import { headline, movement, overTally } from '../../lib/story';
+-import { plural } from '../../lib/words';
+-import { OverChart } from './OverChart';
+-import type { OverHistory } from './use-over-history';
+-
+-const Key = ({ mark, children }: { mark: string; children: ReactNode }) => (
+-  <li className="flex items-center gap-1.5">
+-    <span aria-hidden="true" className={`size-2.5 ${mark}`} />
+-    {children}
+-  </li>
+-);
+-
+-function Step({ label, onClick, disabled, d }: { label: string; onClick: () => void; disabled: boolean; d: string }) {
+-  return (
+-    <button
+-      type="button"
+-      aria-label={label}
+-      onClick={onClick}
+-      disabled={disabled}
+-      className="grid size-11 shrink-0 place-items-center rounded-full border border-ink transition-colors duration-150 enabled:hover:bg-ink enabled:hover:text-paper disabled:opacity-35"
+-    >
+-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[21px]" fill="none" stroke="currentColor" strokeWidth="1.8">
+-        <path d={d} />
+-      </svg>
+-    </button>
+-  );
+-}
+-
+-type Props = {
+-  history: OverHistory;
+-  oversPerInnings: number;
+-  /** Carry the over on screen into another section. Left out when there is no server to talk to. */
+-  onAsk?: (ref: OverRef) => void;
+-  onShare?: (ref: OverRef) => void;
+-};
+-
+-// The lower half of the page: history. The chart is the navigation, the story explains the chosen over, and the
+-// squares prove it. Choosing an over never touches the score, the chase or the copied text above.
+-export function OverByOver({ history, oversPerInnings, onAsk, onShare }: Props) {
+-  const { overs, over, top, following, select, choices, shown, showInnings } = history;
+-  const ended = inningsOver((overs.at(-1) as Over).after, oversPerInnings);
+-  const ref = { innings: over.innings, over: over.over };
+-  const at = over.complete ? `After ${plural(over.over + 1, 'over')}` : `${over.after.overs} overs`;
+-
+-  return (
+-    <section aria-labelledby="overs-title">
+-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-[23px] tab:pt-7">
+-        <h2 id="overs-title" className="headline text-[22px] sm:text-[25px] tab:text-[31px]">
+-          Over by over
+-        </h2>
+-        <ul className="flex gap-3 text-xs text-quiet tab:gap-4 tab:text-[13px]">
+-          <Key mark="bg-ink">Runs</Key>
+-          <Key mark="rounded-full bg-red">Wicket</Key>
+-          <Key mark="bg-orange">Selected</Key>
+-        </ul>
+-        {choices.length > 1 && <InningsChoice choices={choices} value={shown} onChange={showInnings} />}
+-      </div>
+-
+-      <OverChart key={shown} overs={overs} total={oversPerInnings} top={top} selected={over.over} ended={ended} onSelect={(i) => select({ innings: shown, over: i })} />
+-
+-      <div className="mt-2 grid gap-x-[18px] gap-y-4 border-t-[1.5px] border-ink pt-[18px] pb-3 tab:mt-[13px] tab:grid-cols-2 tab:items-center tab:pt-6 desk:grid-cols-[1.25fr_1fr] desk:gap-x-8">
+-        <div key={`${over.innings}.${over.over}`} className="min-h-[104px] animate-fade">
+-          <p className="kicker flex items-center gap-2 text-red">
+-            Over {over.over + 1} <span aria-hidden="true" className="w-[17px] border-t border-current" /> {overTally(over)}
+-          </p>
+-          <h3 className="headline my-[7px] text-[clamp(22px,5.6vw,30px)] tracking-[-0.03em] italic tab:text-[clamp(26px,2.3vw,33px)]">{headline(over)}</h3>
+-          <p className="text-sm text-quiet tabular-nums tab:text-base">
+-            {movement(over, oversPerInnings)} Bowled by {(over.balls[0] as Over['balls'][number]).bowler}.
+-          </p>
+-        </div>
+-        <div>
+-          <div className="flex items-center justify-between gap-2 tab:gap-3">
+-            <DeliveryStrip balls={over.balls} toCome={over.complete ? 0 : 6 - over.balls.filter((b) => b.legal).length} />
+-            <div className="flex gap-[7px]">
+-              <Step label="Previous over" d="m14 5-7 7 7 7" disabled={over.over === 0} onClick={() => select({ innings: shown, over: over.over - 1 })} />
+-              <Step label="Next over" d="m10 5 7 7-7 7" disabled={over.over >= overs.length - 1} onClick={() => select({ innings: shown, over: over.over + 1 })} />
+-            </div>
+-          </div>
+-          <div className="flex min-h-11 items-center justify-between gap-3 text-[13px] text-quiet">
+-            <p className="tabular-nums">
+-              {at} · {`${over.after.runs}/${over.after.wickets}`}
+-            </p>
+-            {following ? (
+-              <p>{over.complete ? 'Latest over' : 'Being bowled now'}</p>
+-            ) : (
+-              <button type="button" className="link tap text-ink" onClick={() => select(null)}>
+-                Back to latest
+-              </button>
+-            )}
+-          </div>
+-        </div>
+-        {onAsk && onShare && (
+-          <div className="-mt-2 flex gap-6 text-sm tab:col-span-2 tab:-mt-4">
+-            <button type="button" className="link tap" onClick={() => onAsk(ref)}>
+-              Ask about this over
+-            </button>
+-            <button type="button" className="link tap" onClick={() => onShare(ref)}>
+-              Share in chat
+-            </button>
+-          </div>
+-        )}
+-      </div>
+-
+-      {/* Said once, and only for a choice the reader made: following the live overs is announced by the page itself */}
+-      <p role="status" className="sr-only">
+-        {following ? '' : `Over ${over.over + 1}, ${overTally(over)}. ${headline(over)} ${movement(over, oversPerInnings)}`}
+-      </p>
+-
+-      <details className="border-t border-rule">
+-        <summary className="link tap text-sm">Over by over as a table</summary>
+-        <div className="overflow-x-auto pb-4">
+-          <table className="w-full max-w-md text-left text-sm tabular-nums">
+-            <thead className="border-b border-ink text-quiet">
+-              <tr>
+-                <th scope="col" className="py-2 font-normal">Over</th>
+-                <th scope="col" className="py-2 text-right font-normal">Runs</th>
+-                <th scope="col" className="py-2 text-right font-normal">Wickets</th>
+-                <th scope="col" className="py-2 text-right font-normal">Score</th>
+-              </tr>
+-            </thead>
+-            <tbody>
+-              {overs.map((o) => (
+-                <tr key={o.over} className="border-b border-rule">
+-                  <th scope="row" className="py-1.5 font-normal">
+-                    {o.over + 1}
+-                    {!o.complete && ' (so far)'}
+-                  </th>
+-                  <td className="py-1.5 text-right">{o.runs}</td>
+-                  <td className="py-1.5 text-right">{o.wickets}</td>
+-                  <td className="py-1.5 text-right font-bold">{`${o.after.runs}/${o.after.wickets}`}</td>
+-                </tr>
+-              ))}
+-            </tbody>
+-          </table>
+-        </div>
+-      </details>
+-    </section>
+-  );
+-}
+diff --git a/web/src/features/live/OverChart.tsx b/web/src/features/live/OverChart.tsx
+index cebba86..41594d3 100644
+--- a/web/src/features/live/OverChart.tsx
++++ b/web/src/features/live/OverChart.tsx
+@@ -1,92 +1,97 @@
+-import { useRef, type KeyboardEvent } from 'react';
++import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+ import type { Over } from '../../lib/innings';
+ import { overTally } from '../../lib/story';
++import { plural } from '../../lib/words';
+ 
+ type Props = {
+   overs: Over[];
++  /** The other innings, drawn as a line over each bar while the fan asked for it */
++  other?: Over[];
+   total: number;
+   /** Runs at the top of the scale. Shared by both innings, so their bars can be compared. */
+   top: number;
+   selected: number;
+-  /** The innings is finished: the overs left were never bowled */
+-  ended: boolean;
++  /** City of the innings on screen */
++  team: string;
++  following: boolean;
+   onSelect: (over: number) => void;
+ };
++const SLIDE_PX = 8; // below this a finger is tapping, or on its way to scroll the page
+ 
+-function WicketMark({ count }: { count: number }) {
+-  return (
+-    <span
+-      className={`absolute bottom-full left-1/2 flex -translate-x-1/2 items-center justify-center rounded-full bg-red text-[11px] leading-none text-paper tab:top-1/2 tab:bottom-auto tab:left-[calc(100%+3px)] tab:translate-x-0 tab:-translate-y-1/2 ${count > 1 ? 'size-[15px]' : 'size-1.5 tab:size-[7px]'}`}
+-    >
+-      {count > 1 && count}
+-    </span>
+-  );
+-}
+-
+-// Runs in every over, and the way to move through the innings: one bar is one button.
+-export function OverChart({ overs, total, top, selected, ended, onSelect }: Props) {
+-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
++/** Runs in every over, and the way to move through the innings. One control: slide a finger, or use the arrow keys. */
++export function OverChart({ overs, other, total, top, selected, team, following, onSelect }: Props) {
++  const [at, setAt] = useState<number | null>(null); // the over under the finger
++  const from = useRef<number | null>(null);
+   const last = overs.length - 1;
++  const clamp = (i: number) => Math.min(last, Math.max(0, i));
++  const under = (e: PointerEvent<HTMLElement>) => {
++    const box = e.currentTarget.getBoundingClientRect();
++    return clamp(Math.floor(((e.clientX - box.left) / box.width) * total));
++  };
++  const shown = at ?? selected;
++  const chosen = overs[selected] as Over;
+ 
+   const onKeyDown = (e: KeyboardEvent) => {
+-    const to = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: last }[e.key];
++    const to = { ArrowLeft: selected - 1, ArrowDown: selected - 1, ArrowRight: selected + 1, ArrowUp: selected + 1, Home: 0, End: last, PageDown: selected - 5, PageUp: selected + 5 }[e.key];
+     if (to === undefined) return;
+     e.preventDefault();
+-    if (to < 0 || to > last) return;
+-    onSelect(to);
+-    refs.current[to]?.focus();
++    if (clamp(to) !== selected) onSelect(clamp(to));
++  };
++  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
++    if (from.current === null) {
++      if (e.pointerType === 'mouse') setAt(under(e));
++    } else if (at !== null || Math.abs(e.clientX - from.current) > SLIDE_PX) setAt(under(e));
++  };
++  const leave = () => {
++    from.current = null;
++    setAt(null);
+   };
++  const height = (runs: number) => `max(3px, calc(${(runs / top).toFixed(3)} * var(--tall)))`;
+ 
+   return (
+     <div
+-      role="group"
+-      aria-label="Runs in each over. Choose an over to read its story. The left and right arrow keys move between overs."
+-      className="relative isolate grid pt-1.5 before:absolute before:inset-x-0 before:bottom-[24px] before:-z-10 before:border-t before:border-rule tab:pt-0.5 tab:before:bottom-[29px]"
+-      style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
++      role="slider"
++      tabIndex={0}
++      aria-label="Overs"
++      aria-valuemin={1}
++      aria-valuemax={overs.length}
++      aria-valuenow={selected + 1}
++      aria-valuetext={`${team}, over ${selected + 1}, ${plural(chosen.runs, 'run')}, ${chosen.wickets > 0 ? plural(chosen.wickets, 'wicket') : 'no wicket'}${chosen.complete ? '' : ' so far'}.${following ? ' Latest.' : ''}`}
++      className="chart"
++      onKeyDown={onKeyDown}
++      onPointerDown={(e) => {
++        from.current = e.clientX;
++        e.currentTarget.setPointerCapture?.(e.pointerId);
++      }}
++      onPointerMove={onPointerMove}
++      onPointerUp={(e) => {
++        onSelect(under(e));
++        leave();
++      }}
++      onPointerLeave={leave}
++      onPointerCancel={leave}
+     >
+       {Array.from({ length: total }, (_, i) => {
+         const o = overs[i];
+-        const chosen = o !== undefined && i === selected;
+-        const label = o ? `Over ${i + 1}, ${overTally(o)}${o.complete ? '' : ' so far'}` : `Over ${i + 1}, ${ended ? 'not bowled' : 'yet to be bowled'}`;
+-        const fill = chosen ? 'border-orange bg-orange' : 'border-ink bg-ink group-hover:scale-x-[1.12]';
+-        // On a phone twenty numbers do not fit: every fifth one and the selected one stay
+-        const numbered = i === 0 || (i + 1) % 5 === 0 || chosen;
++        const theirs = other?.[i];
++        const on = i === shown;
++        // Twenty numbers do not fit a phone: the first, every fifth and the open one, but never two side by side
++        const numbered = on || ((i === 0 || i % 5 === 4) && Math.abs(i - shown) > 1);
+         return (
+-          <button
+-            key={i}
+-            type="button"
+-            ref={(el) => {
+-              refs.current[i] = el;
+-            }}
+-            disabled={!o}
+-            aria-pressed={o ? chosen : undefined}
+-            tabIndex={chosen ? 0 : -1}
+-            onClick={() => onSelect(i)}
+-            onKeyDown={onKeyDown}
+-            className="group relative flex h-[119px] min-w-0 flex-col items-center justify-end outline-offset-0 tab:h-[148px]"
+-          >
+-            <span className="sr-only">{label}</span>
+-            {o && (
+-              <span aria-hidden="true" className={`relative mb-1 text-[11px] leading-tight font-bold tracking-[-0.05em] tabular-nums sm:text-xs tab:text-sm ${chosen ? 'text-red' : ''}`}>
+-                {o.runs}
+-                {o.wickets > 0 && <WicketMark count={o.wickets} />}
+-              </span>
+-            )}
+-            <span
+-              className={`w-[70%] transition-transform duration-150 tab:w-[66%] ${
+-                o ? `origin-bottom animate-grow border ${o.complete ? fill : `${fill} [background-image:repeating-linear-gradient(0deg,var(--color-paper)_0_2px,transparent_2px_5px)]`}` : 'hatch'
+-              } [height:calc(var(--share)*62px)] tab:[height:calc(var(--share)*88px)]`}
+-              style={{ '--share': o ? Math.max(o.runs / top, 0) : 0.7 } as React.CSSProperties}
+-            />
+-            <span
+-              aria-hidden="true"
+-              className={`text-xs leading-6 tabular-nums tab:leading-[29px] ${chosen ? 'font-bold text-red underline decoration-2 underline-offset-3' : 'text-quiet'} ${numbered ? '' : 'max-tab:invisible'}`}
+-            >
+-              {i + 1}
+-            </span>
+-          </button>
++          <span key={i} aria-hidden="true" className={`c ${on ? 'on' : ''}`}>
++            {on && o && <span className="v">{o.runs}</span>}
++            {o && Array.from({ length: Math.min(3, o.wickets) }, (_w, n) => <i key={n} className="w" />)}
++            <i key={o ? 'bar' : 'none'} className={o ? 'b up' : 'b no'} style={o && { height: height(o.runs) }} />
++            {theirs && <i className="o" style={{ bottom: `calc(22px + ${height(theirs.runs)})` }} />}
++            {numbered && <span className="t">{i + 1}</span>}
++          </span>
+         );
+       })}
++      {at !== null && at !== selected && overs[at] && (
++        <span aria-hidden="true" className="tip" style={{ bottom: '100%', left: `clamp(56px, ${((at + 0.5) / total) * 100}%, calc(100% - 56px))`, translate: '-50% 0' }}>
++          Over {at + 1}, {overTally(overs[at])}
++        </span>
++      )}
+     </div>
+   );
+ }
+diff --git a/web/src/features/live/RunsEachOver.tsx b/web/src/features/live/RunsEachOver.tsx
+new file mode 100644
+index 0000000..fb4ff24
+--- /dev/null
++++ b/web/src/features/live/RunsEachOver.tsx
+@@ -0,0 +1,154 @@
++import { useEffect, useState } from 'react';
++import { OverMarks } from '../../components/BallMark';
++import { Icon } from '../../components/Icon';
++import { oversOf, type Over } from '../../lib/innings';
++import type { OverRef } from '../../lib/over-ref';
++import { headline, movement, overTally } from '../../lib/story';
++import { shortTeam } from '../../lib/words';
++import { useLiveMatch } from '../../stores/live-match';
++import type { MatchDetail } from '../../types/api';
++import { OverChart } from './OverChart';
++import type { OverHistory } from './use-over-history';
++
++type Props = {
++  match: MatchDetail;
++  history: OverHistory;
++  /** Carry the open over into another section. Left out when there is no server to talk to. */
++  onAsk?: (ref: OverRef) => void;
++  onShare?: (ref: OverRef) => void;
++};
++
++// History. The chart is the navigation, the words explain the open over, and the ball marks prove it.
++// Opening an over never touches the score, the prediction or the copied text.
++export function RunsEachOver({ match, history, onAsk, onShare }: Props) {
++  const { overs, over, top, following, select, choices, shown } = history;
++  const [compared, setCompared] = useState(false);
++  const balls = useLiveMatch((s) => s.balls);
++  const cityOf = (innings: number) => shortTeam(match.innings.find((i) => i.number === innings)?.batting_team ?? match.team_a);
++  const team = cityOf(shown);
++  const other = choices.find((c) => c.innings === shown - 1);
++  const ref = { innings: over.innings, over: over.over };
++  const step = (to: number) => select({ innings: shown, over: to });
++
++  useEffect(() => {
++    if (following) return;
++    const onEscape = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && select(null);
++    window.addEventListener('keydown', onEscape);
++    return () => window.removeEventListener('keydown', onEscape);
++  });
++
++  return (
++    <section aria-labelledby="overs-title" className="card">
++      <div className="flex min-h-11 items-center justify-between gap-3">
++        <h2 id="overs-title" className="h3">
++          Runs each over
++        </h2>
++        {other ? (
++          <button type="button" className="text" aria-pressed={compared} onClick={() => setCompared((v) => !v)}>
++            {compared ? 'Hide' : 'Show'} {cityOf(other.innings)}
++          </button>
++        ) : (
++          <span className="soft">{team}</span>
++        )}
++      </div>
++
++      <OverChart
++        key={shown}
++        overs={overs}
++        other={compared && other ? oversOf(balls, other.innings, match.overs_per_innings) : undefined}
++        total={match.overs_per_innings}
++        top={top}
++        selected={over.over}
++        team={team}
++        following={following}
++        onSelect={step}
++      />
++      <p className="legend small soft mt-1">
++        <span>
++          <i /> {team}
++        </span>
++        <span>
++          <i className="lw" /> Wicket
++        </span>
++        {compared && other && (
++          <span>
++            <i className="lo" /> {cityOf(other.innings)}
++          </span>
++        )}
++        <span>Tap an over to open it</span>
++      </p>
++
++      <div className="rule" />
++      <div className="flex items-start justify-between gap-3">
++        <div className="min-w-0">
++          <p className="small soft num">
++            Over {over.over + 1}, {overTally(over)}
++          </p>
++          <h3 className="h2">{headline(over)}</h3>
++        </div>
++        <div className="flex shrink-0 gap-2">
++          <button type="button" aria-label="Previous over" className="btn round" disabled={over.over === (overs[0] as Over).over} onClick={() => step(over.over - 1)}>
++            <Icon name="prev" />
++          </button>
++          <button type="button" aria-label="Next over" className="btn round" disabled={over.over >= overs.length - 1} onClick={() => step(over.over + 1)}>
++            <Icon name="next" />
++          </button>
++        </div>
++      </div>
++      <div className="mt-3">
++        <OverMarks balls={over.balls} />
++      </div>
++      {!following && (
++        <>
++          <p className="soft num mt-3">
++            {movement(over, match.overs_per_innings)} {(over.balls[0] as Over['balls'][number]).bowler} bowled.
++          </p>
++          <div className="mt-1 flex flex-wrap gap-x-5">
++            {onAsk && (
++              <button type="button" className="text" onClick={() => onAsk(ref)}>
++                Ask about this over
++              </button>
++            )}
++            {onShare && (
++              <button type="button" className="text" onClick={() => onShare(ref)}>
++                Share in chat
++              </button>
++            )}
++            <button type="button" className="text" onClick={() => select(null)}>
++              Back to latest
++            </button>
++          </div>
++        </>
++      )}
++
++      <details>
++        <summary className="text">As a table</summary>
++        <table className="table">
++          <thead>
++            <tr>
++              <th scope="col">Over</th>
++              <th scope="col">Runs</th>
++              <th scope="col">Wkts</th>
++              <th scope="col">Score</th>
++            </tr>
++          </thead>
++          <tbody>
++            {overs.map((o) => (
++              <tr key={o.over}>
++                <th scope="row">
++                  {o.over + 1}
++                  {!o.complete && ' (so far)'}
++                </th>
++                <td>{o.runs}</td>
++                <td>{o.wickets}</td>
++                <td>
++                  <b>{`${o.after.runs}/${o.after.wickets}`}</b>
++                </td>
++              </tr>
++            ))}
++          </tbody>
++        </table>
++      </details>
++    </section>
++  );
++}
+diff --git a/web/src/features/live/ScoreHero.tsx b/web/src/features/live/ScoreHero.tsx
+deleted file mode 100644
+index a415833..0000000
+--- a/web/src/features/live/ScoreHero.tsx
++++ /dev/null
+@@ -1,70 +0,0 @@
+-import { ConnectionStatus } from '../../components/ConnectionStatus';
+-import { Stadium } from '../../components/Stadium';
+-import { useLiveMatch } from '../../stores/live-match';
+-import type { MatchDetail } from '../../types/api';
+-import type { Current } from './use-current';
+-
+-const Divider = () => <span aria-hidden="true" className="mx-0.5 h-[13px] border-l border-rule tab:mx-1" />;
+-
+-// The present, at a glance: who is batting, the score, the overs. The biggest thing on the page (docs/03 section 1).
+-// Numbers come straight from the server's score for the latest ball.
+-export function ScoreHero({ match, current }: { match: MatchDetail; current: Current }) {
+-  const conn = useLiveMatch((s) => s.conn);
+-  const { score, batting, bowling, first, lastResult, inningsName, paused } = current;
+-
+-  return (
+-    <section aria-label="Current score" className="relative isolate overflow-hidden tab:grid tab:grid-cols-[1.08fr_1fr] tab:items-center">
+-      <div className="pt-[22px] pb-[18px] tab:pt-[29px] tab:pb-7">
+-        <div className="flex items-center gap-2 tab:gap-2.5">
+-          {match.status === 'live' || conn !== 'live' ? <ConnectionStatus state={conn} paused={paused} /> : <p className="kicker text-quiet">{match.status === 'completed' ? 'Result' : 'Upcoming'}</p>}
+-          <Divider />
+-          <p className="kicker truncate">{[match.format, inningsName].filter(Boolean).join(' / ')}</p>
+-        </div>
+-
+-        <h1 className="headline mt-[11px] text-[clamp(25px,6.9vw,37px)] tab:mt-3.5 tab:text-[clamp(30px,3.2vw,45px)]">
+-          {score ? (
+-            batting
+-          ) : (
+-            <>
+-              {match.team_a} <span className="font-normal text-quiet">v</span> {match.team_b}
+-            </>
+-          )}
+-        </h1>
+-
+-        {score ? (
+-          <>
+-            <p className="mt-px mb-[9px] flex flex-col items-start gap-2 leading-none tab:mt-0.5 tab:mb-[11px] tab:flex-row tab:items-center tab:gap-5 desk:gap-7">
+-              <span className="sr-only">{`${score.runs} for ${score.wickets}`}</span>
+-              <span aria-hidden="true" className="-ml-[.045em] text-[clamp(65px,17vw,88px)] font-bold tracking-[-0.092em] whitespace-nowrap tabular-nums tab:text-[clamp(100px,10vw,141px)]">
+-                {score.runs}
+-                <span className="mx-[.055em] text-[.94em] font-normal text-red">/</span>
+-                {score.wickets}
+-              </span>
+-              <span className="flex items-baseline gap-1.5 text-base font-bold tabular-nums tab:flex-col tab:items-start tab:gap-[7px] tab:border-l tab:border-rule tab:pl-[13px] tab:text-2xl desk:pl-6 desk:text-[29px]">
+-                {score.overs}
+-                <span className="kicker text-quiet">overs</span>
+-              </span>
+-            </p>
+-            <p className="max-w-[58%] text-[13px] text-quiet tab:max-w-none tab:text-base">
+-              {first ? (
+-                <>
+-                  {first.batting_team} <strong className="text-ink tabular-nums">{`${first.runs}/${first.wickets}`}</strong>
+-                </>
+-              ) : (
+-                <>v {bowling}</>
+-              )}
+-              {lastResult && <span className="block text-[13px]">Last match: {lastResult}</span>}
+-            </p>
+-          </>
+-        ) : (
+-          <p className="mt-3 mb-6 max-w-[58%] text-quiet tab:mb-16">
+-            {match.format}, {match.overs_per_innings} overs a side
+-          </p>
+-        )}
+-      </div>
+-      <div className="absolute right-[-2px] bottom-0 -z-10 h-[85%] w-[42%] sm:right-[-12px] sm:w-[46%] tab:relative tab:right-0 tab:z-0 tab:h-full tab:w-auto tab:self-stretch">
+-        <Stadium team={match.team_a} className="absolute inset-0 size-full" />
+-      </div>
+-    </section>
+-  );
+-}
+diff --git a/web/src/features/live/ScorePanel.tsx b/web/src/features/live/ScorePanel.tsx
+new file mode 100644
+index 0000000..90aef74
+--- /dev/null
++++ b/web/src/features/live/ScorePanel.tsx
+@@ -0,0 +1,86 @@
++import { useMemo, useRef } from 'react';
++import { ConnectionStatus } from '../../components/ConnectionStatus';
++import { Icon } from '../../components/Icon';
++import { atThisStage, equation, outWords, paceLines, progress } from '../../lib/chase';
++import { wholeInnings } from '../../lib/innings';
++import { useLiveMatch } from '../../stores/live-match';
++import type { MatchDetail } from '../../types/api';
++import { RestingBall } from '../ball/RestingBall';
++import { Crease } from './Crease';
++import type { Current } from './use-current';
++import { usePanelTurn } from './use-panel-turn';
++
++/** The runs the side being chased had made after as many balls. null outside a chase, or when their start is not here. */
++export function useTheirs({ first, score }: Current): number | null {
++  const balls = useLiveMatch((s) => s.balls);
++  const theirs = useMemo(() => (first && wholeInnings(balls).includes(first.number) ? balls.filter((b) => b.innings === first.number) : null), [balls, first]);
++  return score ? atThisStage(theirs, score.legal_balls) : null;
++}
++
++export function ChaseBar({ current }: { current: Current }) {
++  const { share, marker, label } = progress(current.situation, useTheirs(current));
++  return (
++    <div role="img" aria-label={label} className="chase">
++      <i style={{ width: `${share * 100}%` }} />
++      {marker !== null && <b style={{ left: `${Math.min(99, marker * 100)}%` }} />}
++    </div>
++  );
++}
++
++/** The height is fixed and the letters get narrower, so a longer score never moves what is below it */
++function Score({ runs, wickets }: { runs: number; wickets: number }) {
++  const text = `${runs}/${wickets}`;
++  const digits = text.length - 1;
++  return (
++    <p className="score" style={{ fontStretch: digits <= 3 ? '112%' : digits === 4 ? '94%' : '80%' }}>
++      <span className="sr-only">{`${runs} for ${wickets}`}</span>
++      <span aria-hidden="true">
++        {[...text].map((c, i) => (
++          <i key={`${i}${c}`} className="roll">
++            {c}
++          </i>
++        ))}
++      </span>
++    </p>
++  );
++}
++
++// The present, always: nothing the fan opens or reads changes anything in here
++export function ScorePanel({ match, current, onTeam }: { match: MatchDetail; current: Current; onTeam?: () => void }) {
++  const conn = useLiveMatch((s) => s.conn);
++  const balls = useLiveMatch((s) => s.balls);
++  const panel = useRef<HTMLElement>(null);
++  usePanelTurn(panel, match.overs_per_innings);
++  const { score, batting, situation, first, paused } = current;
++  const [pace, rate] = paceLines(situation, first, useTheirs(current));
++  const marked = pace?.endsWith('at this stage');
++  const out = balls.at(-1)?.wicket && wholeInnings(balls).includes(current.innings) ? outWords(balls.filter((b) => b.innings === current.innings), match.overs_per_innings) : null;
++  const running = match.status === 'live' || conn !== 'live';
++
++  return (
++    <section ref={panel} aria-label="Current score" className="panel live">
++      <div className="flex min-h-6 items-center justify-between gap-3">
++        <button type="button" className="h3 -my-2.5 flex min-h-11 min-w-0 items-center gap-1" onClick={onTeam} disabled={!onTeam}>
++          <span className="truncate">{score ? batting : `${match.team_a} v ${match.team_b}`}</span>
++          {onTeam && <Icon name="down" size={18} />}
++          {onTeam && <span className="sr-only">, change match</span>}
++        </button>
++        {running ? <ConnectionStatus state={conn} paused={paused} /> : <p className="status">{match.status === 'completed' ? 'Finished' : 'Upcoming'}</p>}
++      </div>
++      {score && <Score runs={score.runs} wickets={score.wickets} />}
++      {score && <p className="soft num">{score.overs} overs</p>}
++      <p className="h2 num mt-2.5">{out ?? equation(situation)}</p>
++      {score && <ChaseBar current={current} />}
++      <p className="sayer small num min-h-11">
++        {marked && <i aria-hidden="true" className="notch" />}
++        {pace}
++        {rate && <span className="block">{rate}</span>}
++      </p>
++      <div className="max-lg:hidden">
++        <div className="mt-[min(20px,2dvh)] mb-[min(12px,1.4dvh)] border-t border-ink/15" />
++        <Crease current={current} />
++      </div>
++      <RestingBall />
++    </section>
++  );
++}
+diff --git a/web/src/features/live/SinceYouLeft.tsx b/web/src/features/live/SinceYouLeft.tsx
+index 36d7b1a..d5c6ea8 100644
+--- a/web/src/features/live/SinceYouLeft.tsx
++++ b/web/src/features/live/SinceYouLeft.tsx
+@@ -33,40 +33,43 @@ function useLeft(matchId: string): [Left | null, () => void] {
+   return [left, () => setLeft(null)];
+ }
+ 
+-// A returning fan's first question is "what did I miss?". One line answers it, and opens the over they left in.
++const GONE_AFTER = 30; // balls watched since coming back
++
++// A returning fan's first question is "what did I miss?". One sentence answers it, and opens the over they left in.
+ export function SinceYouLeft({ match, onOpen }: { match: MatchDetail; onOpen: (ref: OverRef) => void }) {
+   const [left, dismiss] = useLeft(match.id);
+   const last = useLiveMatch((s) => s.balls.at(-1));
+   const ready = useLiveMatch((s) => s.ready);
+-  if (!left || !last || !ready || last.seq - left.ball.seq < WORTH_SAYING) return null;
++  const [backAt, setBackAt] = useState<number | null>(null);
++  if (left && last && ready && backAt === null) setBackAt(last.seq);
++  if (!left || !last || !ready || last.seq - left.ball.seq < WORTH_SAYING || (backAt !== null && last.seq - backAt >= GONE_AFTER)) return null;
+ 
+   const { ball } = left;
+   const team = match.innings.find((i) => i.number === ball.innings)?.batting_team;
+-  const then = `${team ? `${shortTeam(team)} were ` : ''}${ball.score.runs}/${ball.score.wickets}`;
+-  const runs = last.score.runs - ball.score.runs;
+   const wickets = last.score.wickets - ball.score.wickets;
+-  const news = last.innings === ball.innings ? `${plural(runs, 'run')}${wickets > 0 ? ` and ${plural(wickets, 'wicket')}` : ''} since then.` : 'A new innings has started since then.';
++  const news = last.innings === ball.innings ? `${plural(last.score.runs - ball.score.runs, 'run')}${wickets > 0 ? ` and ${plural(wickets, 'wicket')}` : ''} since you left` : 'A new innings has started since you left';
+ 
+   return (
+-    <aside aria-label="Since you left" className="flex animate-fade flex-wrap items-center justify-between gap-x-6 border-b border-rule py-2 text-[15px]">
+-      <p className="tabular-nums">
+-        <span className="font-display italic">When you left at {formatWhen(left.at)}</span>, {then}. <strong>{news}</strong>
++    <aside aria-label="Since you left" className="card num" style={{ background: 'var(--tint)' }}>
++      <p className="h2">{news}</p>
++      <p className="mt-0.5">
++        You left at {formatWhen(left.at)}, when {team ? shortTeam(team) : 'the score'} {team ? 'were' : 'was'} {`${ball.score.runs}/${ball.score.wickets}`}.
+       </p>
+-      <span className="flex gap-5 text-sm">
++      <div className="mt-3.5 flex flex-wrap gap-2">
+         <button
+           type="button"
+-          className="link tap"
++          className="btn solid"
+           onClick={() => {
+             onOpen({ innings: ball.innings, over: ball.over });
+             dismiss();
+           }}
+         >
+-          Pick up from over {ball.over + 1}
++          Catch up from over {ball.over + 1}
+         </button>
+-        <button type="button" className="link tap" onClick={dismiss}>
++        <button type="button" className="btn" onClick={dismiss}>
+           Dismiss
+         </button>
+-      </span>
++      </div>
+     </aside>
+   );
+ }
+diff --git a/web/src/features/live/WicketAlerts.tsx b/web/src/features/live/WicketAlerts.tsx
+index 13268fb..c34984b 100644
+--- a/web/src/features/live/WicketAlerts.tsx
++++ b/web/src/features/live/WicketAlerts.tsx
+@@ -54,7 +54,8 @@ export function WicketAlerts({ match }: { match: MatchDetail }) {
+     return () => clearTimeout(timer);
+   }, [until]);
+ 
+-  if (!supported() || match.status !== 'live') return null;
++  if (match.status !== 'live') return null;
++  if (!supported()) return /iPhone|iPad/.test(navigator.userAgent) ? <p className="small soft px-1">For wicket alerts on iPhone, add Krikbuzz to your Home Screen first.</p> : null;
+ 
+   const attempt = async (work: () => Promise<void>, failed: string) => {
+     setProblem(null);
+@@ -81,30 +82,30 @@ export function WicketAlerts({ match }: { match: MatchDetail }) {
+     }, 'The alerts could not be switched off. Try again, or block notifications for this site in your browser.');
+ 
+   return (
+-    <div className="flex flex-wrap items-center gap-x-4 border-b border-rule py-1.5 text-sm">
++    <div className="small flex flex-wrap items-center gap-x-4 px-1">
+       {until !== null ? (
+         <>
+           <p role="status">Wicket alerts are on until {formatClock(until)}.</p>
+-          <button type="button" disabled={busy} onClick={() => void switchOff()} className="link tap">
++          <button type="button" disabled={busy} onClick={() => void switchOff()} className="text">
+             Turn off
+           </button>
+         </>
+       ) : user ? (
+         <>
+-          <button type="button" disabled={busy} onClick={() => void switchOn()} className="link tap">
++          <button type="button" disabled={busy} onClick={() => void switchOn()} className="text">
+             Alert me to wickets
+           </button>
+-          <p role="status" className="text-quiet">
++          <p role="status" className="soft">
+             {busy ? 'Switching on. The first time this can take half a minute.' : 'For one hour, with this page closed too.'}
+           </p>
+         </>
+       ) : (
+-        <Link to={loginUrl(pathname + search)} className="link tap">
++        <Link to={loginUrl(pathname + search)} className="text">
+           Log in for wicket alerts
+         </Link>
+       )}
+       {problem && (
+-        <p role="alert" className="w-full pb-3 text-red">
++        <p role="alert" className="w-full pb-3 text-err">
+           {problem}
+         </p>
+       )}
+diff --git a/web/src/features/live/use-over-history.ts b/web/src/features/live/use-over-history.ts
+index a4d74ea..ece2cd4 100644
+--- a/web/src/features/live/use-over-history.ts
++++ b/web/src/features/live/use-over-history.ts
+@@ -1,5 +1,4 @@
+ import { useMemo } from 'react';
+-import type { InningsOption } from '../../components/InningsChoice';
+ import { matchNumber } from '../../lib/format';
+ import { oversOf, wholeInnings, type Over } from '../../lib/innings';
+ import type { OverRef } from '../../lib/over-ref';
+@@ -8,6 +7,8 @@ import { useLiveMatch } from '../../stores/live-match';
+ import type { MatchDetail } from '../../types/api';
+ import { useOverChoice } from './use-current';
+ 
++export type InningsOption = { innings: number; label: string };
++
+ /** The innings that can be opened: both of this match, and in the demo the last match's chase while a new one begins */
+ export function useInningsChoices(match: MatchDetail): InningsOption[] {
+   const balls = useLiveMatch((s) => s.balls);
+@@ -18,10 +19,8 @@ export function useInningsChoices(match: MatchDetail): InningsOption[] {
+     const here = whole.filter((n) => !match.is_demo || matchNumber(n) === matchNumber(now));
+     const shown = here.length === 1 && whole.length > 1 ? whole.slice(-2) : here;
+     return shown.map((innings) => {
+-      const last = balls.findLast((b) => b.innings === innings);
+       const team = match.innings.find((i) => i.number === innings)?.batting_team;
+-      const score = last ? `${last.score.runs}/${last.score.wickets}` : '';
+-      return { innings, label: `${team ? shortTeam(team) : 'Innings'} ${score}${here.includes(innings) ? '' : ' (last match)'}` };
++      return { innings, label: `${team ? shortTeam(team) : 'Innings'}${here.includes(innings) ? '' : ', last match'}` };
+     });
+   }, [balls, match]);
+ }
+diff --git a/web/src/features/live/use-panel-turn.ts b/web/src/features/live/use-panel-turn.ts
+new file mode 100644
+index 0000000..e3f70b6
+--- /dev/null
++++ b/web/src/features/live/use-panel-turn.ts
+@@ -0,0 +1,41 @@
++import { useEffect, type RefObject } from 'react';
++import { inningsOver } from '../../lib/innings';
++import { useLiveMatch } from '../../stores/live-match';
++import { lessMovement, useSettings } from '../../stores/settings';
++
++const HOLD_MS = 2100;
++const at = (deg: number) => ({ transform: `perspective(1600px) rotateX(${deg}deg)` });
++
++/** Edge on, change, and round again */
++export function turn(panel: HTMLElement, change: () => void) {
++  if (lessMovement() || !panel.animate) return change();
++  void panel
++    .animate([at(0), at(-90)], { duration: 240, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' })
++    .finished.then((out) => {
++      change();
++      out.cancel();
++      panel.animate([at(90), at(0)], { duration: 420, easing: 'cubic-bezier(.15,.8,.25,1)' });
++    })
++    .catch(() => {}); // the page was left, or a newer turn took over
++}
++
++/** The score panel turns over for the two things that change everything: a wicket and a new innings */
++export function usePanelTurn(panel: RefObject<HTMLElement | null>, oversPerInnings: number) {
++  useEffect(() => {
++    let back: ReturnType<typeof setTimeout> | undefined;
++    const stop = useLiveMatch.subscribe((s, before) => {
++      const [ball, last, el] = [s.balls.at(-1), before.balls.at(-1), panel.current];
++      if (!ball || !last || !el || ball.seq !== last.seq + 1 || s.conn !== 'live' || document.hidden || !useSettings.getState().celebrations) return;
++      if (ball.innings !== last.innings) turn(el, () => {});
++      if (!ball.wicket || inningsOver(ball.score, oversPerInnings)) return;
++      clearTimeout(back);
++      if (lessMovement()) return;
++      turn(el, () => el.classList.add('dark'));
++      back = setTimeout(() => turn(el, () => el.classList.remove('dark')), HOLD_MS);
++    });
++    return () => {
++      stop();
++      clearTimeout(back);
++    };
++  }, [panel, oversPerInnings]);
++}
+diff --git a/web/src/features/matches/MatchList.tsx b/web/src/features/matches/MatchList.tsx
+new file mode 100644
+index 0000000..d1af219
+--- /dev/null
++++ b/web/src/features/matches/MatchList.tsx
+@@ -0,0 +1,37 @@
++import { Link } from 'react-router';
++import { Icon } from '../../components/Icon';
++import { asText, situation } from '../../lib/situation';
++import { shortTeam } from '../../lib/words';
++import type { MatchSummary } from '../../types/api';
++
++/** What the list knows about a match, in the words the match page would use */
++export function noteOf(m: MatchSummary): string {
++  if (!m.score) return m.status === 'scheduled' ? 'Not started yet' : 'No score yet';
++  const batting = m.score.batting_team;
++  return asText(situation({ score: m.score, batting, bowling: batting === m.team_a ? m.team_b : m.team_a, oversPerInnings: m.overs_per_innings }));
++}
++
++/** Rows of matches: on the landing page, and in the sheet inside a match, where `current` is the open one */
++export function MatchList({ matches, current }: { matches: MatchSummary[]; current?: string }) {
++  return (
++    <ul>
++      {matches.map((m) => (
++        <li key={m.id}>
++          <Link to={`/match/${m.id}`} aria-current={m.id === current ? 'page' : undefined} className="game" style={m.id === current ? { background: 'var(--tint)' } : undefined}>
++            <img src="/ball.webp" alt="" className="size-[52px]" />
++            <span className="min-w-0">
++              <span className="h3 block">
++                {shortTeam(m.team_a)} v {shortTeam(m.team_b)}
++              </span>
++              <span className="small soft block">{noteOf(m)}</span>
++            </span>
++            <span className="h2 num flex items-center gap-2">
++              {m.score && `${m.score.runs}/${m.score.wickets}`}
++              {m.id === current && <Icon name="tick" />}
++            </span>
++          </Link>
++        </li>
++      ))}
++    </ul>
++  );
++}
+diff --git a/web/src/features/matches/MatchesSheet.tsx b/web/src/features/matches/MatchesSheet.tsx
+new file mode 100644
+index 0000000..564ee80
+--- /dev/null
++++ b/web/src/features/matches/MatchesSheet.tsx
+@@ -0,0 +1,22 @@
++import { RetryButton } from '../../components/Banner';
++import { Sheet } from '../../components/Sheet';
++import { Skeleton } from '../../components/Skeleton';
++import { useMatches } from '../../lib/queries';
++import { MatchList } from './MatchList';
++
++export function MatchesSheet({ current, onClose }: { current: string; onClose: () => void }) {
++  const { data, isPending, isError, refetch } = useMatches();
++  return (
++    <Sheet title="Matches" onClose={onClose}>
++      <div className="mt-2">
++        {isPending && <Skeleton lines={3} label="Loading matches" />}
++        {isError && !data && (
++          <p role="alert" className="flex flex-wrap items-center justify-between gap-3">
++            We couldn&apos;t load the matches. <RetryButton onClick={() => void refetch()} />
++          </p>
++        )}
++        {data && <MatchList matches={data} current={current} />}
++      </div>
++    </Sheet>
++  );
++}
+diff --git a/web/src/features/scorecard/Compare.tsx b/web/src/features/scorecard/Compare.tsx
+new file mode 100644
+index 0000000..0fbbf6d
+--- /dev/null
++++ b/web/src/features/scorecard/Compare.tsx
+@@ -0,0 +1,136 @@
++import { useState, type KeyboardEvent, type PointerEvent } from 'react';
++import { verdict } from '../../lib/chase';
++import { oversText, runsAfter, wholeInnings } from '../../lib/innings';
++import { shortTeam } from '../../lib/words';
++import { useLiveMatch } from '../../stores/live-match';
++import type { Ball } from '../../types/api';
++import type { Current } from '../live/use-current';
++
++const line = (balls: Ball[], length: number, top: number) => [`0,${top}`, ...balls.map((b) => `${Math.min(b.score.legal_balls, length)},${top - b.score.runs}`)].join(' ');
++const count = (balls: Ball[], test: (b: Ball) => boolean) => balls.filter(test).length;
++
++function tally(balls: Ball[], from: number, to: number): string {
++  const part = balls.filter((b) => b.over >= from && b.over < to);
++  return part.length === 0 ? '–' : `${part.reduce((n, b) => n + b.runs_bat + b.extras, 0)}/${count(part, (b) => b.wicket)}`;
++}
++
++// Both innings on one pair of axes, ball for ball: is the chase ahead or behind? Only from innings that are here from
++// their first ball.
++export function Compare({ current }: { current: Current }) {
++  const balls = useLiveMatch((s) => s.balls);
++  const [at, setAt] = useState<number | null>(null); // the over being read
++  const whole = wholeInnings(balls);
++  const { score, innings, batting, first, oversPerInnings, result } = current;
++  if (!score || !first) return <p className="card soft">The comparison starts with the second innings.</p>;
++  if (!whole.includes(innings) || !whole.includes(first.number)) return <p className="card soft">Not enough recorded balls to compare.</p>;
++
++  const chase = balls.filter((b) => b.innings === innings);
++  const set = balls.filter((b) => b.innings === first.number);
++  const length = oversPerInnings * 6;
++  const top = Math.ceil(Math.max(first.runs, score.runs, 50) / 50) * 50;
++  const [chasing, setting] = [shortTeam(batting), shortTeam(first.batting_team)];
++  const now = Math.ceil(score.legal_balls / 6);
++  const legal = at === null ? score.legal_balls : Math.min(at * 6, score.legal_balls);
++  const [mine, theirs] = [at === null ? score.runs : runsAfter(chase, legal), runsAfter(set, legal)];
++
++  const onMove = (e: PointerEvent<HTMLElement>) => {
++    const box = e.currentTarget.getBoundingClientRect();
++    setAt(Math.min(now, Math.max(1, Math.round(((e.clientX - box.left) / box.width) * oversPerInnings))));
++  };
++  const onKeyDown = (e: KeyboardEvent) => {
++    const to = { ArrowLeft: (at ?? now) - 1, ArrowRight: (at ?? now) + 1, Home: 1, End: now, Escape: 0 }[e.key];
++    if (to === undefined) return;
++    e.preventDefault();
++    setAt(to < 1 && e.key !== 'Escape' ? 1 : to < 1 || to >= now ? null : to);
++  };
++  const x = (balls: number) => `${(balls / length) * 100}%`;
++  const y = (runs: number) => `${100 - (runs / top) * 100}%`;
++  const phases = [
++    [0, 6],
++    [6, 15],
++    [15, 20],
++  ].map(([a = 0, b = 0]) => ({ name: `Overs ${a + 1} to ${b}${score.legal_balls > a * 6 && score.legal_balls < b * 6 ? ' so far' : ''}`, cells: [chase, set].map((i) => tally(i, a, b)) }));
++  const rows = [
++    ...(oversPerInnings === 20 ? phases : []),
++    { name: 'Fours', cells: [chase, set].map((i) => count(i, (b) => b.runs_bat === 4)) },
++    { name: 'Sixes', cells: [chase, set].map((i) => count(i, (b) => b.runs_bat === 6)) },
++    { name: 'Balls without a run', cells: [chase, set].map((i) => count(i, (b) => b.legal && b.runs_bat + b.extras === 0)) },
++  ];
++
++  return (
++    <div className="stack">
++      <section aria-labelledby="compare-title" className="card">
++        <h2 id="compare-title" className="h2 num">
++          {at === null && result ? result : verdict(mine, theirs, setting)}
++        </h2>
++        <p className="soft num min-h-6">
++          {at === null ? `At the same stage, after ${oversText(legal)} overs.` : `After ${oversText(legal)} overs: ${chasing} ${mine}, ${setting} ${theirs}.`}
++        </p>
++        <div
++          role="slider"
++          tabIndex={0}
++          aria-label="Overs compared"
++          aria-valuemin={1}
++          aria-valuemax={Math.max(1, now)}
++          aria-valuenow={at ?? Math.max(1, now)}
++          aria-valuetext={`After ${oversText(legal)} overs: ${chasing} ${mine}, ${setting} ${theirs}`}
++          className="relative mt-5 h-[220px] touch-pan-y"
++          onPointerMove={onMove}
++          onPointerDown={onMove}
++          onPointerLeave={() => setAt(null)}
++          onKeyDown={onKeyDown}
++          onBlur={() => setAt(null)}
++        >
++          {Array.from({ length: top / 50 }, (_, i) => (i + 1) * 50).map((tick) => (
++            <div key={tick} aria-hidden="true" className="absolute inset-x-0 border-t border-line" style={{ top: y(tick) }}>
++              <span className="label soft num absolute">{tick}</span>
++            </div>
++          ))}
++          <svg aria-hidden="true" viewBox={`0 0 ${length} ${top}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" fill="none" strokeLinejoin="round" strokeLinecap="round">
++            <polyline points={line(set, length, top)} stroke="var(--edge)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
++            <polyline points={line(chase, length, top)} stroke="var(--accent)" strokeWidth="5" vectorEffect="non-scaling-stroke" />
++          </svg>
++          <span aria-hidden="true" className="absolute size-3.5 -translate-1/2 rounded-full border-3 border-card bg-accent" style={{ left: x(legal), top: y(mine) }} />
++        </div>
++        <div aria-hidden="true" className="label soft num relative mt-1.5 h-5">
++          {Array.from({ length: oversPerInnings / 5 }, (_, i) => (i + 1) * 5).map((o) => (
++            <span key={o} className={`absolute ${o === oversPerInnings ? '-translate-x-full' : '-translate-x-1/2'}`} style={{ left: x(o * 6) }}>
++              {o}
++            </span>
++          ))}
++        </div>
++        <p className="legend small soft">
++          <span>
++            <i style={{ height: 5, width: 18, background: 'var(--accent)' }} /> {chasing}
++          </span>
++          <span>
++            <i style={{ height: 3, width: 18, background: 'var(--edge)' }} /> {setting}
++          </span>
++        </p>
++      </section>
++      <section aria-label="Phases" className="card">
++        <table className="table">
++          <thead>
++            <tr>
++              <td />
++              <th scope="col">{chasing}</th>
++              <th scope="col">{setting}</th>
++            </tr>
++          </thead>
++          <tbody>
++            {rows.map((r) => (
++              <tr key={r.name}>
++                <th scope="row">{r.name}</th>
++                {r.cells.map((c, i) => (
++                  <td key={i} style={{ width: 92 }}>
++                    {i === 0 ? <b>{c}</b> : c}
++                  </td>
++                ))}
++              </tr>
++            ))}
++          </tbody>
++        </table>
++      </section>
++    </div>
++  );
++}
+diff --git a/web/src/features/scorecard/Comparison.tsx b/web/src/features/scorecard/Comparison.tsx
+deleted file mode 100644
+index 813b70b..0000000
+--- a/web/src/features/scorecard/Comparison.tsx
++++ /dev/null
+@@ -1,83 +0,0 @@
+-import { useState, type PointerEvent } from 'react';
+-import { oversText, runsAfter, wholeInnings } from '../../lib/innings';
+-import { plural, shortTeam } from '../../lib/words';
+-import { useLiveMatch } from '../../stores/live-match';
+-import type { Ball } from '../../types/api';
+-import type { Current } from '../live/use-current';
+-
+-const line = (balls: Ball[], length: number, top: number) => [`0,${top}`, ...balls.map((b) => `${Math.min(b.score.legal_balls, length)},${top - b.score.runs}`)].join(' ');
+-
+-// The two innings on one pair of axes, ball for ball: is the chase ahead or behind? Only drawn in a chase, and only
+-// from innings that are here from their first ball.
+-export function Comparison({ current, oversPerInnings }: { current: Current; oversPerInnings: number }) {
+-  const balls = useLiveMatch((s) => s.balls);
+-  const [at, setAt] = useState<number | null>(null); // the over under the pointer
+-
+-  const whole = wholeInnings(balls);
+-  const { score, innings, batting, first } = current;
+-  if (!score || !first || !whole.includes(innings) || !whole.includes(first.number)) return null;
+-
+-  const chase = balls.filter((b) => b.innings === innings);
+-  const set = balls.filter((b) => b.innings === first.number);
+-  const length = oversPerInnings * 6;
+-  const top = Math.ceil(Math.max(first.runs, score.runs, 50) / 50) * 50;
+-  const [chasing, setting] = [shortTeam(batting), shortTeam(first.batting_team)];
+-
+-  const legal = at === null ? score.legal_balls : Math.min(at * 6, score.legal_balls);
+-  const [mine, theirs] = [at === null ? score.runs : runsAfter(chase, legal), runsAfter(set, legal)];
+-  const lead = mine - theirs;
+-  const verdict = lead === 0 ? `level with ${setting}` : `${plural(Math.abs(lead), 'run')} ${lead > 0 ? 'ahead of' : 'behind'} ${setting}`;
+-
+-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+-    const box = e.currentTarget.getBoundingClientRect();
+-    setAt(Math.max(1, Math.min(oversPerInnings, Math.round(((e.clientX - box.left) / box.width) * oversPerInnings))));
+-  };
+-
+-  const y = (runs: number) => `${100 - (runs / top) * 100}%`;
+-  const x = (l: number) => `${(l / length) * 100}%`;
+-  return (
+-    <section aria-labelledby="compare-title">
+-      <h2 id="compare-title" className="headline text-[22px] sm:text-[25px]">
+-        How the chase compares
+-      </h2>
+-      <p className="mt-1 min-h-12 text-[15px] tabular-nums">
+-        After {oversText(legal)} overs {chasing} are <strong>{verdict}</strong> at the same stage.
+-      </p>
+-      <div className="mt-2 pl-8">
+-        <div className="relative h-44 border-b border-ink tab:h-52" onPointerMove={onMove} onPointerLeave={() => setAt(null)}>
+-          {Array.from({ length: top / 50 }, (_, i) => (i + 1) * 50).map((tick) => (
+-            <div key={tick} aria-hidden="true" className="absolute inset-x-0 border-t border-rule/70" style={{ top: y(tick) }}>
+-              <span className="absolute right-full -translate-y-1/2 pr-2 text-xs text-quiet tabular-nums">{tick}</span>
+-            </div>
+-          ))}
+-          <svg role="img" aria-label={`Runs after each ball. ${chasing} ${score.runs} after ${score.overs} overs, ${setting} ${theirs} at the same stage and ${first.runs} in all.`} viewBox={`0 0 ${length} ${top}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" fill="none" strokeLinejoin="round">
+-            <polyline points={line(set, length, top)} stroke="var(--color-edge)" strokeWidth="2" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
+-            <polyline points={line(chase, length, top)} stroke="var(--color-ink)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+-          </svg>
+-          {[...set, ...chase].filter((b) => b.wicket).map((b) => (
+-            <span key={b.seq} aria-hidden="true" className="absolute size-2 -translate-1/2 rounded-full bg-red ring-2 ring-paper" style={{ left: x(b.score.legal_balls), top: y(b.score.runs) }} />
+-          ))}
+-          {at !== null && <span aria-hidden="true" className="absolute inset-y-0 border-l border-orange" style={{ left: x(legal) }} />}
+-        </div>
+-        <div aria-hidden="true" className="relative h-6 text-xs text-quiet tabular-nums">
+-          {Array.from({ length: oversPerInnings / 5 }, (_, i) => (i + 1) * 5).map((o) => (
+-            <span key={o} className={`absolute top-1.5 ${o === oversPerInnings ? '-translate-x-full' : '-translate-x-1/2'}`} style={{ left: x(o * 6) }}>
+-              {o}
+-            </span>
+-          ))}
+-        </div>
+-      </div>
+-      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-quiet">
+-        <li className="flex items-center gap-2">
+-          <span aria-hidden="true" className="w-5 border-t-3 border-ink" /> {chasing}
+-        </li>
+-        <li className="flex items-center gap-2">
+-          <span aria-hidden="true" className="w-5 border-t-2 border-dashed border-edge" /> {setting}, {`${first.runs}/${first.wickets}`} in all
+-        </li>
+-        <li className="flex items-center gap-2">
+-          <span aria-hidden="true" className="size-2 rounded-full bg-red" /> Wicket
+-        </li>
+-      </ul>
+-    </section>
+-  );
+-}
+diff --git a/web/src/features/scorecard/Scorecard.tsx b/web/src/features/scorecard/Scorecard.tsx
+index f5c6c5e..551e235 100644
+--- a/web/src/features/scorecard/Scorecard.tsx
++++ b/web/src/features/scorecard/Scorecard.tsx
+@@ -1,179 +1,189 @@
+ import { useState } from 'react';
++import { BallMark } from '../../components/BallMark';
+ import { EmptyState } from '../../components/EmptyState';
+-import { InningsChoice } from '../../components/InningsChoice';
++import { Segments } from '../../components/Segments';
+ import { Skeleton } from '../../components/Skeleton';
+ import { cardOf, oversText, perHundred, perOver, type Card } from '../../lib/innings';
+-import { ordinal, plural } from '../../lib/words';
++import type { OverRef } from '../../lib/over-ref';
+ import { useLiveMatch } from '../../stores/live-match';
+ import type { Ball, MatchDetail } from '../../types/api';
++import { InningsReport } from '../live/InningsReport';
++import type { Current } from '../live/use-current';
+ import { useInningsChoices } from '../live/use-over-history';
++import { Compare } from './Compare';
+ 
+-const Th = ({ children, wide = false }: { children: string; wide?: boolean }) => (
+-  <th scope="col" className={`py-2 font-normal ${wide ? 'text-left' : 'w-10 text-right tab:w-14'}`}>
+-    {children}
+-  </th>
+-);
+-const Td = ({ children, strong = false }: { children: string | number; strong?: boolean }) => <td className={`py-2.5 text-right align-top ${strong ? 'font-bold' : ''}`}>{children}</td>;
+-
+-function Batting({ card, last }: { card: Card; last: Ball }) {
++function Batting({ card, last, team, result }: { card: Card; last: Ball; team: string; result?: string | null }) {
+   const { extras } = card;
+-  const parts = [
+-    extras.wides && `${extras.wides} wd`, extras.noballs && `${extras.noballs} nb`, extras.byes && `${extras.byes} b`, extras.legbyes && `${extras.legbyes} lb`,
+-  ].filter(Boolean);
++  const parts = [extras.wides && `${extras.wides} wd`, extras.noballs && `${extras.noballs} nb`, extras.byes && `${extras.byes} b`, extras.legbyes && `${extras.legbyes} lb`].filter(Boolean);
+   return (
+-    <table className="w-full text-[15px] tabular-nums">
+-      <caption className="headline pb-1 text-left text-[22px] sm:text-[25px]">Batting</caption>
+-      <thead className="border-b border-ink text-[13px] text-quiet">
+-        <tr>
+-          <Th wide>Batter</Th>
+-          <Th>Runs</Th>
+-          <Th>Balls</Th>
+-          <Th>4s</Th>
+-          <Th>6s</Th>
+-          <th scope="col" className="hidden w-20 py-2 text-right font-normal tab:table-cell">Strike rate</th>
+-        </tr>
+-      </thead>
+-      <tbody>
+-        {card.batters.map((b) => (
+-          <tr key={b.name} className="border-b border-rule">
+-            <th scope="row" className="py-2.5 text-left font-normal">
+-              <span className={b.out ? '' : 'font-bold'}>{b.name}</span>
+-              <span className="block text-[13px] text-quiet">{b.out ?? 'not out'}</span>
++    <section aria-label={`${team} batting`} className="card">
++      <div className="h2 num flex justify-between gap-3">
++        <h2>{team}</h2>
++        <p>
++          {`${last.score.runs}/${last.score.wickets}`} <span className="soft text-base font-normal">{last.score.overs} overs</span>
++        </p>
++      </div>
++      {result && <p className="mt-1 font-semibold">{result}</p>}
++      <table className="table mt-2">
++        <thead>
++          <tr>
++            <th scope="col">Batter</th>
++            <th scope="col">Runs</th>
++            <th scope="col">Balls</th>
++            <th scope="col">4s</th>
++            <th scope="col">6s</th>
++            <th scope="col" className="max-[479px]:hidden">
++              Rate
+             </th>
+-            <Td strong>{b.runs}</Td>
+-            <Td>{b.balls}</Td>
+-            <Td>{b.fours}</Td>
+-            <Td>{b.sixes}</Td>
+-            <td className="hidden py-2.5 text-right align-top tab:table-cell">{perHundred(b.runs, b.balls)}</td>
+           </tr>
+-        ))}
+-        <tr className="border-b border-rule">
+-          <th scope="row" className="py-2.5 text-left font-normal">
+-            Extras {parts.length > 0 && <span className="text-[13px] text-quiet">({parts.join(', ')})</span>}
+-          </th>
+-          <Td strong>{extras.total}</Td>
+-          <td colSpan={4} />
+-        </tr>
+-        <tr className="border-b-2 border-ink">
+-          <th scope="row" className="py-2.5 text-left">
+-            Total <span className="text-[13px] font-normal text-quiet">({last.score.overs} overs)</span>
+-          </th>
+-          <td colSpan={5} className="py-2.5 text-left font-bold">
+-            <span className="inline-block w-10 text-right tab:w-14">{`${last.score.runs}/${last.score.wickets}`}</span>
+-          </td>
+-        </tr>
+-      </tbody>
+-    </table>
++        </thead>
++        <tbody>
++          {card.batters.map((b) => (
++            <tr key={b.name}>
++              <th scope="row">
++                <span className={b.out ? '' : 'font-semibold'}>{b.name}</span>
++                <span className="small soft block">{b.out ?? 'not out'}</span>
++              </th>
++              <td>
++                <b>{b.runs}</b>
++              </td>
++              <td>{b.balls}</td>
++              <td>{b.fours}</td>
++              <td>{b.sixes}</td>
++              <td className="max-[479px]:hidden" style={{ width: 64 }}>
++                {perHundred(b.runs, b.balls)}
++              </td>
++            </tr>
++          ))}
++          <tr>
++            <th scope="row">Extras {parts.length > 0 && <span className="small soft">({parts.join(', ')})</span>}</th>
++            <td>
++              <b>{extras.total}</b>
++            </td>
++            <td colSpan={4} />
++          </tr>
++        </tbody>
++      </table>
++    </section>
+   );
+ }
+ 
+-function Bowling({ card }: { card: Card }) {
+-  return (
+-    <table className="w-full text-[15px] tabular-nums">
+-      <caption className="headline pb-1 text-left text-[22px] sm:text-[25px]">Bowling</caption>
+-      <thead className="border-b border-ink text-[13px] text-quiet">
++const Bowling = ({ card }: { card: Card }) => (
++  <section aria-label="Bowling" className="card">
++    <table className="table">
++      <caption className="sr-only">Bowling</caption>
++      <thead>
+         <tr>
+-          <Th wide>Bowler</Th>
+-          <Th>Overs</Th>
+-          <Th>Mdns</Th>
+-          <Th>Runs</Th>
+-          <Th>Wkts</Th>
+-          <th scope="col" className="w-13 py-2 text-right font-normal tab:w-14">Econ</th>
++          <th scope="col">Bowler</th>
++          <th scope="col">Overs</th>
++          <th scope="col" className="max-md:hidden">
++            Mdns
++          </th>
++          <th scope="col">Runs</th>
++          <th scope="col">Wkts</th>
++          <th scope="col">Per over</th>
+         </tr>
+       </thead>
+       <tbody>
+         {card.bowlers.map((b) => (
+-          <tr key={b.name} className="border-b border-rule">
+-            <th scope="row" className="py-2.5 text-left font-normal">
+-              {b.name}
+-            </th>
+-            <Td>{oversText(b.legal)}</Td>
+-            <Td>{b.maidens}</Td>
+-            <Td>{b.runs}</Td>
+-            <Td strong>{b.wickets}</Td>
+-            <Td>{perOver(b.runs, b.legal)}</Td>
++          <tr key={b.name}>
++            <th scope="row">{b.name}</th>
++            <td>{oversText(b.legal)}</td>
++            <td className="max-md:hidden">{b.maidens}</td>
++            <td>{b.runs}</td>
++            <td>
++              <b>{b.wickets}</b>
++            </td>
++            <td style={{ width: 66 }}>{perOver(b.runs, b.legal)}</td>
+           </tr>
+         ))}
+       </tbody>
+     </table>
+-  );
+-}
+-
+-function Partnerships({ card }: { card: Card }) {
+-  const most = Math.max(1, ...card.stands.map((s) => s.runs));
+-  return (
+-    <section aria-labelledby="stands-title">
+-      <h2 id="stands-title" className="headline text-[22px] sm:text-[25px]">
+-        Partnerships
+-      </h2>
+-      <ol className="mt-2 border-t border-ink">
+-        {card.stands.map((s) => (
+-          <li key={s.wicket} className="border-b border-rule py-2.5 text-[15px] tabular-nums">
+-            <div className="flex justify-between gap-3">
+-              <span>
+-                <span className="text-quiet">{ordinal(s.wicket)}</span> {s.names.join(' and ')}
+-              </span>
+-              <span className="shrink-0">
+-                <strong>{s.runs}</strong> <span className="text-[13px] text-quiet">({s.balls}){s.unbroken && ' unbroken'}</span>
+-              </span>
+-            </div>
+-            <span aria-hidden="true" className="mt-1.5 block h-1.5 bg-ink" style={{ width: `${(s.runs / most) * 100}%` }} />
+-          </li>
+-        ))}
+-      </ol>
+-    </section>
+-  );
+-}
++  </section>
++);
+ 
+-function Falls({ card }: { card: Card }) {
++function Wickets({ balls, card, onOpen }: { balls: Ball[]; card: Card; onOpen?: (ref: OverRef) => void }) {
++  const now = card.stands.at(-1);
+   return (
+-    <section aria-labelledby="falls-title">
+-      <h2 id="falls-title" className="headline text-[22px] sm:text-[25px]">
+-        Fall of wickets
++    <section aria-labelledby="wickets-title" className="card">
++      <h2 id="wickets-title" className="h3">
++        Wickets
+       </h2>
+-      {card.falls.length === 0 ? (
+-        <p className="mt-2 text-quiet">No wicket has fallen.</p>
+-      ) : (
+-        <ol className="mt-2 border-t border-ink">
+-          {card.falls.map((f) => (
+-            <li key={f.wicket} className="flex justify-between gap-3 border-b border-rule py-2.5 text-[15px] tabular-nums">
+-              <span>
+-                <strong>{`${f.runs}/${f.wicket}`}</strong> {f.batter}
+-              </span>
+-              <span className="text-quiet">{plural(Number(f.overs), 'over')}</span>
++      <ul className="lines num">
++        {balls
++          .filter((b) => b.wicket)
++          .map((b) => (
++            <li key={b.seq}>
++              <button type="button" className="flex min-h-[52px] w-full items-center gap-3 py-1.5 text-left" disabled={!onOpen} onClick={() => onOpen?.({ innings: b.innings, over: b.over })}>
++                <BallMark ball={b} />
++                <span className="flex-1">
++                  {b.batter}
++                  <span className="small soft block">partnership of {card.stands[b.score.wickets - 1]?.runs ?? 0}</span>
++                </span>
++                <b>{`${b.score.runs}/${b.score.wickets}`}</b>
++                <span className="soft w-[76px] text-right">over {b.over + 1}</span>
++              </button>
+             </li>
+           ))}
+-        </ol>
++      </ul>
++      {card.falls.length === 0 && <p className="soft">No wicket has fallen.</p>}
++      {now?.unbroken && (
++        <p className="small soft num mt-2">
++          {now.names.join(' and ')}: {now.runs} from {now.balls} balls, unbroken
++        </p>
+       )}
+     </section>
+   );
+ }
+ 
++type Props = {
++  match: MatchDetail;
++  current: Current;
++  /** ?tab=compare. Left out offline, where the segment stays inside this page. */
++  compare?: boolean;
++  onCompare?: (on: boolean) => void;
++  onOpen?: (ref: OverRef) => void;
++};
++
+ // The full card of an innings, added up from the recorded balls
+-export function Scorecard({ match }: { match: MatchDetail }) {
++export function Scorecard({ match, current, compare = false, onCompare, onOpen }: Props) {
+   const balls = useLiveMatch((s) => s.balls);
+   const ready = useLiveMatch((s) => s.ready);
+   const choices = useInningsChoices(match);
+   const [picked, setPicked] = useState<number | null>(null);
+ 
+   const innings = choices.find((c) => c.innings === picked)?.innings ?? choices.at(-1)?.innings;
+-  if (innings === undefined) {
+-    return ready ? <EmptyState title="No scorecard yet." hint="It fills in from the first ball." /> : <Skeleton className="mt-6 h-80 w-full" />;
+-  }
++  if (innings === undefined) return ready ? <EmptyState title="No scorecard yet." hint="It fills in from the first ball." /> : <Skeleton lines={6} label="Loading the scorecard" />;
+   const mine = balls.filter((b) => b.innings === innings);
+   const card = cardOf(mine);
++  const comparing = compare && current.first !== undefined;
++  const options = [...choices.toReversed().map((c) => ({ id: String(c.innings), label: c.label })), ...(current.first && onCompare ? [{ id: 'compare', label: 'Compare' }] : [])];
+ 
+   return (
+-    <div className="pt-4">
+-      {choices.length > 1 && <InningsChoice choices={choices} value={innings} onChange={setPicked} />}
+-      <div className="mt-3 grid items-start gap-x-12 gap-y-8 pb-8 desk:grid-cols-2">
+-        <Batting card={card} last={mine.at(-1) as Ball} />
+-        <div className="space-y-8">
+-          <Bowling card={card} />
+-          <Partnerships card={card} />
+-          <Falls card={card} />
++    <div className="stack main">
++      {options.length > 1 && (
++        <div className="max-w-full overflow-x-auto p-0.5">
++          <Segments
++            label="Innings"
++            options={options}
++            value={comparing ? 'compare' : String(innings)}
++            onChange={(id) => {
++              if (id !== 'compare') setPicked(Number(id));
++              if ((id === 'compare') !== compare) onCompare?.(id === 'compare');
++            }}
++          />
+         </div>
+-      </div>
++      )}
++      {comparing ? (
++        <Compare current={current} />
++      ) : (
++        <>
++          <Batting card={card} last={mine.at(-1) as Ball} team={(choices.find((c) => c.innings === innings)?.label ?? '').replace(', last match', '')} result={match.innings.find((i) => i.number === innings)?.result} />
++          <Bowling card={card} />
++          <Wickets balls={mine} card={card} onOpen={onOpen} />
++          <InningsReport match={match} innings={innings} />
++        </>
++      )}
+     </div>
+   );
+ }
+diff --git a/web/test/a11y.test.tsx b/web/test/a11y.test.tsx
+index fbbefc6..d15f62c 100644
+--- a/web/test/a11y.test.tsx
++++ b/web/test/a11y.test.tsx
+@@ -63,7 +63,7 @@ describe('accessibility (M7)', () => {
+     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+     mockApi({ '/api/matches/demo': () => Promise.reject(new TypeError('Failed to fetch')) });
+     const { container } = renderAt('/match/demo');
+-    await screen.findByText(/You're offline — showing scorecard saved at 20:14/);
++    await screen.findByText(/You're offline. Showing the scorecard saved at 20:14/);
+     expect(await violationsIn(container)).toEqual([]);
+     vi.useRealTimers();
+     vi.restoreAllMocks();
+@@ -125,7 +125,7 @@ describe('accessibility (M7)', () => {
+       const { container, unmount } = renderAt(`/match/demo?tab=${tab}`);
+       await goLive();
+       await screen.findByRole('tabpanel');
+-      await screen.findByRole('heading', { name: /How many runs in over|Leaderboard|Fan chat|Ask about this match/ });
++      await screen.findByRole('heading', { name: /How many runs in over|leads with|You lead|Fan chat|Ask about this match/ });
+       expect(await violationsIn(container)).toEqual([]);
+       unmount();
+     }
+diff --git a/web/test/board-panel.test.tsx b/web/test/board-panel.test.tsx
+index 34fce59..f180829 100644
+--- a/web/test/board-panel.test.tsx
++++ b/web/test/board-panel.test.tsx
+@@ -31,8 +31,8 @@ describe('Board tab', () => {
+     api();
+     renderAt('/match/demo?tab=board');
+     await goLive();
+-    expect(await screen.findByText('No points yet.')).toBeTruthy();
+-    expect(screen.getByText('Call the runs in the next over to be the first on the board.')).toBeTruthy();
++    expect(await screen.findByText('No points yet. Be the first.')).toBeTruthy();
++    expect(screen.getByRole('button', { name: 'Predict the next over' })).toBeTruthy();
+   });
+ 
+   it('lists fans with rank, exact count and points, ties sharing a rank', async () => {
+@@ -43,9 +43,8 @@ describe('Board tab', () => {
+     api();
+     renderAt('/match/demo?tab=board');
+     await goLive();
+-    const table = await screen.findByRole('table');
+-    const rows = within(table).getAllByRole('row').map((r) => [...r.children].map((c) => c.textContent));
+-    expect(rows).toEqual([['Rank', 'Fan', 'Overs', 'Exact', 'Points'], ['1', 'Asha', '3', '2', '20'], ['2', 'Bala', '3', '1', '13'], ['2', 'Cara', '3', '1', '13'], ['4', 'Dev', '3', '0', '0']]);
++    const list = await screen.findByRole('region', { name: 'Asha leads with 20 points' });
++    expect(within(list).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['1Asha2 of 3 exactly right20 points', '2Bala1 of 3 exactly right13 points', '2Cara1 of 3 exactly right13 points', '4Dev0 of 3 exactly right0 points']);
+   });
+ 
+   it('marks my own row', async () => {
+@@ -54,20 +53,20 @@ describe('Board tab', () => {
+     api();
+     renderAt('/match/demo?tab=board');
+     await goLive();
+-    const mine = (await screen.findByRole('table')).querySelector('[aria-current]') as HTMLElement; // the header also says "Hi, Priya"
+-    expect(mine.textContent).toContain('Priya');
++    const mine = (await screen.findByRole('region', { name: '7 points behind Asha' })).querySelector('[aria-current]') as HTMLElement;
+     expect(within(mine).getByText('You')).toBeTruthy();
+     expect(mine.getAttribute('aria-current')).toBe('true');
+     expect(screen.queryByText(/are number/)).toBeNull(); // already in the list
+   });
+ 
+-  it('shows my rank underneath when I am outside the top list', async () => {
++  it('says my rank when I am outside the top list', async () => {
+     useAuth.getState().setSession('tok', aUser);
+     board = () => ({ match_id: 'demo', leaderboard: [row(1, 'x', 'Asha', 20)], me: { rank: 14, points: 6 } });
+     api();
+     renderAt('/match/demo?tab=board');
+     await goLive();
+-    expect((await screen.findByText(/are number/)).closest('p')?.textContent).toBe('You are number 146');
++    expect(await screen.findByRole('heading', { name: 'You are number 14' })).toBeTruthy();
++    expect(screen.getByText('6 points, 14th')).toBeTruthy();
+   });
+ 
+   it('takes a fan from the board to the prediction for the next over', async () => {
+@@ -75,14 +74,14 @@ describe('Board tab', () => {
+     renderAt('/match/demo?tab=board');
+     await goLive();
+     await userEvent.click(await screen.findByRole('button', { name: 'Predict the next over' }));
+-    expect(screen.getByRole('tab', { name: 'Predict' }).getAttribute('aria-selected')).toBe('true');
++    expect(screen.getByRole('button', { name: 'Predict' }).getAttribute('aria-pressed')).toBe('true');
+   });
+ 
+   it('shows new standings the server pushes, without asking for them', async () => {
+     const fetchMock = api();
+     renderAt('/match/demo?tab=board');
+     await goLive();
+-    await screen.findByText('No points yet.');
++    await screen.findByText('No points yet. Be the first.');
+ 
+     await send({ type: 'leaderboard', match_id: 'demo', innings: 1, over: 4, actual_runs: 7, leaderboard: [row(1, 'a', 'Asha', 10, 1)] });
+     expect(await screen.findByText('Asha')).toBeTruthy();
+diff --git a/web/test/match-centre.test.tsx b/web/test/match-centre.test.tsx
+index 0c01b9e..9faac7b 100644
+--- a/web/test/match-centre.test.tsx
++++ b/web/test/match-centre.test.tsx
+@@ -47,7 +47,7 @@ describe('Match centre (S2)', () => {
+     renderAt('/match/demo');
+     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+     expect(within(hero()).getByText('3 for 0')).toBeTruthy(); // from the match summary
+-    expect(within(hero()).getByRole('heading', { level: 1, name: 'Mumbai Monsoons' })).toBeTruthy();
++    expect(within(hero()).getByRole('button', { name: /^Mumbai Monsoons/ })).toBeTruthy();
+     expect(screen.getByLabelText('Loading the ball-by-ball feed')).toBeTruthy();
+ 
+     await open();
+@@ -56,8 +56,8 @@ describe('Match centre (S2)', () => {
+     await send(makeBall(4, { score: { ...makeBall(4).score, runs: 9, wickets: 1, overs: '0.4', run_rate: 13.5 } }));
+ 
+     expect(await within(hero()).findByText('9 for 1')).toBeTruthy();
+-    expect(within(hero()).getByText('0.4')).toBeTruthy();
+-    expect(screen.getByRole('region', { name: 'The innings so far' }).textContent).toContain('Run rate13.50');
++    expect(within(hero()).getByText('0.4 overs')).toBeTruthy();
++    expect(hero().textContent).toContain('Scoring at 13.50 an over');
+     expect(within(connection()).getByText('Live')).toBeTruthy();
+   });
+ 
+@@ -98,9 +98,9 @@ describe('Match centre (S2)', () => {
+     await open();
+     await send(makeBall(1, { innings: 2, score: { innings: 2, runs: 150, wickets: 4, overs: '17.3', legal_balls: 105, run_rate: 8.57, target: 168, required_run_rate: 7.2 } }));
+     await replayComplete(1);
+-    const strip = await screen.findByRole('region', { name: 'The chase' });
+-    expect(strip.textContent).toContain('Delhi need 18 from 15 balls.');
+-    expect(strip.textContent).toContain('Required7.20');
++    const strip = hero();
++    expect(strip.textContent).toContain('Need 18 from 15 balls');
++    expect(strip.textContent).toContain('Scoring at 8.57 an over, need 7.20');
+   });
+ 
+   it('announces only key moments to screen readers', async () => {
+@@ -131,14 +131,14 @@ describe('Match centre (S2)', () => {
+     const regions = screen.getAllByRole('status');
+ 
+     await act(async () => FakeSocket.last.drop());
+-    expect(within(connection()).getByText('Reconnecting…')).toBeTruthy();
++    expect(within(connection()).getByText('Reconnecting')).toBeTruthy();
+     // the last score stays on screen while we wait
+     expect(within(hero()).getByText('3 for 0')).toBeTruthy();
+ 
+     await waitFor(() => expect(FakeSocket.all).toHaveLength(2), { timeout: 3000 });
+     expect(FakeSocket.last.url).toContain('since=3'); // asks only for what it missed
+     await open();
+-    expect(within(connection()).getByText('Catching up…')).toBeTruthy();
++    expect(within(connection()).getByText('Catching up')).toBeTruthy();
+     for (const s of [4, 5]) await send(makeBall(s));
+     await replayComplete(5);
+ 
+@@ -172,8 +172,8 @@ describe('Match centre (S2)', () => {
+     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+     await open();
+     await replayComplete(0);
+-    expect(await screen.findByText('Every delivery appears here the moment it is bowled.')).toBeTruthy();
+-    expect(screen.getByRole('region', { name: 'The innings so far' }).textContent).toBe('Waiting for the first ball.'); // the strip says it too
++    expect(await screen.findByText('Waiting for the first ball.')).toBeTruthy();
++    expect(hero().textContent).toContain('Waiting for the first ball'); // the panel says it too
+   });
+ 
+   it('says "Match not found" for an unknown match and offers a way back', async () => {
+@@ -224,7 +224,7 @@ describe('AI commentary in the feed', () => {
+     await send({ type: 'commentary', match_id: 'demo', seq: 2, text: 'Cracked through the covers.', source: 'llm' });
+     const line = within(feed()).getByText(/Cracked through the covers\./);
+     expect(line.textContent).toContain('AI');
+-    expect(line.querySelector('.sr-only')?.textContent).toBe(' (AI-written)');
++    expect(line.textContent).toContain('AI-written');
+     expect(within(feed()).queryByText('FOUR')).toBeNull();
+   });
+ 
+@@ -286,7 +286,7 @@ describe('a match nobody is bowling (KB-20)', () => {
+ 
+   it('says it above the other sections too', async () => {
+     await show(60 * 60_000);
+-    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('tab', { name: 'Board' }));
++    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('tab', { name: 'Predict' }));
+     expect(connection().textContent).toBe('Paused');
+   });
+ 
+@@ -299,7 +299,7 @@ describe('a match nobody is bowling (KB-20)', () => {
+ 
+   it('never calls a finished match paused', async () => {
+     await show(60 * 60_000, { status: 'completed' });
+-    expect(within(hero()).getByText('Result')).toBeTruthy();
++    expect(within(hero()).getByText('Finished')).toBeTruthy();
+     expect(screen.queryByText('Paused')).toBeNull();
+   });
+ });
+diff --git a/web/test/offline-ui.test.tsx b/web/test/offline-ui.test.tsx
+index e837cde..de43115 100644
+--- a/web/test/offline-ui.test.tsx
++++ b/web/test/offline-ui.test.tsx
+@@ -37,11 +37,11 @@ describe('opening a match with no network and a saved scorecard (S9)', () => {
+ 
+   it('shows the banner with the saved time, the saved score, the saved balls and the Offline status', async () => {
+     renderAt('/match/demo');
+-    expect(await screen.findByText(`You're offline — showing scorecard saved at ${AT}.`)).toBeTruthy();
++    expect(await screen.findByText(`You're offline. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
+     expect(within(screen.getByRole('region', { name: 'Current score' })).getByText('5 for 0')).toBeTruthy(); // the last saved ball's score, not the match's older one
+     expect(within(screen.getByRole('log', { name: 'Ball-by-ball feed' })).getAllByRole('listitem')).toHaveLength(5);
+     expect(screen.getByText('Saved line.')).toBeTruthy();
+-    expect(screen.getByText('Offline')).toBeTruthy();
++    expect(screen.getAllByText('Offline')[0]).toBeTruthy();
+     expect(screen.getByRole('region', { name: 'Innings summary' })).toBeTruthy(); // the saved recap comes along
+   });
+ 
+@@ -53,7 +53,7 @@ describe('opening a match with no network and a saved scorecard (S9)', () => {
+     expect(FakeSocket.all).toHaveLength(0);
+   });
+ 
+-  it('says "Back online — catching up…" while it asks again once the network returns, then goes live by itself', async () => {
++  it('says "Back online. Catching up." while it asks again once the network returns, then goes live by itself', async () => {
+     let up = false;
+     mockApi({
+       '/api/matches/demo': () => (up ? { match: detail() } : noNetwork()),
+@@ -69,7 +69,7 @@ describe('opening a match with no network and a saved scorecard (S9)', () => {
+     await act(async () => void window.dispatchEvent(new Event('online')));
+     // the live page replaces the saved one: tabs appear and the offline banner is gone
+     expect(await screen.findByRole('tablist')).toBeTruthy();
+-    expect(screen.queryByText(/showing scorecard/)).toBeNull();
++    expect(screen.queryByText(/Showing the scorecard/)).toBeNull();
+     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+   });
+ });
+@@ -84,10 +84,10 @@ describe('the network is up but the server does not answer', () => {
+       '/api/health': () => ({ status: 'ok' }),
+     });
+     renderAt('/match/demo');
+-    expect(await screen.findByText(`We can't reach the server — showing scorecard saved at ${AT}.`)).toBeTruthy();
+-    expect(screen.getByText("Can't connect")).toBeTruthy();
++    expect(await screen.findByText(`We can't reach the server. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
++    expect(screen.getAllByText("Can't connect")[0]).toBeTruthy();
+ 
+-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
++    await userEvent.click(screen.getByRole('button', { name: 'Try now' }));
+     expect(await screen.findByRole('tablist')).toBeTruthy();
+   });
+ });
+@@ -111,7 +111,7 @@ describe('the server comes back by itself', () => {
+       up = true;
+       await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
+       expect(await screen.findByRole('tablist')).toBeTruthy();
+-      expect(screen.queryByText(/showing scorecard/)).toBeNull();
++      expect(screen.queryByText(/Showing the scorecard/)).toBeNull();
+     } finally {
+       vi.useRealTimers();
+     }
+@@ -172,28 +172,28 @@ describe('saving the scorecard while watching', () => {
+ });
+ 
+ describe('losing the connection while the page is open', () => {
+-  it('shows the offline banner with the time of the last update, then "Back online — catching up…", then neither once live', async () => {
++  it('shows the offline banner with the time of the last update, then "Back online. Catching up.", then neither once live', async () => {
+     mockApi({ '/api/matches/demo': () => ({ match: detail() }), '/api/matches/demo/balls': () => ({ balls: [] }), '/api/health': () => ({ status: 'ok' }) });
+     renderAt('/match/demo');
+     await goLive(3);
+-    expect(screen.queryByText(/showing scorecard/)).toBeNull();
++    expect(screen.queryByText(/Showing the scorecard/)).toBeNull();
+ 
+     const lastUpdate = formatClock(Date.now());
+     setOnline(false);
+     await act(async () => void window.dispatchEvent(new Event('offline')));
+-    expect(await screen.findByText(`You're offline — showing scorecard saved at ${lastUpdate}.`)).toBeTruthy();
+-    expect(screen.getByText('Offline')).toBeTruthy();
++    expect(await screen.findByText(`You're offline. Showing the scorecard saved at ${lastUpdate}.`)).toBeTruthy();
++    expect(screen.getAllByText('Offline')[0]).toBeTruthy();
+ 
+     // the network comes back and the page connects again, without waiting for the old socket to report a close
+     setOnline(true);
+     await act(async () => void window.dispatchEvent(new Event('online')));
+-    expect(await screen.findByText('Back online — catching up…')).toBeTruthy();
++    expect(await screen.findByText('Back online. Catching up.')).toBeTruthy();
+     expect(screen.queryByText(/You're offline/)).toBeNull();
+ 
+     await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+     await act(async () => FakeSocket.last.open());
+     await send({ type: 'replay_complete', match_id: 'demo', last_seq: 3 });
+-    await waitFor(() => expect(screen.queryByText('Back online — catching up…')).toBeNull());
++    await waitFor(() => expect(screen.queryByText('Back online. Catching up.')).toBeNull());
+     expect(screen.getByText('Live', { selector: 'p[role="status"] span' })).toBeTruthy();
+   });
+ 
+@@ -202,7 +202,7 @@ describe('losing the connection while the page is open', () => {
+     renderAt('/match/demo');
+     await goLive(3);
+     await act(async () => FakeSocket.last.drop());
+-    await screen.findByText('Reconnecting…');
++    expect((await screen.findAllByText('Reconnecting')).length).toBeGreaterThan(0);
+     expect(screen.queryByText(/Back online/)).toBeNull();
+     expect(screen.queryByText(/You're offline/)).toBeNull();
+   });
+@@ -214,9 +214,7 @@ describe('the matches page', () => {
+     setOnline(false);
+     mockApi({ '/api/matches': noNetwork });
+     renderAt('/');
+-    expect(await screen.findByText(`You're offline — showing scorecard saved at ${AT}.`)).toBeTruthy();
+-    expect(screen.getAllByText(/Mumbai Monsoons/).length).toBeGreaterThan(0);
+-    expect(screen.getByText(/Pune Panthers/)).toBeTruthy();
++    expect(await screen.findByText(`You're offline. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
+     expect(screen.getAllByRole('link', { name: /Open match/ })).toHaveLength(2);
+     expect(screen.queryByRole('alert')).toBeNull();
+   });
+@@ -239,6 +237,6 @@ describe('the matches page', () => {
+     saveMatchesSnapshot([summary()], SAVED_AT);
+     mockApi({ '/api/matches': () => apiError(500, 'INTERNAL') });
+     renderAt('/');
+-    expect(await screen.findByText(`We can't reach the server — showing scorecard saved at ${AT}.`)).toBeTruthy();
++    expect(await screen.findByText(`We can't reach the server. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
+   });
+ });
+diff --git a/web/test/over-history.test.tsx b/web/test/over-history.test.tsx
+index 50a582d..629eeaa 100644
+--- a/web/test/over-history.test.tsx
++++ b/web/test/over-history.test.tsx
+@@ -1,4 +1,4 @@
+-import { act, screen, waitFor, within } from '@testing-library/react';
++import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+ import { beforeEach, describe, expect, it, vi } from 'vitest';
+ import { saveMatchSnapshot } from '../src/lib/offline-snapshot';
+@@ -51,83 +51,106 @@ async function open(path = '/match/demo', balls = BALLS, match = MATCH) {
+   await send({ type: 'replay_complete', match_id: 'demo', last_seq: balls.at(-1)!.seq });
+   return view;
+ }
+-const bar = (name: RegExp) => screen.getByRole('button', { name });
+-const story = () => screen.getByRole('region', { name: 'Over by over' });
+-const chosen = () => within(story()).getByRole('button', { name: /^Over \d+, /, pressed: true }).querySelector('.sr-only')?.textContent;
++const story = () => screen.getByRole('region', { name: 'Runs each over' });
++const chart = () => within(story()).getByRole('slider', { name: 'Overs' });
++const chosen = () => chart().getAttribute('aria-valuetext');
+ const heading = () => within(story()).getByRole('heading', { level: 3 }).textContent;
+-const strip = () => screen.getByRole('region', { name: 'The chase' }).textContent;
++const strip = () => screen.getByRole('region', { name: 'Current score' }).textContent;
++const press = (keys: string) => {
++  chart().focus();
++  return userEvent.keyboard(keys);
++};
+ 
+-describe('over by over', () => {
+-  it('follows the latest completed over, and shows the unfinished one and those to come as such', async () => {
++describe('runs each over', () => {
++  it('follows the latest completed over', async () => {
+     await open();
+-    expect(chosen()).toBe('Over 2, 10 runs');
++    expect(chosen()).toBe('Delhi, over 2, 10 runs, no wicket. Latest.');
+     expect(heading()).toBe('Back-to-back fours.');
+-    expect(story().textContent).toContain('From 20 off 114 to 10 off 108. Bowled by K. Sen.');
+-    expect(within(story()).getByText('Latest over')).toBeTruthy();
+-    expect(bar(/^Over 3, 2 runs so far$/)).toBeTruthy();
+-    expect((bar(/^Over 4, yet to be bowled$/) as HTMLButtonElement).disabled).toBe(true);
++    expect(within(story()).queryByRole('button', { name: 'Back to latest' })).toBeNull();
+   });
+ 
+-  it('choosing an over changes the story and the feed, never the score or the chase', async () => {
++  it('opening an over changes the words and the feed, never the score or the chase', async () => {
+     await open();
+     const before = strip();
+-    await userEvent.click(bar(/^Over 1, 6 runs$/));
++    await press('{ArrowLeft}');
+     expect(heading()).toBe('Six runs without a dot.');
++    expect(story().textContent).toContain('From 26 off 120 to 20 off 114. T. Patkar bowled.');
+     expect(screen.getByRole('heading', { name: 'Ball by ball, over 1' })).toBeTruthy();
+     expect(within(screen.getByRole('log', { name: 'Ball-by-ball feed' })).getAllByRole('listitem')).toHaveLength(6);
+     expect(strip()).toBe(before);
+ 
+     await send(makeBall(32, { innings: 2, over: 2, ball_in_over: 2, runs_bat: 6, score: { ...CHASE.at(-1)!.score, runs: 24, legal_balls: 14, overs: '2.2' } }));
+-    expect(strip()).toContain('Delhi need 2 from 106 balls.'); // the match goes on above
+-    expect(chosen()).toBe('Over 1, 6 runs'); // the reader stays where they were
++    expect(strip()).toContain('Need 2 from 106 balls'); // the match goes on above
++    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.'); // the reader stays where they were
+   });
+ 
+-  it('goes back to following: with the button, or by stepping onto the latest over', async () => {
++  it('goes back to following: with the button, with Escape, or by stepping onto the latest over', async () => {
+     await open('/match/demo?over=2.1');
+-    expect(chosen()).toBe('Over 1, 6 runs');
++    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
+     await userEvent.click(within(story()).getByRole('button', { name: 'Back to latest' }));
+-    expect(chosen()).toBe('Over 2, 10 runs');
++    expect(chosen()).toContain('Latest.');
+ 
+     await userEvent.click(within(story()).getByRole('button', { name: 'Previous over' }));
+     expect(within(story()).getByRole('button', { name: 'Previous over' })).toHaveProperty('disabled', true);
+     await userEvent.click(within(story()).getByRole('button', { name: 'Next over' }));
+-    expect(within(story()).getByText('Latest over')).toBeTruthy();
++    expect(chosen()).toContain('Latest.');
++
++    await press('{ArrowLeft}{Escape}');
++    expect(chosen()).toContain('Latest.');
+   });
+ 
+-  it('opens the first innings, from the switch or from a link', async () => {
+-    await open();
+-    await userEvent.click(within(story()).getByRole('button', { name: 'Mumbai 25/1' }));
+-    expect(chosen()).toBe('Over 3, 14 runs');
++  it('opens an over of the first innings from a link, and draws the other side on request', async () => {
++    const view = await open('/match/demo?over=1.3');
++    expect(chosen()).toBe('Mumbai, over 3, 14 runs, no wicket.');
+     expect(heading()).toBe('Two sixes in the over.');
+     expect(story().textContent).toContain('From 11/1 to 25/1.'); // no chase to speak of in a first innings
++    view.unmount();
++
++    FakeSocket.reset();
++    await open();
++    expect(chart().querySelectorAll('.o')).toHaveLength(0);
++    await userEvent.click(within(story()).getByRole('button', { name: 'Show Mumbai' }));
++    expect(chart().querySelectorAll('.o')).toHaveLength(3);
+   });
+ 
+   it.each(['2.9', '7.1', 'nonsense'])('a link to an over that is not here (%s) follows play instead', async (over) => {
+     await open(`/match/demo?over=${over}`);
+-    expect(chosen()).toBe('Over 2, 10 runs');
++    expect(chosen()).toContain('Latest.');
+   });
+ 
+   it('is one stop for the Tab key; the arrow keys, Home and End move inside it', async () => {
+     await open();
+-    const bars = within(story()).getAllByRole('button', { name: /^Over \d+, / });
+-    expect(bars.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+-    bar(/^Over 2, /).focus();
+-    await userEvent.keyboard('{ArrowLeft}');
+-    expect(chosen()).toBe('Over 1, 6 runs');
+-    expect(document.activeElement).toBe(bar(/^Over 1, /));
+-    await userEvent.keyboard('{ArrowLeft}'); // nothing before the first
+-    expect(chosen()).toBe('Over 1, 6 runs');
+-    await userEvent.keyboard('{End}');
+-    expect(chosen()).toBe('Over 3, 2 runs so far');
+-    await userEvent.keyboard('{Home}');
+-    expect(chosen()).toBe('Over 1, 6 runs');
++    await press('{ArrowLeft}{ArrowLeft}'); // nothing before the first
++    expect(chart().getAttribute('aria-valuenow')).toBe('1');
++    await press('{End}');
++    expect(chosen()).toBe('Delhi, over 3, 2 runs, no wicket so far.');
++    await press('{Home}');
++    expect(chart().getAttribute('aria-valuenow')).toBe('1');
++    expect(chart().getAttribute('aria-valuemax')).toBe('3');
++  });
++
++  it('a finger slides along it: the over opens on letting go, and a scroll of the page opens nothing', async () => {
++    await open();
++    const el = chart();
++    el.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect; // ten pixels an over
++    const at = (clientX: number) => ({ clientX, pointerId: 1, pointerType: 'touch' });
++    fireEvent.pointerDown(el, at(25));
++    fireEvent.pointerMove(el, at(5));
++    expect(story().textContent).toContain('Over 1, 6 runs'); // read under the finger
++    expect(chosen()).toContain('Latest.'); // not opened yet
++    fireEvent.pointerUp(el, at(5));
++    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
++
++    fireEvent.pointerDown(el, at(15));
++    fireEvent.pointerCancel(el, at(15)); // the browser took the finger to scroll
++    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
+   });
+ 
+   it('has the same figures as a table', async () => {
+     await open();
+-    await userEvent.click(screen.getByText('Over by over as a table'));
++    await userEvent.click(within(story()).getByText('As a table'));
+     const rows = within(within(story()).getByRole('table')).getAllByRole('row').map((r) => [...r.children].map((c) => c.textContent));
+-    expect(rows).toEqual([['Over', 'Runs', 'Wickets', 'Score'], ['1', '6', '0', '6/0'], ['2', '10', '0', '16/0'], ['3 (so far)', '2', '0', '18/0']]);
++    expect(rows).toEqual([['Over', 'Runs', 'Wkts', 'Score'], ['1', '6', '0', '6/0'], ['2', '10', '0', '16/0'], ['3 (so far)', '2', '0', '18/0']]);
+   });
+ 
+   it('says when a new innings begins in the feed', async () => {
+@@ -180,12 +203,16 @@ describe('taking an over to another section', () => {
+ describe('scorecard section', () => {
+   it('shows the innings being played, and the other one on request', async () => {
+     await open('/match/demo?tab=scorecard');
+-    const batting = () => screen.getByRole('table', { name: 'Batting' }).textContent;
+-    expect(batting()).toContain('Total (2.1 overs)18/0');
+-    await userEvent.click(screen.getByRole('button', { name: 'Mumbai 25/1' }));
+-    expect(batting()).toContain('Total (3.0 overs)25/1');
++    const batting = () => screen.getByRole('region', { name: / batting$/ }).textContent;
++    expect(batting()).toMatch(/^Delhi18\/0 2\.1 overs/);
++    await userEvent.click(screen.getByRole('button', { name: 'Mumbai' }));
++    expect(batting()).toMatch(/^Mumbai25\/1 3\.0 overs/);
+     expect(within(screen.getByRole('table', { name: 'Bowling' })).getAllByRole('row')).toHaveLength(3);
+-    expect(within(screen.getByRole('region', { name: 'Fall of wickets' })).getByText('9/1')).toBeTruthy();
++    const wickets = screen.getByRole('region', { name: 'Wickets' });
++    expect(within(wickets).getByText('9/1')).toBeTruthy();
++    expect(wickets.textContent).toContain('partnership of 9');
++    await userEvent.click(within(wickets).getByRole('button')); // a wicket opens its over on Live
++    expect(chosen()).toBe('Mumbai, over 1, 9 runs, 1 wicket.');
+   });
+ 
+   it('says so when there is nothing to add up yet', async () => {
+@@ -196,15 +223,20 @@ describe('scorecard section', () => {
+ 
+ describe('how the chase compares', () => {
+   it('sets both innings side by side at the same stage', async () => {
+-    await open();
+-    const chart = screen.getByRole('region', { name: 'How the chase compares' });
+-    expect(chart.textContent).toContain('After 2.1 overs Delhi are 1 run ahead of Mumbai at the same stage.');
+-    expect(within(chart).getByRole('img').getAttribute('aria-label')).toBe('Runs after each ball. Delhi 18 after 2.1 overs, Mumbai 17 at the same stage and 25 in all.');
++    await open('/match/demo?tab=compare');
++    const chase = screen.getByRole('region', { name: '1 run ahead of Mumbai' });
++    expect(chase.textContent).toContain('At the same stage, after 2.1 overs.');
++    const lines = within(chase).getByRole('slider', { name: 'Overs compared' });
++    expect(lines.getAttribute('aria-valuetext')).toBe('After 2.1 overs: Delhi 18, Mumbai 17');
++    lines.focus();
++    await userEvent.keyboard('{Home}');
++    expect(lines.getAttribute('aria-valuetext')).toMatch(/^After 1\.0 overs: Delhi 6, Mumbai \d+$/);
+   });
+ 
+-  it('is not drawn in a first innings', async () => {
+-    await open('/match/demo', FIRST, detail({ last_seq: 18, innings: [item(1, 'Mumbai Monsoons', 'Delhi Dynamos', FIRST)] }));
+-    expect(screen.queryByRole('region', { name: 'How the chase compares' })).toBeNull();
++  it('is not offered in a first innings, and its address opens the card', async () => {
++    await open('/match/demo?tab=compare', FIRST, detail({ last_seq: 18, innings: [item(1, 'Mumbai Monsoons', 'Delhi Dynamos', FIRST)] }));
++    expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull();
++    expect(screen.getByRole('region', { name: 'Mumbai batting' })).toBeTruthy();
+   });
+ });
+ 
+@@ -216,9 +248,9 @@ describe('copying the score', () => {
+     const user = userEvent.setup();
+     await open('/match/demo?over=1.1');
+     await user.click(screen.getByRole('button', { name: 'Copy score' }));
+-    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeTruthy();
++    expect(await screen.findByText('Score copied')).toBeTruthy();
+     expect(await navigator.clipboard.readText()).toBe(TEXT);
+-    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy score' })).toBeTruthy(), { timeout: 3000 });
++    await waitFor(() => expect(screen.queryByText('Score copied')).toBeNull(), { timeout: 3000 });
+   });
+ 
+   it('offers the line to copy by hand when the browser refuses', async () => {
+@@ -240,16 +272,16 @@ describe('since you left', () => {
+   it('tells a returning fan what they missed and opens the over they left in', async () => {
+     away(10 * MINUTE);
+     await open();
+-    expect(line()?.textContent).toMatch(/^When you left at .*, Delhi were 2\/0\. 16 runs since then\./);
+-    await userEvent.click(screen.getByRole('button', { name: 'Pick up from over 1' }));
+-    expect(chosen()).toBe('Over 1, 6 runs');
++    expect(line()?.textContent).toMatch(/^16 runs since you leftYou left at .*, when Delhi were 2\/0\./);
++    await userEvent.click(screen.getByRole('button', { name: 'Catch up from over 1' }));
++    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
+     expect(line()).toBeNull();
+   });
+ 
+   it('knows when a new innings started meanwhile, and can be dismissed', async () => {
+     away(10 * MINUTE, BALLS.slice(0, 8));
+     await open();
+-    expect(line()?.textContent).toContain('Mumbai were 10/1. A new innings has started since then.');
++    expect(line()?.textContent).toMatch(/^A new innings has started since you left.*Mumbai were 10\/1\./);
+     await userEvent.click(within(line() as HTMLElement).getByRole('button', { name: 'Dismiss' }));
+     expect(line()).toBeNull();
+   });
+diff --git a/web/test/section-crash.test.tsx b/web/test/section-crash.test.tsx
+index 003c595..c036012 100644
+--- a/web/test/section-crash.test.tsx
++++ b/web/test/section-crash.test.tsx
+@@ -28,7 +28,7 @@ async function openLive(more: Parameters<typeof mockApi>[0] = {}) {
+   await send(makeBall(1));
+   await send({ type: 'replay_complete', match_id: 'demo', last_seq: 1 });
+ }
+-const strip = () => screen.getByRole('region', { name: 'The innings so far' });
++const strip = () => screen.getByRole('region', { name: 'Current score' });
+ 
+ beforeEach(() => {
+   Object.assign(broken, { chat: false, since: false });
+@@ -59,11 +59,11 @@ it('a crash in one section leaves the score live and the other sections working'
+   expect(screen.getByText('Chat is back')).toBeTruthy(); // coming back tries again
+ });
+ 
+-it('a crash in the "when you left" line leaves the big score up', async () => {
++it('a crash in the "since you left" card takes nothing else with it', async () => {
+   broken.since = true;
+   await openLive();
+-  expect(screen.getByRole('alert').textContent).toContain('This section stopped working.');
+   expect(screen.getByRole('region', { name: 'Current score' })).toBeTruthy();
++  expect(screen.getByRole('log', { name: 'Ball-by-ball feed' })).toBeTruthy(); // nobody misses that line: nothing else goes with it
+ });
+ 
+ // Found in a real browser: the watcher behind "You scored +10" reads the predictions on every section
+diff --git a/web/test/summary-card.test.tsx b/web/test/summary-card.test.tsx
+index 506f83a..68db8fd 100644
+--- a/web/test/summary-card.test.tsx
++++ b/web/test/summary-card.test.tsx
+@@ -38,8 +38,7 @@ describe('innings summary card', () => {
+     match = detail({ innings: [innings(1, { summary: S1 })] });
+     await open();
+     const c = await screen.findByRole('region', { name: 'Innings summary' });
+-    expect(within(c).getByRole('heading').textContent).toBe('Innings report');
+-    expect(within(c).getByText('Mumbai Monsoons 167/6')).toBeTruthy();
++    expect(within(c).getByRole('heading').textContent).toBe('Mumbai finish on 167/6');
+     expect(within(c).getByText(S1.text)).toBeTruthy();
+     expect(within(c).getAllByRole('listitem').map((li) => li.textContent)).toEqual(S1.highlights);
+   });
+@@ -48,8 +47,7 @@ describe('innings summary card', () => {
+     match = detail({ innings: [innings(1, { summary: { ...S1, source: 'llm' } })] });
+     await open();
+     const c = await screen.findByRole('region', { name: 'Innings summary' });
+-    expect(within(c).getByRole('heading').textContent).toContain('AI');
+-    expect(c.querySelector('.sr-only')?.textContent).toBe(' (AI-written)');
++    expect(c.textContent).toContain('AI-written');
+   });
+ 
+   it('template recaps carry no AI mark', async () => {
+diff --git a/web/test/tabs.test.tsx b/web/test/tabs.test.tsx
+index abe9e1e..43a5495 100644
+--- a/web/test/tabs.test.tsx
++++ b/web/test/tabs.test.tsx
+@@ -19,10 +19,10 @@ beforeEach(() => {
+ });
+ 
+ describe('match page tabs', () => {
+-  it('shows the six sections with Live selected by default', async () => {
++  it('shows the five sections with Live selected by default', async () => {
+     renderAt('/match/demo');
+     await goLive();
+-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Live', 'Scorecard', 'Predict', 'Chat', 'Ask', 'Board']);
++    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Live', 'Scorecard', 'Predict', 'Chat', 'Ask']);
+     expect(tab('Live').getAttribute('aria-selected')).toBe('true');
+     expect(screen.getByRole('log', { name: 'Ball-by-ball feed' })).toBeTruthy();
+   });
+@@ -30,8 +30,8 @@ describe('match page tabs', () => {
+   it('opens the tab named in the URL and falls back to Live for an unknown one', async () => {
+     renderAt('/match/demo?tab=board');
+     await goLive();
+-    expect(tab('Board').getAttribute('aria-selected')).toBe('true');
+-    expect(await screen.findByText('No points yet.')).toBeTruthy();
++    expect(tab('Predict').getAttribute('aria-selected')).toBe('true'); // the leaderboard lives inside Predict now
++    expect(await screen.findByText('No points yet. Be the first.')).toBeTruthy();
+   });
+ 
+   it('ignores an unknown tab name', async () => {
+@@ -63,20 +63,20 @@ describe('match page tabs', () => {
+     expect(tab('Chat').getAttribute('aria-selected')).toBe('true');
+     await userEvent.keyboard('{ArrowRight}');
+     expect(tab('Ask').getAttribute('aria-selected')).toBe('true');
+-    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
++    await userEvent.keyboard('{ArrowRight}');
+     expect(tab('Live').getAttribute('aria-selected')).toBe('true'); // wrapped
+     await userEvent.keyboard('{ArrowLeft}');
+-    expect(tab('Board').getAttribute('aria-selected')).toBe('true');
++    expect(tab('Ask').getAttribute('aria-selected')).toBe('true');
+     await userEvent.keyboard('{Home}');
+     expect(tab('Live').getAttribute('aria-selected')).toBe('true');
+     await userEvent.keyboard('{End}');
+-    expect(tab('Board').getAttribute('aria-selected')).toBe('true');
++    expect(tab('Ask').getAttribute('aria-selected')).toBe('true');
+   });
+ 
+   it('only the selected tab is in the tab order', async () => {
+     renderAt('/match/demo');
+     await goLive();
+-    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
++    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+     await waitFor(() => expect(screen.getByRole('tabpanel')).toBeTruthy());
+   });
+ });
