@@ -3,6 +3,7 @@ import { ConnectionStatus } from '../../components/ConnectionStatus';
 import { Icon } from '../../components/Icon';
 import { atThisStage, equation, outWords, paceLines, progress } from '../../lib/chase';
 import { wholeInnings } from '../../lib/innings';
+import { shortTeam } from '../../lib/words';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
 import { RestingBall } from '../ball/RestingBall';
@@ -62,7 +63,7 @@ export function ScorePanel({ match, current, onTeam }: { match: MatchDetail; cur
     <section ref={panel} aria-label="Current score" className="panel live">
       <div className="flex min-h-6 items-center justify-between gap-3">
         <button type="button" className="h3 -my-2.5 flex min-h-11 min-w-0 items-center gap-1" onClick={onTeam} disabled={!onTeam}>
-          <span className="truncate">{score ? batting : `${match.team_a} v ${match.team_b}`}</span>
+          <span className="truncate">{score ? batting : `${shortTeam(match.team_a)} v ${shortTeam(match.team_b)}`}</span>
           {onTeam && <Icon name="down" size={18} />}
           {onTeam && <span className="sr-only">, change match</span>}
         </button>

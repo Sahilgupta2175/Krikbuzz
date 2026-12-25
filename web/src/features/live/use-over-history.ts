@@ -7,7 +7,7 @@ import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
 import { useOverChoice } from './use-current';
 
-export type InningsOption = { innings: number; label: string };
+export type InningsOption = { innings: number; label: string; /** From the match before this one, in the demo that never ends */ lastMatch: boolean };
 
 /** The innings that can be opened: both of this match, and in the demo the last match's chase while a new one begins */
 export function useInningsChoices(match: MatchDetail): InningsOption[] {
@@ -20,7 +20,8 @@ export function useInningsChoices(match: MatchDetail): InningsOption[] {
     const shown = here.length === 1 && whole.length > 1 ? whole.slice(-2) : here;
     return shown.map((innings) => {
       const team = match.innings.find((i) => i.number === innings)?.batting_team;
-      return { innings, label: `${team ? shortTeam(team) : 'Innings'}${here.includes(innings) ? '' : ', last match'}` };
+      const lastMatch = !here.includes(innings);
+      return { innings, lastMatch, label: `${team ? shortTeam(team) : 'Innings'}${lastMatch ? ', last match' : ''}` };
     });
   }, [balls, match]);
 }

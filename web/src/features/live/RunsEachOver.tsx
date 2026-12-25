@@ -26,7 +26,7 @@ export function RunsEachOver({ match, history, onAsk, onShare }: Props) {
   const balls = useLiveMatch((s) => s.balls);
   const cityOf = (innings: number) => shortTeam(match.innings.find((i) => i.number === innings)?.batting_team ?? match.team_a);
   const team = cityOf(shown);
-  const other = choices.find((c) => c.innings === shown - 1);
+  const other = choices.find((c) => c.innings === shown - 1 && !c.lastMatch);
   const ref = { innings: over.innings, over: over.over };
   const step = (to: number) => select({ innings: shown, over: to });
 
