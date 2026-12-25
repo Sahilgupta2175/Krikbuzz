@@ -90,7 +90,9 @@ The client connects to `/ws?matchId=demo&since=<last seq it has>`. For each conn
 3. flushes the buffer, skipping any ball already sent;
 4. sends `replay_complete` and goes live.
 
-Subscribing before the query closes the window where a ball lands between the query and the subscription. Skipping by `seq` removes the duplicate that would otherwise appear. A page shorter than the page size ends step 2, because anything newer is already in the buffer. Steps 3 and 4 run with no `await` between them.
+Subscribing before the stored balls are read closes the window where a ball lands in between. Skipping by `seq` removes the duplicate that would otherwise appear. Steps 3 and 4 run with no `await` between them.
+
+**The stored balls come from memory** ([`recent-balls.ts`](api/src/modules/realtime/recent-balls.ts)). The first fan of a match loads them once; the hub then adds each new ball and each line of commentary. Everybody else, including a crowd that reconnects at the same moment, costs no query. The copy is loaded again after a jump in the numbers, after 5 seconds without a ball (another process may be bowling), and after 250 new balls (the database prunes old innings). It is dropped when the last fan leaves. Replays are sent one fan per turn of the event loop, so a crowd cannot hold up the next ball.
 
 The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead.
 
@@ -105,7 +107,7 @@ The browser already holds every ball of the innings, so the over chart, the stor
 - An over shared in chat travels as a reference (`[Over 18, innings 36]`). Readers' browsers look the figures up in the recorded balls, so a message cannot carry an official-looking made-up score.
 
 ### Predictions
-A fan picks a runs bucket (`0-5`, `6-10`, `11+`) for an over that has not started. The request takes `FOR SHARE` on the match row, which storing a ball must update, so PostgreSQL orders the two: the prediction commits first, or it waits, sees the ball and is refused (`409 OVER_LOCKED`). A unique constraint allows one prediction per fan per over. Scoring is 10 for the right bucket and 3 for an adjacent one. It only touches open rows, so running it twice changes nothing.
+A fan picks a runs bucket (`0-5`, `6-10`, `11+`) for an over that has not started. One SQL function, [`place_prediction`](api/migrations/006_place_prediction.sql), checks and stores it in one round trip. It takes `FOR SHARE` on the match row, which storing a ball must update, so PostgreSQL orders the two: the prediction commits first, or it waits, sees the ball and is refused (`409 OVER_LOCKED`). Because no network trip happens while the row is locked, a crowd of predictions does not delay the ball. A unique constraint allows one prediction per fan per over. Scoring is 10 for the right bucket and 3 for an adjacent one. It only touches open rows, so running it twice changes nothing.
 
 ### Chat
 Checks run in a fixed order: match exists, rate limit (5 messages per rolling 10 seconds, `429`), moderation (`422`), store, broadcast. Moderation is a word list, then a cache, then an LLM with a 1.5 s limit. If the LLM is missing or fails, the word list decides, so chat keeps working. Blocked text is never stored or logged.
@@ -116,7 +118,7 @@ The model never does the cricket maths.
 - **Ask the match:** code computes a fact sheet from stored balls. The model only phrases it, within 4 s. Out-of-scope questions are refused without calling it. A question can be limited to one over, which gets a fact sheet of its own.
 - **Commentary:** the model sees one ball's fields. **Innings summary:** code picks three highlights and the model rewords them.
 - **Number guard:** output containing a number that is not in the facts is thrown away. It also has to pass the word list.
-- **Fallback:** on any failure a deterministic answer or template is used (or the fixed refusal).
+- **Fallback:** on any failure a deterministic answer or template is used (or the fixed refusal). Without a model, a question is answered only if every word in it is understood, so an unknown name ("Virat Kohli") or another moment ("after 3 overs") is refused and never gets the nearest number.
 - **Budget:** moderation and Ask are always served; commentary only gets the spare calls, and only while fans are watching. A provider that fails three times, or returns `429`, is skipped for a while.
 
 ### Offline

@@ -27,7 +27,7 @@ krikbuzz-live/
 │   │   ├── app.ts               # express app (middleware + routers + error handler)
 │   │   ├── config/env.ts        # zod-validated env
 │   │   ├── db/
-│   │   │   ├── pool.ts          # pg Pool + tx() helper
+│   │   │   ├── pool.ts          # pg pools (one for balls, one for everything else)
 │   │   │   ├── migrate.ts       # advisory-locked runner
 │   │   │   └── seed.ts
 │   │   ├── lib/
@@ -129,7 +129,7 @@ krikbuzz-live/
 
 ### 4.2 Backend
 - **Every** route validates input with zod before touching services.
-- **Every** multi-statement write uses `tx(async (client) => …)` from `db/pool.ts`.
+- **Every** multi-statement write is one SQL function (`record_ball`, `place_prediction`), so it is atomic and costs one round trip.
 - Publish to the hub **after** `COMMIT` returns, never inside the transaction.
 - No `await` of AI work on request/ball paths (except Ask and moderation, which have strict timeouts).
 - Magic numbers become named constants at the top of the module (`BALL_INTERVAL_MIN_MS = 2000`).

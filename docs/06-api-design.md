@@ -159,7 +159,7 @@ Rules: `bucket ∈ {"0-5","6-10","11+"}` · `over` is **0-based** and `< overs_p
 { "prediction": { "id": 991, "match_id": "demo", "innings": 37, "over": 17, "bucket": "6-10",
                   "status": "open", "points": null, "created_at": "2026-12-23T10:15:31.000Z" } }
 ```
-Open overs: the innings being played and the next one. An innings that has finished is locked, as is any over with a stored ball. The check and the insert run in one transaction under a `FOR SHARE` lock on the match row, so a prediction either commits before the over's first ball is stored or waits for it and is refused (race-tested).
+Open overs: the innings being played and the next one. An innings that has finished is locked, as is any over with a stored ball. The check and the insert run in one database function under a `FOR SHARE` lock on the match row, so a prediction either commits before the over's first ball is stored or waits for it and is refused (race-tested).
 
 Errors: 400 `VALIDATION_ERROR` (bad bucket, `over` outside the innings, innings more than one ahead) · 401 · 404 · **409 `PREDICTION_EXISTS`** · **409 `OVER_LOCKED`** · 409 `MATCH_COMPLETED` · 429 (30/min/user).
 
@@ -189,7 +189,7 @@ Request `{ "text": "What a shot!" }`. The text is trimmed, control characters st
 ```
 Order of checks: match exists (404) → validate (400) → **rate limit 5 per rolling 10 s per user (429 + `Retry-After` in whole seconds)** [PDF] → **moderation (422 `MESSAGE_BLOCKED`)** [PDF] → store → broadcast. A message that is blocked by moderation still used the fan's turn; one that fails validation did not. The limit follows the fan across matches. Rejected text is never stored, logged or echoed back.
 
-Moderation: a short word list first (strong profanity incl. Hinglish, threats, links; instant and free), then a cache, then an LLM classifier with a 1.5 s timeout. If the LLM is not configured, slow, down or answers badly, the word list's decision stands and chat keeps working. The text is sent to the LLM provider without any user identity (see [07 §9](07-security-privacy.md#9-user-privacy)).
+Moderation: a short word list first (strong profanity incl. Hinglish and Hindi, insults aimed at another fan, threats, links, phone numbers; instant and free), then a cache, then an LLM classifier with a 1.5 s timeout. If the LLM is not configured, slow, down or answers badly, the word list's decision stands and chat keeps working. The text is sent to the LLM provider without any user identity (see [07 §9](07-security-privacy.md#9-user-privacy)).
 
 ### `GET /api/matches/:id/chat?limit=50` [REC]
 `200 { "messages": [ …oldest→newest… ] }`. Public.
