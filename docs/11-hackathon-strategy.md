@@ -76,7 +76,7 @@ See [10 §4](10-roadmap-execution-plan.md#4-feature-prioritisation-moscow). Summ
 | 1 | 0:00 | Phone-size browser, home → LIVE demo card | "This match never stops: a ball every 2–3 seconds since Dec 22." |
 | 2 | 0:20 | Match centre: score, this over, feed, commentary arriving after each ball | "The ball is pushed first. AI commentary follows as a separate message, so it can never slow the score." |
 | 3 | 0:45 | Toggle DevTools offline for 10 s → reconnect | "On reconnect we send our last seq. The server replays every missed ball in order before live ones. *Caught up 4 balls.*" |
-| 4 | 1:15 | Predict tab → pick 6–10 → try again → 409 copy → wait for over end → "+10" → Board | "One prediction per over, enforced by Postgres. It locks at the first ball, even under a race." |
+| 4 | 1:15 | Predict → pick 6–10 → Undo → pick again → wait for over end → "+10" → Leaderboard | "One prediction per over, enforced by Postgres. It locks at the first ball, even under a race." |
 | 5 | 1:55 | Chat: send message, send 6 fast → cooldown, abusive → blocked | "5 per 10 seconds, then 429. AI moderation returns 422, with a word-list fallback if the LLM is down." |
 | 6 | 2:25 | Ask: "run rate?" → fact chips. "Who will win?" → refusal. Optionally voice. | "Facts are computed in code. The LLM only phrases them, and a number guard rejects any number that isn't in the facts." |
 | 7 | 2:55 | Admin: step 6 balls on another match. Fan token → 403 (curl). | "Roles are enforced on the server." |

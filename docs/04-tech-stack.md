@@ -40,7 +40,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **Zustand** | Live match store (balls by seq, score, connection state) updated ~1/s from WS | Context + useReducer, Redux Toolkit | ~1 KB, selector subscriptions avoid re-rendering the whole tree every ball |
 | **Tailwind CSS v4** | Fast, consistent styling from tokens | CSS Modules, styled-components | `@theme` maps our design tokens to utilities. No runtime CSS-in-JS cost. |
 | **Native HTML controls** | Buttons, inputs, tables, `details`, ARIA tabs written once | shadcn/ui (Radix), MUI, Headless UI | **Changed from the first plan:** the only composite widget needed is one set of tabs, about 60 lines. No component library to ship or theme. |
-| **@fontsource** (Fraunces, DM Sans) | Self-hosted fonts | Google Fonts CDN | Offline PWA, no third-party request, no layout shift |
+| **@fontsource-variable** (Anek Latin, one file for every weight and width) | Self-hosted fonts | Google Fonts CDN | Offline PWA, no third-party request, no layout shift |
 | **Hand-written service worker** (`web/sw/sw.js`, stamped by a 15-line Vite plugin) | Manifest + service worker (B2) | vite-plugin-pwa | **Changed from the first plan:** the worker is about 60 lines (precache list from the build, network-first pages, cache-first static files, never touches the API), has no dependency to keep in step with Vite, and is unit-tested by running the real file against a fake worker scope |
 | **Web Speech API** (browser) | Voice Ask (B3) | Whisper API | Zero cost, zero backend. Chrome, Edge, Safari and Firefox from version 160 (not on Android) support SpeechRecognition. Hidden where unsupported. |
 

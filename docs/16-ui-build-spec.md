@@ -1,5 +1,7 @@
 # 16 · UI Build Spec: Krikbuzz Live
 
+> **Replaced on 25 December 2026** by the [design specification](KRIKBUZZ-UI-UX-DESIGN-SPECIFICATION.md). Kept to show how the first design was thought out.
+
 > **One document to understand, rebuild or extend the whole interface.** Product context, every screen, every state, every realtime message, exact sizes and colours, copy, accessibility and the demo checklist, matched to the code on `main` (Dec 22, 2026).
 >
 > Readers: designers, frontend developers, and AI UI tools. Appendix A has prompts you can paste straight into an AI tool.
