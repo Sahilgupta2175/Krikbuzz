@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveMatchSnapshot } from '../src/lib/offline-snapshot';
@@ -51,83 +51,106 @@ async function open(path = '/match/demo', balls = BALLS, match = MATCH) {
   await send({ type: 'replay_complete', match_id: 'demo', last_seq: balls.at(-1)!.seq });
   return view;
 }
-const bar = (name: RegExp) => screen.getByRole('button', { name });
-const story = () => screen.getByRole('region', { name: 'Over by over' });
-const chosen = () => within(story()).getByRole('button', { name: /^Over \d+, /, pressed: true }).querySelector('.sr-only')?.textContent;
+const story = () => screen.getByRole('region', { name: 'Runs each over' });
+const chart = () => within(story()).getByRole('slider', { name: 'Overs' });
+const chosen = () => chart().getAttribute('aria-valuetext');
 const heading = () => within(story()).getByRole('heading', { level: 3 }).textContent;
-const strip = () => screen.getByRole('region', { name: 'The chase' }).textContent;
+const strip = () => screen.getByRole('region', { name: 'Current score' }).textContent;
+const press = (keys: string) => {
+  chart().focus();
+  return userEvent.keyboard(keys);
+};
 
-describe('over by over', () => {
-  it('follows the latest completed over, and shows the unfinished one and those to come as such', async () => {
+describe('runs each over', () => {
+  it('follows the latest completed over', async () => {
     await open();
-    expect(chosen()).toBe('Over 2, 10 runs');
+    expect(chosen()).toBe('Delhi, over 2, 10 runs, no wicket. Latest.');
     expect(heading()).toBe('Back-to-back fours.');
-    expect(story().textContent).toContain('From 20 off 114 to 10 off 108. Bowled by K. Sen.');
-    expect(within(story()).getByText('Latest over')).toBeTruthy();
-    expect(bar(/^Over 3, 2 runs so far$/)).toBeTruthy();
-    expect((bar(/^Over 4, yet to be bowled$/) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(story()).queryByRole('button', { name: 'Back to latest' })).toBeNull();
   });
 
-  it('choosing an over changes the story and the feed, never the score or the chase', async () => {
+  it('opening an over changes the words and the feed, never the score or the chase', async () => {
     await open();
     const before = strip();
-    await userEvent.click(bar(/^Over 1, 6 runs$/));
+    await press('{ArrowLeft}');
     expect(heading()).toBe('Six runs without a dot.');
+    expect(story().textContent).toContain('From 26 off 120 to 20 off 114. T. Patkar bowled.');
     expect(screen.getByRole('heading', { name: 'Ball by ball, over 1' })).toBeTruthy();
     expect(within(screen.getByRole('log', { name: 'Ball-by-ball feed' })).getAllByRole('listitem')).toHaveLength(6);
     expect(strip()).toBe(before);
 
     await send(makeBall(32, { innings: 2, over: 2, ball_in_over: 2, runs_bat: 6, score: { ...CHASE.at(-1)!.score, runs: 24, legal_balls: 14, overs: '2.2' } }));
-    expect(strip()).toContain('Delhi need 2 from 106 balls.'); // the match goes on above
-    expect(chosen()).toBe('Over 1, 6 runs'); // the reader stays where they were
+    expect(strip()).toContain('Need 2 from 106 balls'); // the match goes on above
+    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.'); // the reader stays where they were
   });
 
-  it('goes back to following: with the button, or by stepping onto the latest over', async () => {
+  it('goes back to following: with the button, with Escape, or by stepping onto the latest over', async () => {
     await open('/match/demo?over=2.1');
-    expect(chosen()).toBe('Over 1, 6 runs');
+    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
     await userEvent.click(within(story()).getByRole('button', { name: 'Back to latest' }));
-    expect(chosen()).toBe('Over 2, 10 runs');
+    expect(chosen()).toContain('Latest.');
 
     await userEvent.click(within(story()).getByRole('button', { name: 'Previous over' }));
     expect(within(story()).getByRole('button', { name: 'Previous over' })).toHaveProperty('disabled', true);
     await userEvent.click(within(story()).getByRole('button', { name: 'Next over' }));
-    expect(within(story()).getByText('Latest over')).toBeTruthy();
+    expect(chosen()).toContain('Latest.');
+
+    await press('{ArrowLeft}{Escape}');
+    expect(chosen()).toContain('Latest.');
   });
 
-  it('opens the first innings, from the switch or from a link', async () => {
-    await open();
-    await userEvent.click(within(story()).getByRole('button', { name: 'Mumbai 25/1' }));
-    expect(chosen()).toBe('Over 3, 14 runs');
+  it('opens an over of the first innings from a link, and draws the other side on request', async () => {
+    const view = await open('/match/demo?over=1.3');
+    expect(chosen()).toBe('Mumbai, over 3, 14 runs, no wicket.');
     expect(heading()).toBe('Two sixes in the over.');
     expect(story().textContent).toContain('From 11/1 to 25/1.'); // no chase to speak of in a first innings
+    view.unmount();
+
+    FakeSocket.reset();
+    await open();
+    expect(chart().querySelectorAll('.o')).toHaveLength(0);
+    await userEvent.click(within(story()).getByRole('button', { name: 'Show Mumbai' }));
+    expect(chart().querySelectorAll('.o')).toHaveLength(3);
   });
 
   it.each(['2.9', '7.1', 'nonsense'])('a link to an over that is not here (%s) follows play instead', async (over) => {
     await open(`/match/demo?over=${over}`);
-    expect(chosen()).toBe('Over 2, 10 runs');
+    expect(chosen()).toContain('Latest.');
   });
 
   it('is one stop for the Tab key; the arrow keys, Home and End move inside it', async () => {
     await open();
-    const bars = within(story()).getAllByRole('button', { name: /^Over \d+, / });
-    expect(bars.filter((b) => b.tabIndex === 0)).toHaveLength(1);
-    bar(/^Over 2, /).focus();
-    await userEvent.keyboard('{ArrowLeft}');
-    expect(chosen()).toBe('Over 1, 6 runs');
-    expect(document.activeElement).toBe(bar(/^Over 1, /));
-    await userEvent.keyboard('{ArrowLeft}'); // nothing before the first
-    expect(chosen()).toBe('Over 1, 6 runs');
-    await userEvent.keyboard('{End}');
-    expect(chosen()).toBe('Over 3, 2 runs so far');
-    await userEvent.keyboard('{Home}');
-    expect(chosen()).toBe('Over 1, 6 runs');
+    await press('{ArrowLeft}{ArrowLeft}'); // nothing before the first
+    expect(chart().getAttribute('aria-valuenow')).toBe('1');
+    await press('{End}');
+    expect(chosen()).toBe('Delhi, over 3, 2 runs, no wicket so far.');
+    await press('{Home}');
+    expect(chart().getAttribute('aria-valuenow')).toBe('1');
+    expect(chart().getAttribute('aria-valuemax')).toBe('3');
+  });
+
+  it('a finger slides along it: the over opens on letting go, and a scroll of the page opens nothing', async () => {
+    await open();
+    const el = chart();
+    el.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect; // ten pixels an over
+    const at = (clientX: number) => ({ clientX, pointerId: 1, pointerType: 'touch' });
+    fireEvent.pointerDown(el, at(25));
+    fireEvent.pointerMove(el, at(5));
+    expect(story().textContent).toContain('Over 1, 6 runs'); // read under the finger
+    expect(chosen()).toContain('Latest.'); // not opened yet
+    fireEvent.pointerUp(el, at(5));
+    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
+
+    fireEvent.pointerDown(el, at(15));
+    fireEvent.pointerCancel(el, at(15)); // the browser took the finger to scroll
+    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
   });
 
   it('has the same figures as a table', async () => {
     await open();
-    await userEvent.click(screen.getByText('Over by over as a table'));
+    await userEvent.click(within(story()).getByText('As a table'));
     const rows = within(within(story()).getByRole('table')).getAllByRole('row').map((r) => [...r.children].map((c) => c.textContent));
-    expect(rows).toEqual([['Over', 'Runs', 'Wickets', 'Score'], ['1', '6', '0', '6/0'], ['2', '10', '0', '16/0'], ['3 (so far)', '2', '0', '18/0']]);
+    expect(rows).toEqual([['Over', 'Runs', 'Wkts', 'Score'], ['1', '6', '0', '6/0'], ['2', '10', '0', '16/0'], ['3 (so far)', '2', '0', '18/0']]);
   });
 
   it('says when a new innings begins in the feed', async () => {
@@ -180,12 +203,16 @@ describe('taking an over to another section', () => {
 describe('scorecard section', () => {
   it('shows the innings being played, and the other one on request', async () => {
     await open('/match/demo?tab=scorecard');
-    const batting = () => screen.getByRole('table', { name: 'Batting' }).textContent;
-    expect(batting()).toContain('Total (2.1 overs)18/0');
-    await userEvent.click(screen.getByRole('button', { name: 'Mumbai 25/1' }));
-    expect(batting()).toContain('Total (3.0 overs)25/1');
+    const batting = () => screen.getByRole('region', { name: / batting$/ }).textContent;
+    expect(batting()).toMatch(/^Delhi18\/0 2\.1 overs/);
+    await userEvent.click(screen.getByRole('button', { name: 'Mumbai' }));
+    expect(batting()).toMatch(/^Mumbai25\/1 3\.0 overs/);
     expect(within(screen.getByRole('table', { name: 'Bowling' })).getAllByRole('row')).toHaveLength(3);
-    expect(within(screen.getByRole('region', { name: 'Fall of wickets' })).getByText('9/1')).toBeTruthy();
+    const wickets = screen.getByRole('region', { name: 'Wickets' });
+    expect(within(wickets).getByText('9/1')).toBeTruthy();
+    expect(wickets.textContent).toContain('partnership of 9');
+    await userEvent.click(within(wickets).getByRole('button')); // a wicket opens its over on Live
+    expect(chosen()).toBe('Mumbai, over 1, 9 runs, 1 wicket.');
   });
 
   it('says so when there is nothing to add up yet', async () => {
@@ -196,15 +223,20 @@ describe('scorecard section', () => {
 
 describe('how the chase compares', () => {
   it('sets both innings side by side at the same stage', async () => {
-    await open();
-    const chart = screen.getByRole('region', { name: 'How the chase compares' });
-    expect(chart.textContent).toContain('After 2.1 overs Delhi are 1 run ahead of Mumbai at the same stage.');
-    expect(within(chart).getByRole('img').getAttribute('aria-label')).toBe('Runs after each ball. Delhi 18 after 2.1 overs, Mumbai 17 at the same stage and 25 in all.');
+    await open('/match/demo?tab=compare');
+    const chase = screen.getByRole('region', { name: '1 run ahead of Mumbai' });
+    expect(chase.textContent).toContain('At the same stage, after 2.1 overs.');
+    const lines = within(chase).getByRole('slider', { name: 'Overs compared' });
+    expect(lines.getAttribute('aria-valuetext')).toBe('After 2.1 overs: Delhi 18, Mumbai 17');
+    lines.focus();
+    await userEvent.keyboard('{Home}');
+    expect(lines.getAttribute('aria-valuetext')).toMatch(/^After 1\.0 overs: Delhi 6, Mumbai \d+$/);
   });
 
-  it('is not drawn in a first innings', async () => {
-    await open('/match/demo', FIRST, detail({ last_seq: 18, innings: [item(1, 'Mumbai Monsoons', 'Delhi Dynamos', FIRST)] }));
-    expect(screen.queryByRole('region', { name: 'How the chase compares' })).toBeNull();
+  it('is not offered in a first innings, and its address opens the card', async () => {
+    await open('/match/demo?tab=compare', FIRST, detail({ last_seq: 18, innings: [item(1, 'Mumbai Monsoons', 'Delhi Dynamos', FIRST)] }));
+    expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Mumbai batting' })).toBeTruthy();
   });
 });
 
@@ -216,9 +248,9 @@ describe('copying the score', () => {
     const user = userEvent.setup();
     await open('/match/demo?over=1.1');
     await user.click(screen.getByRole('button', { name: 'Copy score' }));
-    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeTruthy();
+    expect(await screen.findByText('Score copied')).toBeTruthy();
     expect(await navigator.clipboard.readText()).toBe(TEXT);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy score' })).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.queryByText('Score copied')).toBeNull(), { timeout: 3000 });
   });
 
   it('offers the line to copy by hand when the browser refuses', async () => {
@@ -240,16 +272,16 @@ describe('since you left', () => {
   it('tells a returning fan what they missed and opens the over they left in', async () => {
     away(10 * MINUTE);
     await open();
-    expect(line()?.textContent).toMatch(/^When you left at .*, Delhi were 2\/0\. 16 runs since then\./);
-    await userEvent.click(screen.getByRole('button', { name: 'Pick up from over 1' }));
-    expect(chosen()).toBe('Over 1, 6 runs');
+    expect(line()?.textContent).toMatch(/^16 runs since you leftYou left at .*, when Delhi were 2\/0\./);
+    await userEvent.click(screen.getByRole('button', { name: 'Catch up from over 1' }));
+    expect(chosen()).toBe('Delhi, over 1, 6 runs, no wicket.');
     expect(line()).toBeNull();
   });
 
   it('knows when a new innings started meanwhile, and can be dismissed', async () => {
     away(10 * MINUTE, BALLS.slice(0, 8));
     await open();
-    expect(line()?.textContent).toContain('Mumbai were 10/1. A new innings has started since then.');
+    expect(line()?.textContent).toMatch(/^A new innings has started since you left.*Mumbai were 10\/1\./);
     await userEvent.click(within(line() as HTMLElement).getByRole('button', { name: 'Dismiss' }));
     expect(line()).toBeNull();
   });

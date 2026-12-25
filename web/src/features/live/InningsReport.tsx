@@ -1,27 +1,26 @@
 import { AiMark } from '../../components/AiMark';
+import { shortTeam } from '../../lib/words';
 import type { MatchDetail } from '../../types/api';
 
-// The recap of the most recent finished innings that has one. It is written when the innings ends, so it can
-// lag the last ball by a moment, and the page re-reads the match when the server announces it.
-export function InningsReport({ match }: { match: MatchDetail }) {
-  const latest = match.innings.findLast((i) => i.status === 'completed' && i.summary);
-  const summary = latest?.summary;
-  if (!latest || !summary) return null;
-
+// The recap of a finished innings: the latest one that has it, or the one asked for. It is written when the innings
+// ends, so it can lag the last ball by a moment, and the page reads the match again when the server announces it.
+export function InningsReport({ match, innings }: { match: MatchDetail; innings?: number }) {
+  const item = match.innings.findLast((i) => i.status === 'completed' && i.summary && (innings === undefined || i.number === innings));
+  const summary = item?.summary;
+  if (!item || !summary) return null;
   return (
-    <section aria-label="Innings summary">
-      <h2 className="headline text-[22px] sm:text-[25px]">
-        Innings report
-        {summary.source === 'llm' && <AiMark />}
+    <section aria-label="Innings summary" className="card">
+      <h2 className="h2 num">
+        {shortTeam(item.batting_team)} finish on {`${item.runs}/${item.wickets}`}
       </h2>
-      <p className="mt-1 text-sm text-quiet tabular-nums">
-        {latest.batting_team} {`${latest.runs}/${latest.wickets}`}
-        {latest.result && !summary.text.includes(latest.result) && `. ${latest.result}`}
+      {item.result && !summary.text.includes(item.result) && <p className="soft">{item.result}</p>}
+      <p className="mt-1.5">
+        {summary.text}
+        {summary.source === 'llm' && <AiMark />}
       </p>
-      <p className="mt-3 font-display text-lg leading-snug">{summary.text}</p>
-      <ul className="mt-3 border-t border-rule">
+      <ul className="lines mt-2">
         {summary.highlights.map((h) => (
-          <li key={h} className="border-b border-rule py-2 text-[15px]">
+          <li key={h} className="py-2">
             {h}
           </li>
         ))}

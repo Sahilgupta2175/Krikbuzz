@@ -19,10 +19,10 @@ beforeEach(() => {
 });
 
 describe('match page tabs', () => {
-  it('shows the six sections with Live selected by default', async () => {
+  it('shows the five sections with Live selected by default', async () => {
     renderAt('/match/demo');
     await goLive();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Live', 'Scorecard', 'Predict', 'Chat', 'Ask', 'Board']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Live', 'Scorecard', 'Predict', 'Chat', 'Ask']);
     expect(tab('Live').getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('log', { name: 'Ball-by-ball feed' })).toBeTruthy();
   });
@@ -30,8 +30,8 @@ describe('match page tabs', () => {
   it('opens the tab named in the URL and falls back to Live for an unknown one', async () => {
     renderAt('/match/demo?tab=board');
     await goLive();
-    expect(tab('Board').getAttribute('aria-selected')).toBe('true');
-    expect(await screen.findByText('No points yet.')).toBeTruthy();
+    expect(tab('Predict').getAttribute('aria-selected')).toBe('true'); // the leaderboard lives inside Predict now
+    expect(await screen.findByText('No points yet. Be the first.')).toBeTruthy();
   });
 
   it('ignores an unknown tab name', async () => {
@@ -63,20 +63,20 @@ describe('match page tabs', () => {
     expect(tab('Chat').getAttribute('aria-selected')).toBe('true');
     await userEvent.keyboard('{ArrowRight}');
     expect(tab('Ask').getAttribute('aria-selected')).toBe('true');
-    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await userEvent.keyboard('{ArrowRight}');
     expect(tab('Live').getAttribute('aria-selected')).toBe('true'); // wrapped
     await userEvent.keyboard('{ArrowLeft}');
-    expect(tab('Board').getAttribute('aria-selected')).toBe('true');
+    expect(tab('Ask').getAttribute('aria-selected')).toBe('true');
     await userEvent.keyboard('{Home}');
     expect(tab('Live').getAttribute('aria-selected')).toBe('true');
     await userEvent.keyboard('{End}');
-    expect(tab('Board').getAttribute('aria-selected')).toBe('true');
+    expect(tab('Ask').getAttribute('aria-selected')).toBe('true');
   });
 
   it('only the selected tab is in the tab order', async () => {
     renderAt('/match/demo');
     await goLive();
-    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1]);
     await waitFor(() => expect(screen.getByRole('tabpanel')).toBeTruthy());
   });
 });

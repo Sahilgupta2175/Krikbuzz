@@ -63,7 +63,7 @@ describe('accessibility (M7)', () => {
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     mockApi({ '/api/matches/demo': () => Promise.reject(new TypeError('Failed to fetch')) });
     const { container } = renderAt('/match/demo');
-    await screen.findByText(/You're offline — showing scorecard saved at 20:14/);
+    await screen.findByText(/You're offline. Showing the scorecard saved at 20:14/);
     expect(await violationsIn(container)).toEqual([]);
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -125,7 +125,7 @@ describe('accessibility (M7)', () => {
       const { container, unmount } = renderAt(`/match/demo?tab=${tab}`);
       await goLive();
       await screen.findByRole('tabpanel');
-      await screen.findByRole('heading', { name: /How many runs in over|Leaderboard|Fan chat|Ask about this match/ });
+      await screen.findByRole('heading', { name: /How many runs in over|leads with|You lead|Fan chat|Ask about this match/ });
       expect(await violationsIn(container)).toEqual([]);
       unmount();
     }
