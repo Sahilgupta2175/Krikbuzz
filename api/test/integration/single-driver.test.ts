@@ -106,21 +106,26 @@ describe('a ball costs one database round trip', () => {
     await r.stepOnce(); // loads the saved state once
     const write = vi.spyOn(ballPool, 'query');
     const other = vi.spyOn(pool, 'query');
-    for (let i = 0; i < 20; i++) await r.stepOnce(); // includes at least two over ends
+    let wickets = 0;
+    for (let i = 0; i < 20; i++) if ((await r.stepOnce())?.message.wicket) wickets++; // includes at least two over ends
     expect(write).toHaveBeenCalledTimes(20);
-    expect(other).not.toHaveBeenCalled();
+    // A wicket also looks up the fans who asked for an alert. The ball does not wait for that: see the next test
+    expect(other.mock.calls.map(([sql]) => /from push_subscriptions/.test(String(sql)))).toEqual(Array(wickets).fill(true));
     vi.restoreAllMocks();
   });
 
   // Fans joining together queue replays on the pool; a ball must not stand in that queue
-  it('stores a ball while every other connection is busy', async () => {
+  it('stores balls, wickets too, while every other connection is busy', async () => {
     const id = await createTestMatch();
     const r = runner(id);
     await r.stepOnce();
     const busy = await Promise.all(Array.from({ length: pool.options.max }, () => pool.connect()));
     try {
-      const stored = await Promise.race([r.stepOnce().then(() => true), sleep(1_000).then(() => false)]);
-      expect(stored).toBe(true);
+      const untilWicket = async () => {
+        for (let i = 0; i < 100; i++) if ((await r.stepOnce())?.message.wicket) return (await r.stepOnce()) !== null;
+        return false;
+      };
+      expect(await Promise.race([untilWicket(), sleep(3_000).then(() => 'stuck')])).toBe(true);
     } finally {
       busy.forEach((c) => c.release());
     }

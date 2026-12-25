@@ -238,6 +238,7 @@ Only `opacity` and `transform` are animated, and each movement answers something
 | `Scorecard` | Batting, bowling, partnerships, fall of wickets |
 | `PredictPanel`, `BoardPanel`, `ChatPanel`, `AskPanel` | One section each |
 | `SinceYouLeft`, `CopyScore` | One line for a returning fan; the match in one sentence on the clipboard |
+| `WicketAlerts` | One line that switches the wicket alerts on and off (§14.3) |
 | `Composer` | One line of text and a button, with a counter and the "Wait 6s" countdown. Chat and Ask share it. Ask adds a microphone button |
 | `InningsChoice` | Switch between two innings |
 | `LeadMatch`, `MatchRow` | The front page |
@@ -709,7 +710,9 @@ These were in the first version of this spec. Each was weighed again for the sco
 
 ### 14.3 Optional bonuses
 
-Wicket notifications (B1) are not built. Voice for Ask (B3) is: the microphone button sits in `Composer`, appears only when the browser supports speech recognition, and fills the box **without sending**, so a misheard question can be corrected ([12 §8](12-ai-design-guardrails.md#8-voice-ask-the-match-b3-client-only)).
+Wicket notifications (B1) are one line below the green strip on the Live section, only while a match is played and only where the browser can receive a push. The browser's question comes after the press, never by itself. The line says that it lasts one hour, that the first time can take half a minute, and until when it is on. A blocked permission gets a plain message. A visitor sees "Log in for wicket alerts". A new alert replaces the last one, and a press opens the match.
+
+Voice for Ask (B3): the microphone button sits in `Composer`, appears only when the browser supports speech recognition, and fills the box **without sending**, so a misheard question can be corrected ([12 §8](12-ai-design-guardrails.md#8-voice-ask-the-match-b3-client-only)).
 
 ---
 

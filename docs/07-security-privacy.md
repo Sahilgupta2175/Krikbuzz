@@ -71,7 +71,8 @@ Admins exist only by seed (or a manual SQL update). No API ever grants admin.
 | Data | At rest | In transit | Notes |
 |---|---|---|---|
 | Passwords | bcrypt hashes only | TLS | Never logged (pino `redact`) |
-| JWT secret, DB URL, LLM keys, VAPID private key | Host env vars (Render/Vercel encrypted settings) | — | Never in repo, never sent to the browser |
+| JWT secret, DB URL, LLM keys | Host env vars (Render/Vercel encrypted settings) | — | Never in repo, never sent to the browser |
+| Push signing key (B1) | Nowhere: derived one-way (HKDF) from the JWT secret when the server starts | — | No further secret to set or leak. A new JWT secret ends the alerts that are on |
 | Users, predictions, chat | Supabase Postgres (encrypted at rest by provider) | TLS (`sslmode=require`) | Least-privilege DB role for the app (no superuser) |
 | Logs | Render log retention | TLS | No bodies logged for auth. Chat text not logged. Emails masked. |
 
@@ -117,6 +118,7 @@ Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatena
 | CORS | Allow-list origins from `CORS_ORIGINS` env. No cookies, so no CSRF surface. |
 | helmet | Default headers on the API |
 | Body limits | JSON 10 KB, `413` beyond |
+| Push addresses (B1) | The server calls an address a fan sent. Only the push services of real browsers are accepted (exact host, https, no port, no login part), so it cannot be pointed at our own network (SSRF). |
 | Rate limits | See [06 §6](06-api-design.md#6-rate-limits). Chat limit exact per brief. |
 | Errors | No stack traces or SQL in responses |
 | WS | Read-only. Validates `matchId`/`since`. Caps per IP and global. Heartbeat. Backpressure. Ignores client messages (or closes after 3 unexpected frames). Origin is **not** enforced because there are no cookies (no CSWSH risk) and graders connect from Node clients. |
@@ -137,7 +139,7 @@ Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatena
 | Platform protection | Enable GitHub **secret scanning + push protection** on the public repo |
 | Rotation | If any secret leaks: rotate at the provider → update host env → redeploy → purge from history (`git filter-repo`) → force-push → note in README. Rotation is mandatory even after purging, because forks/clones may exist. |
 
-Variables (full table in [14](14-deployment-operations.md#3-environment-variables)): `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PRIMARY_*`, `LLM_FALLBACK_*`, `SEED_ADMIN_PASSWORD`, `SEED_FAN_PASSWORD`, `REDIS_URL` (G1), `VAPID_*` (B1).
+Variables (full table in [14](14-deployment-operations.md#3-environment-variables)): `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PRIMARY_*`, `LLM_FALLBACK_*`, `SEED_ADMIN_PASSWORD`, `SEED_FAN_PASSWORD`, `REDIS_URL` (G1).
 
 ---
 
@@ -181,7 +183,7 @@ Variables (full table in [14](14-deployment-operations.md#3-environment-variable
 | Ask questions | Answering | Not stored (logged only as length/intent/latency) | Text sent to the LLM provider (no identity) |
 | Voice for Ask | Turning speech into the question | We never receive audio | The browser may send it to its maker's speech service. The button says so |
 | IP addresses | Rate limiting, security | In-memory windows. Host logs per provider retention. | Hosting providers |
-| Push subscription (B1) | Wicket alerts | Until unsubscribed | Browser push service |
+| Push address of a browser (B1) | Wicket alerts | **1 hour**, or until switched off | The maker of the browser delivers the alert. Its content is encrypted for the browser. Never logged |
 
 No analytics trackers, ads or third-party cookies in MVP. Fonts are self-hosted.
 

@@ -54,7 +54,11 @@ function load(precache = ['/', '/assets/app.js'], version = 'v1') {
   const handlers: Record<string, Handler> = {};
   const claim = vi.fn(async () => undefined);
   const skipWaiting = vi.fn(async () => undefined);
-  const self = { location: { origin: ORIGIN }, addEventListener: (t: string, h: Handler) => (handlers[t] = h), skipWaiting, clients: { claim } };
+  const showNotification = vi.fn(async () => undefined);
+  const openWindow = vi.fn(async () => null);
+  const pages: { url: string; focus: () => Promise<void> }[] = [];
+  const clients = { claim, openWindow, matchAll: async () => pages };
+  const self = { location: { origin: ORIGIN }, addEventListener: (t: string, h: Handler) => (handlers[t] = h), skipWaiting, clients, registration: { showNotification } };
   const caches = {
     open: async (n: string) => {
       if (!stores.has(n)) stores.set(n, new FakeCache());
@@ -65,7 +69,7 @@ function load(precache = ['/', '/assets/app.js'], version = 'v1') {
   };
   const code = TEMPLATE.replace("/*__VERSION__*/ 'dev'", JSON.stringify(version)).replace("/*__PRECACHE__*/ ['/']", JSON.stringify(precache));
   new Function('self', 'caches', 'fetch', 'Request', 'Response', code)(self, caches, network, ScopedRequest, Response);
-  return { handlers, claim, skipWaiting };
+  return { handlers, claim, skipWaiting, showNotification, openWindow, pages };
 }
 
 /** Fires a fetch event; returns the response the worker gave, or 'ignored' when it left the request to the browser */
@@ -218,5 +222,38 @@ describe('what it leaves alone', () => {
     const { handlers } = load();
     expect(await request(handlers, url, init)).toBe('ignored');
     expect(fetched).toHaveLength(0);
+  });
+});
+
+describe('wicket alerts (B1)', () => {
+  const run = async (handler: Handler | undefined, event: object) => {
+    const waits: Promise<unknown>[] = [];
+    handler?.({ ...event, waitUntil: (p: Promise<unknown>) => waits.push(p) });
+    await Promise.all(waits);
+  };
+  const press = async (handlers: Record<string, Handler>) => {
+    const close = vi.fn();
+    await run(handlers.notificationclick, { notification: { data: '/match/demo', close } });
+    expect(close).toHaveBeenCalled();
+  };
+
+  it('shows each push at once, in place of the last one for that match', async () => {
+    const { handlers, showNotification } = load();
+    await run(handlers.push, { data: { json: () => ({ title: 'Wicket: Delhi Dynamos 28/2 after 2.3 overs', body: 'R. Malhotra, caught. Bowler: T. Patkar', url: '/match/demo' }) } });
+    expect(showNotification).toHaveBeenCalledExactlyOnceWith('Wicket: Delhi Dynamos 28/2 after 2.3 overs', {
+      body: 'R. Malhotra, caught. Bowler: T. Patkar', icon: '/icon-192.png', tag: '/match/demo', renotify: true, data: '/match/demo',
+    });
+  });
+
+  it('a press goes to the open match page, or opens it', async () => {
+    const { handlers, openWindow, pages } = load();
+    pages.push({ url: `${ORIGIN}/`, focus: vi.fn() });
+    await press(handlers);
+    expect(openWindow).toHaveBeenCalledExactlyOnceWith('/match/demo');
+    const focus = vi.fn();
+    pages.push({ url: `${ORIGIN}/match/demo?tab=chat`, focus });
+    await press(handlers);
+    expect(focus).toHaveBeenCalledOnce();
+    expect(openWindow).toHaveBeenCalledOnce();
   });
 });

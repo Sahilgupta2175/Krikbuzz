@@ -4,8 +4,10 @@ import { env } from '../../config/env.js';
 import { commentary } from '../ai/commentary.js';
 import { summaries } from '../ai/summary.service.js';
 import { leaderboard } from '../predictions/predictions.repo.js';
+import { sendWicketAlerts } from '../push/push.service.js';
 import { hub } from '../realtime/hub.js';
 import type { SimState, Step } from '../simulator/engine.js';
+import { FRANCHISES } from '../simulator/squads.js';
 import { writeBall, type Driver } from './balls.repo.js';
 import type { BallMessage } from './serializers.js';
 
@@ -22,6 +24,9 @@ export async function recordDelivery(matchId: string, step: Step, before: SimSta
     commentary.enqueue(matchId, message.ball);
     if (step.inningsEnded) void summaries.generate(matchId, step.delivery.innings); // the recap of the innings that just ended
   }
+
+  // Not awaited: a slow push service must not hold up the next ball
+  if (message.ball.wicket) void sendWicketAlerts(message.ball, FRANCHISES[before.batting]?.name ?? 'The batting side');
 
   // Push the new standings. The ball is already committed and published, so a failure here must not fail it.
   // On the balls' own connection: `pool` is full of fans asking for their result, and the next ball waits for this.

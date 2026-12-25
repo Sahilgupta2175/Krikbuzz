@@ -244,8 +244,17 @@ Errors: 400 `VALIDATION_ERROR` · **401** (no token) · **403** (fan) [PDF] · 4
 ```
 `status` is `ok`, or `degraded` when the database does not answer within 2 s (the response is still `200`). `server_time` and `db_time` let a client estimate clock offsets for latency measurements: `db_time` is the database clock that stamps every ball, and is `null` when the database does not answer. `version` is the first 7 characters of `RENDER_GIT_COMMIT` when set, otherwise `dev`. An `llm` block is added with the AI feature. `/api/health` remains a bare liveness check with no database call.
 
-### `POST /api/push/subscribe` [REC] (B1 only, Bearer)
-`{ "match_id": "demo", "subscription": { "endpoint": "...", "keys": { "p256dh": "...", "auth": "..." } } }` → 201.
+### `GET /api/push/key` [REC] (B1, public)
+`200 { "key": "BGsc..." }`: the public key (VAPID) a browser needs to subscribe.
+
+### `POST /api/push/subscribe` [REC] (B1, Bearer)
+`{ "match_id": "demo", "subscription": { "endpoint": "...", "keys": { "p256dh": "...", "auth": "..." } } }` → `201 { "match_id": "demo", "until": "2026-12-25T12:39:00.000Z" }`
+
+The browser gets one notification for each wicket of that match until `until`, one hour later. There is one match per browser: asking again replaces the match and starts a new hour. To stop, the browser drops its own subscription. The push service then refuses an alert with 404 or 410, and the server deletes the row.
+
+`endpoint` must be a push service of a real browser (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`), because the server calls that address itself.
+
+Errors: 400 `VALIDATION_ERROR` · 401 `UNAUTHENTICATED` · 404 `MATCH_NOT_FOUND` · 429 `RATE_LIMITED`.
 
 ---
 
@@ -317,6 +326,7 @@ Keep `lastSeq` → reconnect with `since=lastSeq` → backoff 0.5 s, 1 s, 2 s, t
 | Ask | 10/min per user, 5/min per IP when anonymous | express-rate-limit | 429 |
 | Predictions | 30/min per user | express-rate-limit | 429 |
 | Simulate | 30/min per admin | express-rate-limit | 429 |
+| Wicket alerts | 10/min per user | express-rate-limit | 429 |
 | Global safety net | 600/min per IP | express-rate-limit | 429 |
 
 IP limits are deliberately generous because **the grader's harness shares one IP**. Abuse protection comes from per-user limits.

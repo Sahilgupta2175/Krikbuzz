@@ -96,10 +96,9 @@ erDiagram
     timestamptz created_at
   }
   PUSH_SUBSCRIPTIONS {
-    bigint id PK
+    text endpoint PK
     uuid user_id FK
     text match_id FK
-    text endpoint UK
     jsonb keys
     timestamptz created_at
   }
@@ -219,17 +218,17 @@ create table schema_migrations (
 );
 ```
 
-`002_push.sql` (only if B1 is built):
+`008_push_subscriptions.sql` (B1):
 
 ```sql
 create table push_subscriptions (
-  id         bigint generated always as identity primary key,
+  endpoint   text primary key,
   user_id    uuid not null references users(id) on delete cascade,
   match_id   text not null references matches(id) on delete cascade,
-  endpoint   text not null unique,
   keys       jsonb not null,
   created_at timestamptz not null default now()
 );
+alter table push_subscriptions enable row level security; -- nobody reads it over Supabase's own API
 ```
 
 ---
@@ -244,6 +243,7 @@ create table push_subscriptions (
 | `balls` | ≤ ~600 for demo (retention) + other matches | **PK `(match_id, seq)`** gives uniqueness per match **and** the replay index. Check constraints encode cricket legality so bad rows can't exist. |
 | `predictions` | grows slowly | **Unique `(user_id, match_id, innings, over_no)`** = "one per fan per over" [PDF], enforced by the DB. Partial index for scoring open predictions. |
 | `chat_messages` | ≤ few thousand (retention 48 h) | Only **accepted** messages are stored. Blocked text is never persisted (privacy). |
+| `push_subscriptions` | one per browser with alerts on | The browser's push address is the key, so asking again replaces the row. A row counts for one hour. |
 
 Types: `timestamptz` everywhere (UTC in DB, rendered in IST/local in UI). `smallint` for per-ball runs. `bigint` for seq (no overflow concerns ever).
 
@@ -381,6 +381,7 @@ No other indexes: write volume is tiny and every query above is covered.
 |---|---|---|
 | Prune old demo balls | `DELETE FROM balls WHERE match_id='demo' AND innings < (SELECT current_innings FROM matches WHERE id='demo') - 3;` | Bounded storage (500 MB cap) and bounded `since=0` replay (~520 balls) |
 | Prune chat | `DELETE FROM chat_messages WHERE created_at < now() - interval '48 hours';` | Privacy + storage |
+| Prune alerts | `DELETE FROM push_subscriptions WHERE created_at < now() - interval '1 hour';` | A browser's address is kept only while its alerts are on |
 | Void unplayed overs | `UPDATE predictions SET status='void' WHERE status='open' AND (match_id, innings) IN (completed innings) AND over_no > last bowled over` | Clean leaderboard |
 
 **Replay semantics with retention [REC]:** `since` returns every *stored* ball with `seq > since` (the PDF's wording). If `since` is older than the retention floor, the client receives balls from the oldest retained seq. This is documented as a trade-off in `ARCHITECTURE.md`.
