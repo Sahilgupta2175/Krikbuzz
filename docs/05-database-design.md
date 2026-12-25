@@ -314,6 +314,8 @@ RETURNING *;                                   -- no row → 409 PREDICTION_EXIS
 COMMIT;
 ```
 
+**As built:** these statements are the body of `place_prediction()` (migration 006), so all of it is one round trip. In a `VOLATILE` PL/pgSQL function each statement still takes a new snapshot, which the argument below needs.
+
 **Why it's correct:** the ball transaction does `UPDATE matches` (row lock). `FOR SHARE` conflicts with that lock, so a prediction either (a) commits before the ball's transaction takes the lock (prediction legitimately preceded the ball), or (b) waits, then its next statement (READ COMMITTED → new snapshot) sees the committed first ball and returns 409. Concurrent predictions share the lock and don't block each other.
 
 ### 5.5 Score an over (idempotent)

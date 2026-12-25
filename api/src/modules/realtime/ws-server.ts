@@ -9,7 +9,9 @@ import { pool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { ballsSince } from '../matches/balls.repo.js';
 import { getMatchRow } from '../matches/matches.repo.js';
+import type { BallMessage } from '../matches/serializers.js';
 import { hub } from './hub.js';
+import { RecentBalls } from './recent-balls.js';
 import { ReplayChannel, type LiveMessage } from './replay.js';
 
 export type WsOptions = {
@@ -59,7 +61,7 @@ export function sendOrDrop(
   ws.send(text);
 }
 
-type Room = { clients: Set<Client>; off: () => void };
+type Room = { clients: Set<Client>; recent: RecentBalls; off: () => void };
 type Client = {
   ws: WebSocket;
   ip: string;
@@ -79,6 +81,11 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
   const perIp = new Map<string, number>();
   const rooms = new Map<string, Room>();
 
+  // Replays come from memory, so a crowd is ready all at once. One fan per turn of the event loop leaves room for
+  // the next ball and everybody else's requests in between.
+  let lastTurn: Promise<unknown> = Promise.resolve();
+  const myTurn = () => (lastTurn = lastTurn.then(() => new Promise((resolve) => setImmediate(resolve))));
+
   const send = (c: Client, text: string) => sendOrDrop(c.ws, text, o.maxBufferedBytes);
 
   function reject(c: Client, code: string, message: string, closeCode: number) {
@@ -86,12 +93,24 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
     c.ws.close(closeCode, code);
   }
 
+  /** Every stored ball of a match, or null if there is no such match */
+  async function loadBalls(matchId: string): Promise<BallMessage[] | null> {
+    if (!(await getMatchRow(pool, matchId))) return null;
+    const balls: BallMessage[] = [];
+    for (;;) {
+      const page = await ballsSince(pool, matchId, balls.at(-1)?.seq ?? 0, o.replayPageSize);
+      balls.push(...page);
+      if (page.length < o.replayPageSize) return balls;
+    }
+  }
+
   // One hub subscription per match, however many fans: the message is serialized once and shared
-  function joinRoom(matchId: string, c: Client) {
+  function joinRoom(matchId: string, c: Client): Room {
     let room = rooms.get(matchId);
     if (!room) {
-      const created: Room = { clients: new Set(), off: () => undefined };
+      const created: Room = { clients: new Set(), recent: new RecentBalls(() => loadBalls(matchId)), off: () => undefined };
       created.off = hub.subscribe(matchId, (msg) => {
+        created.recent.take(msg as LiveMessage);
         const text = JSON.stringify(msg);
         for (const member of created.clients) member.channel?.deliver(msg as LiveMessage, text);
       });
@@ -100,6 +119,7 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
     }
     room.clients.add(c);
     c.room = room;
+    return room;
   }
 
   function cleanup(c: Client) {
@@ -152,11 +172,6 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
     const since = rawSince === null ? 0 : Number(rawSince);
 
     try {
-      if (!(await getMatchRow(pool, matchId))) {
-        return reject(client, 'UNKNOWN_MATCH', 'No such match', CLOSE.UNKNOWN_MATCH);
-      }
-      if (ws.readyState !== WebSocket.OPEN) return; // the client left while we looked
-
       client.matchId = matchId;
       client.channel = new ReplayChannel({
         matchId,
@@ -165,9 +180,12 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
         onOverflow: () => ws.terminate(),
         maxBuffer: o.maxReplayBuffer,
       });
-      joinRoom(matchId, client); // subscribed BEFORE the replay query runs (see replay.ts)
+      const { recent } = joinRoom(matchId, client); // subscribed BEFORE the stored balls are read (see replay.ts)
+      const missed = await recent.after(since);
+      if (!missed) return reject(client, 'UNKNOWN_MATCH', 'No such match', CLOSE.UNKNOWN_MATCH);
       logger.info({ match_id: matchId, since }, 'ws.connect');
-      await client.channel.run((after) => ballsSince(pool, matchId, after, o.replayPageSize), o.replayPageSize);
+      await myTurn(); // balls stored meanwhile wait in the channel
+      await client.channel.run(async () => missed, Infinity);
     } catch (err) {
       logger.error({ err, match_id: matchId }, 'ws.replay_failed');
       if (ws.readyState === WebSocket.OPEN) reject(client, 'INTERNAL', 'Could not start the stream', CLOSE.INTERNAL);

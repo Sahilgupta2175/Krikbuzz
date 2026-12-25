@@ -1,5 +1,5 @@
-import type { PoolClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pg, { type PoolClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { pool } from '../../src/db/pool.js';
 import { AppError } from '../../src/lib/errors.js';
 import { writeBall } from '../../src/modules/matches/balls.repo.js';
@@ -98,6 +98,40 @@ describe('creating a prediction (M4)', () => {
   it('404 for an unknown match', async () => {
     const u = await createTestUser();
     expect(await errorOf(predict(u, 't-nonexist', 0, '0-5'))).toMatchObject({ status: 404, code: 'MATCH_NOT_FOUND' });
+  });
+
+  it('401 when the account behind a valid token is gone', async () => {
+    const id = await createTestMatch({ overs: 3 });
+    const u = await createTestUser();
+    await pool.query('delete from users where id = $1', [u.id]);
+    expect(await errorOf(predict(u, id, 1, '0-5'))).toMatchObject({ status: 401, code: 'UNAUTHENTICATED', message: 'Your session is no longer valid' });
+  });
+
+  it('says which field is wrong, and which over is locked or taken', async () => {
+    const id = await createTestMatch({ overs: 3 });
+    const u = await createTestUser();
+    expect(await errorOf(predict(u, id, 7, '0-5'))).toMatchObject({ details: [{ field: 'over', message: 'Use an over from 0 to 2' }] });
+    expect(await errorOf(predict(u, id, 0, '0-5', 9))).toMatchObject({ details: [{ field: 'innings', message: 'That innings is not open for predictions yet' }] });
+    await predict(u, id, 2, '0-5');
+    expect(await errorOf(predict(u, id, 2, '0-5'))).toMatchObject({ message: 'You already predicted over 3' });
+    await runner(id).stepOnce();
+    expect(await errorOf(predict(u, id, 0, '0-5'))).toMatchObject({ message: 'Over 1 has already started. Predict a later over.' });
+  });
+
+  // Every statement is a round trip of about 170 ms in production, and the match row stays locked between them,
+  // so 50 fans predicting together once held the next ball back for 14.9 s (KB-09)
+  it('costs one database statement, whatever the outcome', async () => {
+    const id = await createTestMatch({ overs: 3 });
+    const u = await createTestUser();
+    const statements = vi.spyOn(pg.Client.prototype, 'query');
+    try {
+      await predict(u, id, 1, '0-5');
+      expect(statements).toHaveBeenCalledTimes(1);
+      await errorOf(predict(u, id, 1, '0-5'));
+      expect(statements).toHaveBeenCalledTimes(2);
+    } finally {
+      statements.mockRestore();
+    }
   });
 });
 
