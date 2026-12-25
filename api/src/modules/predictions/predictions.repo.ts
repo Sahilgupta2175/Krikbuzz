@@ -41,28 +41,25 @@ export const toPublicPrediction = (r: PredictionRow): PublicPrediction => ({
 
 const COLUMNS = 'id, match_id, innings, over_no, bucket, actual_runs, points, status, created_at';
 
-/** null when this fan already predicted this over (the unique constraint decided, not application code) */
-export async function insertPrediction(
+export type Placed =
+  | { outcome: 'placed'; prediction: PublicPrediction }
+  | { outcome: 'bad_over'; last_over: number }
+  | { outcome: 'exists' | 'locked' | 'bad_innings' | 'match_completed' | 'match_not_found' };
+
+/** Checks and stores a prediction in one round trip (migration 006). The unique constraint decides 'exists'. */
+export async function placePrediction(
   db: Db,
   p: { userId: string; matchId: string; innings: number; over: number; bucket: Bucket },
-): Promise<PredictionRow | null> {
-  const { rows } = await db.query<PredictionRow>(
-    `insert into predictions (user_id, match_id, innings, over_no, bucket) values ($1, $2, $3, $4, $5)
-     on conflict on constraint predictions_one_per_over do nothing
-     returning ${COLUMNS}`,
+): Promise<Placed> {
+  // the row arrives as JSON, which has no dates
+  type Stored = Omit<PredictionRow, 'created_at'> & { created_at: string };
+  const { rows } = await db.query<{ r: Exclude<Placed, { outcome: 'placed' }> | { outcome: 'placed'; prediction: Stored } }>(
+    'select place_prediction($1, $2, $3, $4, $5) as r',
     [p.userId, p.matchId, p.innings, p.over, p.bucket],
   );
-  return rows[0] ?? null;
-}
-
-export async function overHasBalls(db: Db, matchId: string, innings: number, over: number): Promise<boolean> {
-  const { rowCount } = await db.query('select 1 from balls where match_id = $1 and innings = $2 and over_no = $3 limit 1', [matchId, innings, over]);
-  return (rowCount ?? 0) > 0;
-}
-
-export async function inningsStatus(db: Db, matchId: string, innings: number): Promise<'live' | 'completed' | null> {
-  const { rows } = await db.query<{ status: 'live' | 'completed' }>('select status from innings where match_id = $1 and number = $2', [matchId, innings]);
-  return rows[0]?.status ?? null;
+  const { r } = rows[0] as (typeof rows)[0];
+  if (r.outcome !== 'placed') return r;
+  return { outcome: 'placed', prediction: toPublicPrediction({ ...r.prediction, created_at: new Date(r.prediction.created_at) }) };
 }
 
 export type LeaderboardRow = { rank: number; user_id: string; name: string; points: number; predictions: number; exact: number };
