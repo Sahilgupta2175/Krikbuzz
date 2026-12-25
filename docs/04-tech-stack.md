@@ -64,7 +64,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **express-rate-limit** | IP limits for auth/ask | custom | Well known. The **chat** limiter is custom because its exact semantics are scored and unit-tested. |
 | **pino / pino-http** | Fast structured logs, request ids, redaction | winston, morgan | JSON logs readable on Render. `redact` hides tokens/passwords. |
 | **ioredis** (G1 only) | Redis pub/sub + rate-limit store | node-redis | Stable pub/sub API |
-| **web-push** (B1 only) | VAPID Web Push | FCM | Standards-based, no Google account needed |
+| **web-push** (B1) | Signs and encrypts the wicket alerts | FCM, own code | Standards-based, no Google account needed. The encryption is not something to write ourselves |
 | **tsx** (dev) / **tsc** (build) | Run TS in dev, compile for prod | ts-node, esbuild | Simple. Prod runs plain `node dist/server.js`. |
 
 **Not used, on purpose [REC]:** a message queue (BullMQ). The AI queue is an in-process async queue with concurrency 2. For 100k fans it becomes BullMQ/Redis ([02 §7.3](02-system-architecture.md#73-what-breaks-first-at-100000-fans-w3-answer-pdf)). No ORM. No GraphQL. No microservices.
@@ -106,7 +106,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **Groq API** | Commentary, moderation, Ask phrasing, summaries | Free tier with per-model RPM/TPM/RPD limits. One mirror lists 30 RPM for small Llama models. **Model line-up changes (deprecations reported in 2026).** | Model name in env (`LLM_PRIMARY_MODEL`). Read `x-ratelimit-*` headers. Budget gate. Fallback. |
 | **Google Gemini API** | Fallback LLM | Free tier, per-project RPM/RPD. Flash-Lite reported at ~15 RPM. Check your project's live limits in AI Studio. | Only used when Groq fails or is throttled |
 | **Web Speech API** | Voice Ask (B3) | Browser built-in | Feature-detect and hide |
-| **Web Push / VAPID** (B1 stretch) | Wicket alerts | Free (browser push services) | iOS needs an installed PWA |
+| **Web Push / VAPID** (B1) | Wicket alerts | Free (browser push services) | iOS needs an installed PWA |
 
 **Why both LLMs speak "OpenAI-compatible" [REC]:** one tiny `llm-client.ts` (`POST {baseUrl}/chat/completions`) serves both providers via env (`LLM_PRIMARY_BASE_URL`, `LLM_FALLBACK_BASE_URL`). No SDKs. Switching models is a config change. Confirm Gemini's OpenAI-compatible base URL at setup. If it's unavailable, a 30-line native `generateContent` adapter replaces it.
 

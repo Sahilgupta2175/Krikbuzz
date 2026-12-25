@@ -24,6 +24,7 @@ import { CopyScore } from './CopyScore';
 import { LiveSection } from './LiveSection';
 import { ScoreHero } from './ScoreHero';
 import { SinceYouLeft } from './SinceYouLeft';
+import { WicketAlerts } from './WicketAlerts';
 import { useCurrent, useOverChoice } from './use-current';
 import { useLiveFeed } from './use-live-feed';
 import { useSnapshotSaver } from './use-snapshot-saver';
@@ -140,6 +141,7 @@ export function LiveView({ match }: { match: MatchDetail }) {
             ) : (
               <>
                 <SinceYouLeft match={match} onOpen={chooseOver} />
+                <WicketAlerts match={match} />
                 <LiveSection
                   match={match}
                   current={current}

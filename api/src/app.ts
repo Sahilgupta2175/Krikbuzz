@@ -13,6 +13,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { matchesRouter } from './modules/matches/matches.routes.js';
 import { predictionsRouter } from './modules/predictions/predictions.routes.js';
+import { pushRouter } from './modules/push/push.routes.js';
 import { statusRouter } from './modules/status/status.routes.js';
 
 const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
@@ -46,6 +47,7 @@ export function createApp() {
 
   app.use('/api', statusRouter);
   app.use('/api/auth', authRouter);
+  app.use('/api/push', pushRouter);
   app.use('/api/matches', matchesRouter);
   app.use('/api/matches', simulateRouter);
   app.use('/api/matches', predictionsRouter);

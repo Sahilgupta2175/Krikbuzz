@@ -73,8 +73,6 @@ SIM_BALL_MAX_MS=2800
 
 # --- optional ---
 REDIS_URL=                                        # set to enable G1 multi-instance mode
-VAPID_PUBLIC_KEY=                                 # B1 only
-VAPID_PRIVATE_KEY=
 LOG_LEVEL=info
 ```
 
@@ -82,14 +80,15 @@ LOG_LEVEL=info
 ```bash
 VITE_API_URL=http://localhost:8080
 VITE_WS_URL=ws://localhost:8080/ws
-VITE_VAPID_PUBLIC_KEY=                            # B1 only (public key is safe)
 ```
 
 | Variable | Secret? | Where set |
 |---|---|---|
-| `DATABASE_URL`, `JWT_SECRET`, `LLM_*_API_KEY`, `VAPID_PRIVATE_KEY`, `SEED_*` | **Yes** | Render variables only |
+| `DATABASE_URL`, `JWT_SECRET`, `LLM_*_API_KEY`, `SEED_*` | **Yes** | Render variables only |
 | `CORS_ORIGINS`, `LLM_*_MODEL`, `SIM_*`, limits | No | Render variables |
 | `VITE_*` | No (public) | Vercel env |
+
+Wicket alerts (B1) need no variable: their signing key is derived from `JWT_SECRET`, so changing that secret ends the alerts that are on.
 
 The seed passwords become the README test logins. They're public by design and only protect demo accounts.
 

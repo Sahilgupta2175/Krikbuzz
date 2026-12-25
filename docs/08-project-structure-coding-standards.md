@@ -21,7 +21,7 @@ krikbuzz-live/
 │   ├── .env.example
 │   ├── migrations/
 │   │   ├── 001_init.sql
-│   │   └── 002_push.sql         # only if B1
+│   │   └── … 008_push_subscriptions.sql
 │   ├── src/
 │   │   ├── server.ts            # boot: env → migrate → seed? → http + ws → simulator
 │   │   ├── app.ts               # express app (middleware + routers + error handler)
@@ -45,6 +45,7 @@ krikbuzz-live/
 │   │       ├── ai/              # llm-client.ts, budget.ts, commentary.ts, templates.ts,
 │   │       │                    # facts.ts (PURE), ask.ts, number-guard.ts (PURE) ← W2 walkthrough, summary.ts
 │   │       ├── admin/           # simulate.routes.ts
+│   │       ├── push/            # push.routes.ts, push.service.ts (sends the wicket alerts), push.repo.ts
 │   │       ├── status/          # health.routes.ts, status.routes.ts
 │   │       └── maintenance/     # retention.ts (scheduled jobs)
 │   ├── test/

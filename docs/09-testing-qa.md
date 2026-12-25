@@ -181,7 +181,7 @@ See the checklist in [07 §10](07-security-privacy.md#10-security-testing-checkl
 |---|---|---|
 | Chrome Android (Pixel/Samsung) | P0 | Primary mobile audience |
 | Chrome / Edge desktop | P0 | Judges likely here. Voice ask supported. |
-| Safari iOS 17+ | P1 | WebKit Playwright project. PWA offline works. Voice ask supported, not yet tried. Push needs an installed PWA. |
+| Safari iOS 17+ | P1 | WebKit Playwright project. PWA offline works. Voice ask supported, not yet tried. Wicket alerts need the app on the Home Screen (iOS 16.4+), not yet tried. |
 | Firefox desktop | P1 | Voice ask from version 160; before that the mic is hidden |
 | Safari macOS | P2 | Smoke only |
 | Incognito (any) | **P0** [PDF] | No reliance on prior state. SW registers fresh. Login works. |
@@ -236,6 +236,7 @@ See the checklist in [07 §10](07-security-privacy.md#10-security-testing-checkl
 - [ ] Chat 429 and 422 reproduced live
 - [ ] Ask: 5 golden questions answered correctly, 3 refused
 - [x] Offline PWA scorecard works (bonus): unit tests for the snapshot, the worker and the offline UI; also checked in real Chrome with the API and web servers stopped, and with browser offline emulation
+- [ ] Wicket alerts (bonus): tests for subscribing, sending, the worker and the button; a real push through Google's service to Chrome on a local copy, also with the match page closed. **Still to do:** the live link, and a phone
 - [ ] `gitleaks git --log-opts="--all"` clean. No `.env` ever committed.
 - [ ] README: setup, `.env.example`, test logins, feature status, AI usage log
 - [x] ARCHITECTURE.md: diagram, data model, trade-offs
