@@ -2,6 +2,7 @@
 // stored balls, the LLM only phrases it, and a template answers when there is no LLM. Pure: no I/O.
 import { isOutOfScope } from './answer-from-facts.js';
 import { ballSymbol, chipsIn, type FactBall, type FactChip } from './facts.js';
+import { mentions, normalise, onlyKnownWords } from './question-words.js';
 
 export type OverFactsInput = {
   /** 0-based, like the ball labels */
@@ -81,18 +82,27 @@ export function buildOverFacts(input: OverFactsInput): OverFacts | null {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : (parts[0] ?? ''));
 
+// Understood here but not for the whole match, where "this over" is not on the fact sheet
+const PHRASES = /\b(overs?|ball|dots?|went|changed?|describe|summari[sz]e|equation)\b/g;
+
 /** The answer with no LLM. null means "this over's balls cannot answer that". */
 export function answerAboutOver(question: string, f: OverFacts): string | null {
   if (isOutOfScope(question)) return null;
-  const q = question.toLowerCase();
+  const q = normalise(question);
+  const another = /\bover (\d+)\b/.exec(q);
+  if ((another && Number(another[1]) !== f.over) || /\d\s*overs\b/.test(q)) return null;
+  if (!onlyKnownWords(q, { players: [...f.batters.map((b) => b.name), f.bowler], teams: [f.batting_team] }, PHRASES)) return null;
+  const batters = (these: OverFacts['batters']) => `In over ${f.over}, ${list(these.map((b) => `${b.name} made ${b.runs} off ${plural(b.balls, 'ball')}`))}.`;
   if (/wicket|\bout\b|dismiss|fell|fall/.test(q)) {
     return f.wickets === 0 ? `No wicket fell in over ${f.over}.` : `${list(f.dismissals.map((d) => `${d.batter} was out (${d.how})`))} in over ${f.over}.`;
   }
+  const named = f.batters.filter((b) => mentions(q, b.name));
+  if (named.length > 0 && !/bowl/.test(q)) return /four|six|boundar|extra|\bdots?\b/.test(q) ? null : batters(named);
   if (/\b(four|fours|six|sixes|boundar\w*)\b/.test(q)) return `Over ${f.over} had ${plural(f.fours, 'four')} and ${plural(f.sixes, 'six', 'sixes')}.`;
   if (/extra|\bwides?\b|no.?ball|\bbyes?\b/.test(q)) return `Over ${f.over} had ${plural(f.extras, 'extra')}.`;
   if (/\bdots?\b/.test(q)) return `Over ${f.over} had ${plural(f.dot_balls, 'dot ball')}.`;
   if (/bowler|who.*bowl|bowled (it|this|that)/.test(q)) return `${f.bowler} bowled over ${f.over}.`;
-  if (/who.*(scor|hit|bat|faced)|batters?\b|batsm/.test(q)) return `In over ${f.over}, ${list(f.batters.map((b) => `${b.name} made ${b.runs} off ${plural(b.balls, 'ball')}`))}.`;
+  if (/who.*(scor|hit|bat|faced)|batters?\b|batsm/.test(q)) return batters(f.batters);
   if (/need|target|chase|equation/.test(q)) {
     return f.target === undefined ? 'There was no target: this was the first innings.' : `${f.batting_team} needed ${f.needed_before} before over ${f.over} and ${f.needed_after} after it, chasing ${f.target}.`;
   }
