@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import type { Pool, PoolClient } from 'pg';
 import { upsertSeedUser } from '../modules/auth/users.repo.js';
+import { addNextMatch } from '../modules/matches/matches.repo.js';
 
 export const SEED_ADMIN_EMAIL = 'admin@krikbuzz.live';
 export const SEED_FAN_EMAIL = 'fan@krikbuzz.live';
@@ -27,13 +28,5 @@ export async function seedMatches(db: Pool | PoolClient): Promise<void> {
        ('final-2026', 'Krikbuzz Final 2026', 'Chennai Cyclones', 'Kolkata Comets', false, 'scheduled')
      on conflict (id) do nothing`,
   );
-  // A finished match cannot be started again, so an admin always finds a new one. Two servers starting together make the same id.
-  // shortcut: only at server start, so a match that ends leaves none until then. Do it when a match ends if that is too late.
-  await db.query(
-    `insert into matches (id, title, team_a, team_b)
-     select 'final-2026-' || n, 'Krikbuzz Final 2026, game ' || n, 'Chennai Cyclones', 'Kolkata Comets'
-       from (select count(*) + 1 as n from matches where id like 'final-2026%') as next
-      where not exists (select 1 from matches where not is_demo and status <> 'completed')
-     on conflict (id) do nothing`,
-  );
+  await addNextMatch(db);
 }

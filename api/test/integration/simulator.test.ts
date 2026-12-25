@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pool } from '../../src/db/pool.js';
+import { seedMatches } from '../../src/db/seed.js';
 import { recordDelivery } from '../../src/modules/matches/balls.service.js';
 import { ballsSince } from '../../src/modules/matches/balls.repo.js';
 import { scoreSnapshot, sumBalls } from '../../src/modules/matches/scoreboard.js';
@@ -278,5 +279,47 @@ describe('matches an admin started, across a restart (KB-20)', () => {
     const after = await boot();
     expect(Object.values(after.status()).filter((s) => s.running)).toHaveLength(3);
     await after.stopAll();
+  });
+});
+
+describe('the next match, as soon as one ends (KB-47)', () => {
+  const games = async () => (await pool.query(`select id, status from matches where id like 'final-2026%' order by id`)).rows.map((r) => `${r.id} ${r.status}`);
+  const removeGames = () => pool.query(`delete from matches where id like 'final-2026%'`);
+  const over = async (id: string) => (await pool.query('select status from matches where id = $1', [id])).rows[0].status === 'completed';
+  beforeEach(async () => {
+    await removeGames();
+    await seedMatches(pool);
+    await pool.query(`update matches set status = 'completed' where not is_demo`);
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await removeGames();
+  });
+
+  it('is there when the last ball is stored, and only once', async () => {
+    const id = await createTestMatch({ overs: 1 });
+    await stepN(runner(id), 60);
+    expect(await over(id)).toBe(true);
+    expect(await games()).toEqual(['final-2026 completed', 'final-2026-2 scheduled']);
+  });
+
+  it('is not added while another match is unfinished', async () => {
+    const id = await createTestMatch({ overs: 1 });
+    await createTestMatch();
+    await stepN(runner(id), 60);
+    expect(await over(id)).toBe(true);
+    expect(await games()).toEqual(['final-2026 completed']);
+  });
+
+  it('is not needed for the match to end: if it cannot be added, the last ball still counts', async () => {
+    const id = await createTestMatch({ overs: 1 });
+    const query = pool.query.bind(pool) as (...a: unknown[]) => Promise<unknown>;
+    vi.spyOn(pool, 'query').mockImplementation(((...a: unknown[]) =>
+      String(a[0]).includes('insert into matches') ? Promise.reject(new Error('no database')) : query(...a)) as never);
+    const r = runner(id);
+    await stepN(r, 60);
+    expect(r.isFinished()).toBe(true);
+    expect(await over(id)).toBe(true);
+    expect(await games()).toEqual(['final-2026 completed']);
   });
 });
