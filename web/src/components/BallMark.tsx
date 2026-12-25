@@ -14,18 +14,21 @@ export function BallMark({ ball, fresh = false }: { ball: Ball; fresh?: boolean 
   );
 }
 
-/** An over in the order it was bowled. Extras make it longer than six; `toCome` adds empty rings. */
+/**
+ * An over in the order it was bowled. Extras make it longer than six; `toCome` adds empty rings.
+ * Always one line, with smaller marks when there are many, and every place keeps its element: the page below never moves.
+ */
 export function OverMarks({ balls, toCome = 0, fresh }: { balls: Ball[]; toCome?: number; fresh?: number }) {
   return (
-    <ol className="flex flex-wrap gap-1">
-      {balls.map((b) => (
-        <li key={b.seq}>
-          <BallMark ball={b} fresh={b.seq === fresh} />
-        </li>
-      ))}
-      {Array.from({ length: toCome }, (_, i) => (
-        <li key={`to-come-${i}`} aria-hidden="true" className="ball bn" />
-      ))}
+    <ol className="marks">
+      {Array.from({ length: balls.length + toCome }, (_, i) => {
+        const b = balls[i];
+        return (
+          <li key={i} aria-hidden={b ? undefined : true}>
+            {b ? <BallMark key={b.seq} ball={b} fresh={b.seq === fresh} /> : <span className="ball bn" />}
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -79,7 +79,8 @@ export function RunsEachOver({ match, history, onAsk, onShare }: Props) {
       </p>
 
       <div className="rule" />
-      <div className="flex items-start justify-between gap-3">
+      {/* Room for two lines of words, so the page below stays where it is when the next over takes this place */}
+      <div className="flex min-h-[78px] items-start justify-between gap-3 lg:min-h-[50px]">
         <div className="min-w-0">
           <p className="small soft num">
             Over {over.over + 1}, {overTally(over)}

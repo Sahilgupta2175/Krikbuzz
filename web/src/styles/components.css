@@ -23,13 +23,17 @@
 /* One delivery */
 .ball { flex: none; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1.0625rem; line-height: 1; padding-top: 3px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--sec) 45%, var(--card)); }
 .b0 { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--edge) 45%, transparent); } .b0::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--edge); margin-top: -3px; } .b4 { background: var(--four); color: var(--on-four); } .b6 { background: var(--six); color: var(--on-six); } .bw { background: var(--out); color: var(--on-out); } .bx { font-size: .875rem; font-stretch: 87%; background: none; box-shadow: inset 0 0 0 1.5px var(--edge); } .bn { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+/* An over: one line, whatever it takes. An over with extras gets smaller marks, not a second line. */
+.marks { --mark: 34px; display: flex; gap: 4px; min-width: 0; align-items: center; min-height: var(--mark); } .marks > li { display: flex; flex: 0 1 auto; width: var(--mark); min-width: 0; container-type: inline-size; } .marks .ball { width: 100%; height: auto; aspect-ratio: 1; padding-top: 8%; font-size: min(1.0625rem, 50cqi); } .marks .bx { font-size: min(.875rem, 41cqi); }
 .ball.land { animation: land .24s var(--ease) both; } @keyframes land { from { opacity: 0; transform: scale(.6); } }
 
 /* The score panel: the 30%. The ball rests in it and rolls on with every delivery. */
 .panel { position: relative; background: var(--sec); border-radius: 26px; padding: 14px 18px 18px; overflow: hidden; backface-visibility: hidden; } .panel.dark { background: var(--night); color: var(--on-night); } .panel.dark .chase, .panel.dark .sayer, .panel.dark .soft { opacity: 0; }
 .score { font-weight: 600; font-size: var(--score); line-height: .9; letter-spacing: -.035em; white-space: nowrap; margin: 10px 0 2px -.03em; position: relative; z-index: 2; } .score i { font-style: normal; display: inline-block; } .score .roll { animation: digit .22s var(--ease) both; } @keyframes digit { from { opacity: 0; transform: translateY(.14em); } }
+/* One line at any width: a long name makes the letters smaller, never the panel taller. A letter is less than half its size wide. */
+.live { container-type: inline-size; } .one-line { white-space: nowrap; font-size: min(1.375rem, 100cqi / (var(--n) * .48)); }
 .panel > :not(.rest) { position: relative; z-index: 2; } .rest { --size: calc(var(--score) * 1.34); position: absolute; z-index: 1; top: 46px; right: -22px; width: var(--size); height: var(--size); pointer-events: none; }
-.status { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: .9375rem; } .status i { width: 9px; height: 9px; border-radius: 50%; background: var(--live); } .status.ring i { background: none; box-shadow: inset 0 0 0 2px var(--live); animation: pulse 1.8s infinite; } .status.bars i { height: 10px; border-radius: 0; background: none; border: solid currentColor; border-width: 0 3px; } @keyframes pulse { 50% { opacity: .35; } } .dark .status:not(.bars, .ring) i { background: var(--on-night); }
+.status { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: .9375rem; } .status i { width: 9px; height: 9px; border-radius: 50%; background: var(--live); } .status.waiting i { background: none; box-shadow: inset 0 0 0 2px var(--live); animation: pulse 1.8s infinite; } .status.bars i { height: 10px; border-radius: 0; background: none; border: solid currentColor; border-width: 0 3px; } @keyframes pulse { 50% { opacity: .35; } } .dark .status:not(.bars, .waiting) i { background: var(--on-night); }
 .chase { position: relative; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 14%, var(--sec)); margin: 14px 0 10px; } .chase > i { display: block; height: 100%; border-radius: 6px; background: var(--accent); min-width: 12px; transition: width .4s var(--ease); } .chase > b { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--sec); } .notch { display: inline-block; width: 3px; height: 14px; border-radius: 2px; background: var(--ink); margin-right: 8px; vertical-align: -2px; }
 
 /* Not found: the ball lies under the words, never behind them */
@@ -73,7 +77,7 @@
 /* While the fan is typing the keyboard needs the room: the navigation bar steps aside and the composer sits on the keyboard */
 @media (width < 1024px) and (pointer: coarse) { .match:has(.composer input:focus) .tabs, .match:has(.composer input:focus)::after { display: none; } .match:has(.composer input:focus) .page { padding-bottom: 0; } .match:has(.composer input:focus) .talk { height: calc(100dvh - 80px); } .match:has(.composer input:focus) .dock-low { bottom: 0; } }
 @media (width < 1024px) { .topbar.only-nav { height: 0; } .topbar.only-nav > :not(nav) { display: none; } }
-@media (width < 360px) { .ball { width: 29px; height: 29px; font-size: 1rem; } .card { padding: 14px; } }
+@media (width < 360px) { .ball { width: 29px; height: 29px; font-size: 1rem; } .marks { --mark: 29px; } .card { padding: 14px; } }
 @media (width >= 768px) { .sheet { width: 440px; margin: auto; border-radius: 28px; } .page { max-width: 640px; margin: 0 auto; } .compact { padding: 0 max(var(--g), 50% - 320px); } .tabs { left: calc(50% - 260px); right: auto; width: 520px; } .card { padding: 20px; }
 }
 @media (width >= 1024px) {
@@ -88,5 +92,5 @@
   .chart { --tall: 116px; height: 180px; } .rank.me { bottom: 16px; }
 }
 @media (width >= 1024px) and (height < 560px) { .match .live .rest { display: none; } }
-@media (width >= 1280px) { .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; max-width: 1180px; } .aside { display: grid; gap: 16px; position: sticky; top: 84px; } .aside .ball { width: 29px; height: 29px; font-size: 1rem; } }
+@media (width >= 1280px) { .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; max-width: 1180px; } .aside { display: grid; gap: 16px; position: sticky; top: 84px; } .aside .marks { --mark: 29px; } }
 }

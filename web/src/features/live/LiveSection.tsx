@@ -38,7 +38,13 @@ export function LiveSection({ match, current, history, predict, onAsk, onShare, 
           </div>
         </div>
       )}
-      {waiting && <Skeleton lines={4} label="Loading the overs" className="card" />}
+      {/* As tall as what replaces them, so nothing jumps when the balls arrive */}
+      {waiting && (
+        <>
+          <Skeleton lines={3} label="Loading this over" className="card min-h-[183px] content-start lg:min-h-[74px]" />
+          <Skeleton lines={5} label="Loading the overs" className="card min-h-[369px] content-start lg:min-h-[420px]" />
+        </>
+      )}
       {history && <RunsEachOver match={match} history={history} onAsk={onAsk} onShare={onShare} />}
       {predict}
       {(early || match.status === 'completed') && <InningsReport match={match} />}
