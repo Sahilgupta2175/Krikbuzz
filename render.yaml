@@ -40,3 +40,12 @@ services:
         sync: false
       - key: SEED_FAN_PASSWORD
         sync: false
+      # Optional: an OpenAI-compatible LLM (values and limits in api/.env.example). Without a key the AI features
+      # answer from templates and chat uses the word list alone. Render asks for these only when the service is
+      # created: on a service that already exists, add them by hand under Environment.
+      - key: LLM_PRIMARY_BASE_URL
+        sync: false
+      - key: LLM_PRIMARY_API_KEY
+        sync: false
+      - key: LLM_PRIMARY_MODEL
+        sync: false
