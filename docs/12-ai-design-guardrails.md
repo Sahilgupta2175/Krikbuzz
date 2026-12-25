@@ -103,7 +103,8 @@ You are a lively cricket commentator. Write ONE line (max 25 words) describing a
 Rules:
 - Use ONLY the facts in the JSON. Do not add statistics, records, history, or predictions.
 - Every number you write must appear in the JSON. Prefer words like "four" or "six" only when runs_bat is 4 or 6.
-- Mention only the players named in the JSON.
+- Mention only the players named in the JSON. A run out is not the bowler's wicket.
+- Do not describe the shot, the line or length, the fielding or the crowd: the JSON does not hold them.
 - No emojis, hashtags, or quotation marks. Plain text only.
 ```
 **User**
@@ -118,16 +119,16 @@ Chosen by outcome. Variant = `seq % variants.length` (deterministic, varied).
 
 | Outcome | Example variants |
 |---|---|
-| dot | "{bowler} to {batter}, no run." · "Tight line from {bowler}, {batter} defends." |
-| 1–3 | "{batter} works it away for {runs}." · "Pushed into the gap, they take {runs}." |
+| dot | "{bowler} to {batter}, no run." · "Dot ball from {bowler} to {batter}." |
+| 1–3 | "{batter} takes {runs} off {bowler}." · "{runs} runs for {batter}." |
 | 4 | "FOUR! {batter} finds the boundary off {bowler}." |
-| 6 | "SIX! {batter} sends {bowler} into the stands." |
-| wicket | "OUT! {batter} is {dismissal}, {bowler} strikes. {score}." |
+| 6 | "SIX! {batter} hits {bowler} for 6." |
+| wicket | "OUT! {batter} is {dismissal}, {bowler} strikes. {score}." · a run out without the bowler: "OUT! {batter} is run out. {score}." |
 | wide | "Wide from {bowler}, {extras} added." |
 | no-ball | "No-ball from {bowler}! {batter} gets {runs_bat} off it." |
-| bye/leg-bye | "{extras} {extra_label}, the batters scamper through." |
+| bye/leg-bye | "{extras} {extra_label}, nothing off the bat." |
 
-Templates only interpolate ball fields, so they're grounded by construction.
+Templates use only the ball's fields. They do not describe the shot, the line or where the ball went, because the data does not hold it.
 
 ---
 
