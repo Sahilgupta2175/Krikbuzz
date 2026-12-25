@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { describeBall } from '../lib/ball';
 import type { ConnState } from '../lib/live-client';
+import { scoreWords, spoken } from '../lib/spoken';
 import type { Ball } from '../types/api';
+import { useSettings } from './settings';
 
 export type { ConnState };
 
@@ -41,16 +42,6 @@ type LiveState = {
   fail: (message: string) => void;
 };
 
-const scoreWords = (b: Ball) => `${b.score.runs} for ${b.score.wickets}, ${b.score.overs} overs`;
-
-// Key moments only: announcing every ball every 2.5 seconds would drown a screen-reader user (docs/03 section 11)
-function announce(prev: Ball | undefined, b: Ball): string | null {
-  if (b.wicket) return `${describeBall(b)}. ${scoreWords(b)}`;
-  if (prev && prev.innings !== b.innings) return `New innings. ${scoreWords(b)}`;
-  if (b.legal && b.ball_in_over === 6) return `End of over ${b.over + 1}. ${scoreWords(b)}`;
-  return null;
-}
-
 export const useLiveMatch = create<LiveState>((set) => ({
   matchId: null,
   balls: [],
@@ -78,7 +69,7 @@ export const useLiveMatch = create<LiveState>((set) => ({
       if (!last) return s;
       const balls = [...s.balls, ...fresh].slice(-MAX_BALLS);
       const lastBallAt = s.conn === 'live' ? Date.now() : Date.parse(last.created_at);
-      return { balls, lastSeq: last.seq, announcement: announce(balls.at(-2), last) ?? s.announcement, asOf: Date.now(), lastBallAt };
+      return { balls, lastSeq: last.seq, announcement: spoken(balls.at(-2), last, useSettings.getState().spoken) ?? s.announcement, asOf: Date.now(), lastBallAt };
     }),
 
   applyCommentary: (seq, text, source) =>
