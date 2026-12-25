@@ -60,7 +60,7 @@ export function LandingPage() {
             </div>
           )
         }
-        card={lead ? <LiveCard match={lead} state={stateOf(lead)} /> : isPending ? <Skeleton lines={4} label="Loading matches" /> : matches && <p className="h3">No matches yet. The next one will appear here by itself.</p>}
+        card={lead ? <LiveCard match={lead} state={stateOf(lead)} /> : isPending ? <Skeleton lines={4} label="Loading matches" className="min-h-49 content-start" /> : matches && <p className="h3">No matches yet. The next one will appear here by itself.</p>}
       />
 
       {isError && (
