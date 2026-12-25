@@ -74,6 +74,7 @@ Admins exist only by seed (or a manual SQL update). No API ever grants admin.
 | JWT secret, DB URL, LLM keys | Host env vars (Render/Vercel encrypted settings) | — | Never in repo, never sent to the browser |
 | Push signing key (B1) | Nowhere: derived one-way (HKDF) from the JWT secret when the server starts | — | No further secret to set or leak. A new JWT secret ends the alerts that are on |
 | Users, predictions, chat | Supabase Postgres (encrypted at rest by provider) | TLS (`sslmode=require`) | Least-privilege DB role for the app (no superuser) |
+| The same tables over Supabase's own API | — | — | Closed: every table has Row Level Security and no policy, so the project's public key reads and changes nothing. Only the server, which owns the tables, gets through. The `service_role` key bypasses this, so it must never leave Supabase |
 | Logs | Render log retention | TLS | No bodies logged for auth. Chat text not logged. Emails masked. |
 
 **Backups:** Supabase free includes basic daily backups (verify retention in the dashboard). The data is reproducible anyway (simulator + seed). Only users/predictions matter, and losing them is a low-impact incident for a demo.

@@ -394,6 +394,8 @@ No other indexes: write volume is tiny and every query above is covered.
 
 - `api/migrations/NNN_name.sql`, applied in order by `db/migrate.ts` at boot, under `pg_advisory_lock(<migrate key>)` (safe with 2 instances), recorded in `schema_migrations`.
 - Forward-only during the hackathon (no down migrations). Changes are additive.
+- A migration runs while the old server still bowls. One that locks several existing tables commits after each (`commit; begin;`), as in 009. In one transaction the two block each other: 3 of 60 tries failed under load, and then the new server does not start.
+- Every table needs `enable row level security` (migration 009), because Supabase can serve this schema over its own public API. `table-access.test.ts` fails for a new table without it.
 - `npm run seed` (idempotent `INSERT … ON CONFLICT DO NOTHING`):
 
 | Seed | Value |
