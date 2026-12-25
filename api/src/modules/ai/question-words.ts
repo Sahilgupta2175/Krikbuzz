@@ -4,7 +4,7 @@
 export const normalise = (q: string) => q.toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}\s.']/gu, ' ').replace(/\s+/g, ' ').trim();
 
 // Leave a word out when a question using it cannot be answered from the facts (catch, strike, partnership, he).
-const VOCABULARY = new Set(
+export const VOCABULARY = new Set(
   `what whats which who whos whose how hows many much when where is are was were am has have had do does did can could be been being
    the a an of in on for to by at from with and or it its this that there any some all so far now right current currently moment
    just please pls plz tell me give show us you i we they their them know want hi hello hey ok okay thanks bro sir yes

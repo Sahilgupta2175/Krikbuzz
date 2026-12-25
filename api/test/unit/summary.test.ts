@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedNumbers, passesNumberGuard } from '../../src/modules/ai/number-guard.js';
+import { passesGuard } from '../../src/modules/ai/number-guard.js';
 import { buildSummaryFacts, parseSummaryReply, pickHighlights, templateSummary } from '../../src/modules/ai/summary.js';
 import type { FactBall } from '../../src/modules/ai/facts.js';
 import { fb, INPUT } from '../helpers/facts-fixture.js';
@@ -109,12 +109,11 @@ describe('template summary', () => {
     const t = templateSummary(buildSummaryFacts(input(innings(), 40), 'Delhi Dynamos won by 3 runs'));
     expect(t.text).toBe('Mumbai Monsoons made 36/2 in 6.0 overs, chasing 40. Delhi Dynamos won by 3 runs.');
   });
-  it('every number in the template is in the facts (it passes its own guard)', () => {
+  it('everything the template states is in the facts (it passes its own guard)', () => {
     for (const [balls, target, result] of [[innings(), null, null], [innings(), 40, 'Delhi Dynamos won by 3 runs'], [innings().slice(0, 12), null, null]] as const) {
       const facts = buildSummaryFacts(input([...balls], target), result);
       const t = templateSummary(facts);
-      const allowed = allowedNumbers(JSON.stringify(facts));
-      for (const s of [t.text, ...t.highlights]) expect(passesNumberGuard(s, allowed), s).toBe(true);
+      for (const s of [t.text, ...t.highlights]) expect(passesGuard(s, facts), s).toBe(true);
     }
   });
 });
