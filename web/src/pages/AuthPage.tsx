@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Banner } from '../components/Banner';
 import { Page } from '../components/Page';
-import { Stadium } from '../components/Stadium';
 import { ApiError, apiPost } from '../lib/api';
 import { safeNext } from '../lib/redirect';
 import { useTitle } from '../lib/use-title';
@@ -23,7 +22,7 @@ function Field(props: {
   const describedBy = [props.error ? `${props.id}-error` : '', props.hint && !props.error ? `${props.id}-hint` : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div>
-      <label htmlFor={props.id} className="mb-1 block text-[15px] font-bold">
+      <label htmlFor={props.id} className="mb-1 block font-semibold">
         {props.label}
       </label>
       <div className="flex">
@@ -39,17 +38,17 @@ function Field(props: {
           onChange={(e) => props.onChange(e.target.value)}
           aria-invalid={props.error ? true : undefined}
           aria-describedby={describedBy}
-          className="field flex-1"
+          className="input flex-1"
         />
         {props.trailing}
       </div>
       {props.hint && !props.error && (
-        <p id={`${props.id}-hint`} className="mt-1 text-sm text-quiet">
+        <p id={`${props.id}-hint`} className="small soft mt-1">
           {props.hint}
         </p>
       )}
       {props.error && (
-        <p id={`${props.id}-error`} className="mt-1 text-sm font-bold text-red">
+        <p id={`${props.id}-error`} className="small mt-1 font-semibold text-err">
           {props.error}
         </p>
       )}
@@ -90,10 +89,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
   return (
     <Page>
-      <main id="main" tabIndex={-1} className="grid items-center gap-x-14 outline-none tab:grid-cols-2">
-        <div className="max-w-md py-8 tab:py-14">
-          <h1 className="headline text-[clamp(30px,8vw,45px)]">{signup ? 'Create your account' : 'Log in'}</h1>
-          <p className="mt-2 text-quiet">You only need an account to predict and to chat. The score, the overs and Ask are open to everyone.</p>
+      <div className="card mx-auto mt-6 max-w-[460px] p-5 md:mt-14">
+          <h1 className="h1">{signup ? 'Create your account' : 'Log in'}</h1>
+          <p className="soft mt-1">You only need an account to predict and to chat. The score, the overs and Ask are open to everyone.</p>
           {topError && (
             <div className="mt-5">
               <Banner kind="error">{topError}</Banner>
@@ -120,27 +118,23 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
                   aria-pressed={showPassword}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword((v) => !v)}
-                  className="min-h-11 w-16 shrink-0 border border-l-0 border-edge text-sm hover:bg-sage"
+                  className="btn bare shrink-0"
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               }
             />
-            <button type="submit" disabled={submit.isPending} aria-busy={submit.isPending} className="btn w-full">
-              {submit.isPending ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}
+            <button type="submit" disabled={submit.isPending} aria-busy={submit.isPending} className="btn solid w-full">
+              {submit.isPending ? 'One moment' : signup ? 'Create account' : 'Log in'}
             </button>
           </form>
           <p className="mt-3 flex flex-wrap items-center gap-x-1.5">
             {signup ? 'Already have an account?' : 'New here?'}
-            <Link to={other} className="link tap">
+            <Link to={other} className="text">
               {signup ? 'Log in' : 'Create an account'}
             </Link>
           </p>
-        </div>
-        <div className="relative self-stretch max-tab:hidden">
-          <Stadium team="Mumbai Monsoons" className="absolute inset-0 size-full" />
-        </div>
-      </main>
+      </div>
     </Page>
   );
 }

@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<Props, { failedAt: string | null }>
     if (this.state.failedAt === null) return this.props.children;
     // A full reload, because the data that broke it can still be in memory
     const again = (
-      <button type="button" className="btn" onClick={() => window.location.reload()}>
+      <button type="button" className="btn solid" onClick={() => window.location.reload()}>
         Load again
       </button>
     );
@@ -35,7 +35,7 @@ export class ErrorBoundary extends Component<Props, { failedAt: string | null }>
       );
     }
     return (
-      <main id="main" tabIndex={-1} className="wrap py-6 outline-none">
+      <main id="main" tabIndex={-1} className="mx-auto w-[calc(100%-2*var(--g))] max-w-[600px] py-6 outline-none">
         <Wordmark />
         <div role="alert">
           <EmptyState title="This page stopped working." hint="The match goes on, and nothing you saved is lost. Load the page again to pick it up." action={again} />
