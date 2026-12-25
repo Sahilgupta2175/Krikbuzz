@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { pool } from '../../db/pool.js';
+import { ballPool, pool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { ballsSince, NotDriverError } from '../matches/balls.repo.js';
 import { recordDelivery } from '../matches/balls.service.js';
@@ -95,9 +95,26 @@ export class MatchRunner {
     return true;
   }
 
+  // Takes the match from the runner that holds it, and returns how long ago the last ball was. It goes over the
+  // connection that stores the balls, so opening it (about 1 s, the database is far away) is done while the other
+  // runner still bowls, and the first ball only has to be stored.
+  private async takeFromOther(): Promise<number> {
+    const match = await takeMatch(ballPool, this.matchId, this.owner);
+    if (!match) throw new Error(`Unknown match ${this.matchId}`);
+    await this.relay(Number(match.last_seq));
+    this.cursor = { state: this.initialState(match), seq: Number(match.last_seq) };
+    return match.last_ball_ms;
+  }
+
+  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
   /** Records the next delivery now. Returns null once a non-demo match is over, or while another process drives it. */
   stepOnce(): Promise<{ message: BallMessage; step: Step } | null> {
-    const run = this.queue.then(async () => {
+    return this.enqueue(async () => {
       if (this.finished) return null;
       if (!this.cursor && !(await this.takeOver())) return null;
       const { state: before, seq } = this.cursor as { state: SimState; seq: number };
@@ -122,8 +139,6 @@ export class MatchRunner {
       }
       return { message, step };
     });
-    this.queue = run.catch(() => undefined);
-    return run;
   }
 
   start({ takeOver = false }: StartOptions = {}): void {
@@ -172,7 +187,7 @@ export class MatchRunner {
     let following = false;
     try {
       if (this.takeFirst) {
-        const lastBallMs = await takeMatch(pool, this.matchId, this.owner);
+        const lastBallMs = await this.enqueue(() => this.takeFromOther());
         this.takeFirst = false;
         if (this.running) this.schedule(Math.max(0, this.opts.minMs - lastBallMs)); // the first ball keeps the rhythm
         return;

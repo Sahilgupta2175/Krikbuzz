@@ -3,6 +3,7 @@
 //   - backs off 0.5 s, 1 s, 2 s, then 5 s (plus or minus 20% jitter) and resets once a connection stays up 30 s
 //   - ignores any ball it already has (the server never repeats one, but a REST backfill could overlap)
 //   - drops the socket when the browser goes offline, because it may never report a close
+//   - asks over REST when nothing has arrived for 5 s, and reconnects if the server has balls this connection did not bring
 //   - if a ball ever skips ahead, it backfills the gap over REST before delivering anything newer
 //   - stops for good on close 4404 / 4400 (the match does not exist or the request is malformed)
 import type { Ball, ServerMessage } from '../types/api';
@@ -38,6 +39,8 @@ export type LiveClientOptions = {
 
 const DEFAULT_BACKOFF = [500, 1000, 2000, 5000] as const;
 const STABLE_AFTER_MS = 30_000;
+// A ball comes every 2 to 3 s. The later steps are for a match that is over or paused, where silence is normal.
+const SILENT_AFTER_MS = [5000, 10_000, 20_000, 40_000] as const;
 const FATAL_CODES = new Set([4400, 4404]);
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -52,6 +55,8 @@ export class LiveClient {
   private replayed = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private stableTimer: ReturnType<typeof setTimeout> | undefined;
+  private silenceTimer: ReturnType<typeof setTimeout> | undefined;
+  private quietChecks = 0; // how often in a row the silence turned out to be real
   private queue: Promise<void> = Promise.resolve(); // messages are handled strictly one after another
 
   constructor(private readonly o: LiveClientOptions) {
@@ -71,6 +76,7 @@ export class LiveClient {
     this.generation++;
     clearTimeout(this.retryTimer);
     clearTimeout(this.stableTimer);
+    this.stopListening();
     this.socket?.close(1000, 'page closed');
     this.socket = null;
   }
@@ -86,12 +92,46 @@ export class LiveClient {
   /** The browser went offline. An open socket may never report it, so give it up here and let a retry replay the gap. */
   notifyOffline(): void {
     if (this.closed) return;
+    if (!this.socket) return this.o.onState('offline');
+    this.drop('offline');
+  }
+
+  /** Gives up a socket that has not reported a close, and starts the retries */
+  private drop(reason: string): void {
     const old = this.socket;
-    if (!old) return this.o.onState('offline');
     this.generation++; // whatever it still sends comes back in the replay
     this.socket = null;
-    old.close(1000, 'offline');
+    old?.close(1000, reason);
     this.onClosed(1006);
+  }
+
+  private stopListening(): void {
+    clearTimeout(this.silenceTimer);
+    this.silenceTimer = undefined;
+  }
+
+  /** Called on every sign of life: starts the wait for the next one */
+  private listen(): void {
+    clearTimeout(this.silenceTimer);
+    const ms = SILENT_AFTER_MS[Math.min(this.quietChecks, SILENT_AFTER_MS.length - 1)] as number;
+    this.silenceTimer = setTimeout(() => void this.checkSilence(), this.jitter(ms));
+  }
+
+  // A server that is gone and a match that is paused look the same from here: nothing arrives. The network may take
+  // 10 s or more to report the first (KB-46), so the question goes over REST.
+  // It does not shorten a deploy on Render: for about 8 s after the switch, new requests are held up there as well.
+  private async checkSilence(): Promise<void> {
+    this.quietChecks++;
+    this.listen(); // no answer, or a failed one, says nothing about this connection: ask again later
+    const timer = this.silenceTimer;
+    const newer = await this.o.fetchBalls(this.lastSeq).catch(() => []);
+    if (timer !== this.silenceTimer) return; // it spoke meanwhile, or it is closed
+    if (newer.some((b) => b.seq > this.lastSeq)) this.drop('silent');
+  }
+
+  /** Plus or minus 20%, so that all fans do not come at the same moment */
+  private jitter(ms: number): number {
+    return Math.round(ms * (1 + ((this.o.random ?? Math.random)() * 0.4 - 0.2)));
   }
 
   private connect(): void {
@@ -108,6 +148,7 @@ export class LiveClient {
       if (this.everLive) this.o.onState('catching_up');
       clearTimeout(this.stableTimer);
       this.stableTimer = setTimeout(() => (this.attempt = 0), STABLE_AFTER_MS);
+      this.listen();
     };
     socket.onmessage = (ev) => {
       if (generation !== this.generation) return;
@@ -124,6 +165,7 @@ export class LiveClient {
 
   private onClosed(code: number): void {
     clearTimeout(this.stableTimer);
+    this.stopListening();
     this.replaying = false;
     if (this.closed) return;
     if (FATAL_CODES.has(code)) return this.o.onState('failed', { code });
@@ -131,10 +173,9 @@ export class LiveClient {
     if (code === 4429) this.attempt = Math.max(this.attempt, 3); // too many connections: back off hard
     const steps = this.o.backoffMs ?? DEFAULT_BACKOFF;
     const base = steps[Math.min(this.attempt, steps.length - 1)] as number;
-    const jitter = 1 + ((this.o.random ?? Math.random)() * 0.4 - 0.2);
     this.attempt++;
     this.o.onState(isOffline() ? 'offline' : 'reconnecting');
-    this.retryTimer = setTimeout(() => this.connect(), Math.round(base * jitter));
+    this.retryTimer = setTimeout(() => this.connect(), this.jitter(base));
   }
 
   private async handle(text: string, generation: number): Promise<void> {
@@ -145,6 +186,8 @@ export class LiveClient {
       return;
     }
     if (generation !== this.generation) return;
+    if (msg.type === 'ball') this.quietChecks = 0;
+    this.listen();
 
     if (msg.type === 'ball') return this.acceptBall(msg as Ball, generation);
 

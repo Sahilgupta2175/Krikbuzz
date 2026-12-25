@@ -288,4 +288,109 @@ describe('LiveClient', () => {
     client.reconnectNow();
     expect(FakeSocket.all).toHaveLength(1);
   });
+
+  // Seen on the live site at a deploy: the server was gone, and the browser was told 11 s later (KB-46)
+  describe('when the connection goes silent', () => {
+    const live = async (fetchBalls: (since: number) => Promise<Ball[]>) => {
+      const s = setup({ fetchBalls });
+      FakeSocket.last.open();
+      await deliver(1, 2);
+      await replayComplete(2);
+      return s;
+    };
+    const wait = async (ms: number) => {
+      vi.advanceTimersByTime(ms);
+      await flush();
+    };
+
+    it('asks for newer balls after 5 seconds and reconnects if there are any', async () => {
+      const fetchBalls = vi.fn(async (since: number) => [makeBall(since + 1)]);
+      const { balls, states, caughtUp } = await live(fetchBalls);
+      const old = FakeSocket.last;
+
+      await wait(4999);
+      expect(fetchBalls).not.toHaveBeenCalled();
+      await wait(1);
+      expect(fetchBalls).toHaveBeenCalledWith(2);
+      expect(old.closeCalled).toBe(true);
+      expect(states.at(-1)).toBe('reconnecting');
+
+      await wait(500);
+      expect(FakeSocket.all).toHaveLength(2);
+      expect(FakeSocket.last.url).toContain('since=2');
+      FakeSocket.last.open();
+      await deliver(3, 4);
+      await replayComplete(4);
+      expect(balls).toEqual([1, 2, 3, 4]);
+      expect(caughtUp).toEqual([2]);
+      expect(states.at(-1)).toBe('live');
+    });
+
+    it('stays connected when nobody is bowling, and asks less and less often', async () => {
+      const asked: number[] = [];
+      const start = Date.now();
+      const { states } = await live(async () => {
+        asked.push((Date.now() - start) / 1000);
+        return [];
+      });
+      for (let i = 0; i < 200; i++) await wait(1000);
+      expect(asked).toEqual([5, 15, 35, 75, 115, 155, 195]);
+      expect(states).toEqual(['connecting', 'live']);
+      expect(FakeSocket.all).toHaveLength(1);
+
+      await deliver(3); // play goes on: quick to notice again
+      await wait(5000);
+      expect(asked).toHaveLength(8);
+    });
+
+    it('asks nothing while anything arrives', async () => {
+      const fetchBalls = vi.fn(async () => []);
+      await live(fetchBalls);
+      for (let i = 0; i < 10; i++) {
+        await wait(4000);
+        FakeSocket.last.send({ type: 'chat', message: {} });
+        await flush();
+      }
+      expect(fetchBalls).not.toHaveBeenCalled();
+    });
+
+    it('keeps the connection if it speaks while the question is on its way', async () => {
+      let answer!: (b: Ball[]) => void;
+      const { balls, states } = await live(() => new Promise<Ball[]>((r) => (answer = r)));
+      await wait(5000);
+      await deliver(3);
+      answer([makeBall(3)]);
+      await flush();
+      expect(balls).toEqual([1, 2, 3]);
+      expect(states).toEqual(['connecting', 'live']);
+    });
+
+    it('keeps the connection when the question fails, and asks again', async () => {
+      const fetchBalls = vi.fn(async () => Promise.reject(new Error('server busy')));
+      const { states } = await live(fetchBalls);
+      await wait(5000);
+      await wait(10_000);
+      expect(fetchBalls).toHaveBeenCalledTimes(2);
+      expect(states).toEqual(['connecting', 'live']);
+    });
+
+    it('also notices when the server vanishes before the replay is complete', async () => {
+      setup({ fetchBalls: async (since) => [makeBall(since + 1)] });
+      FakeSocket.last.open();
+      await wait(5000);
+      expect(FakeSocket.last.closeCalled).toBe(true);
+      await wait(500);
+      expect(FakeSocket.all).toHaveLength(2);
+    });
+
+    it('asks nothing after the page is closed or the connection is gone', async () => {
+      const fetchBalls = vi.fn(async () => []);
+      const { client } = await live(fetchBalls);
+      FakeSocket.last.drop();
+      await wait(20_000);
+      client.close();
+      await wait(20_000);
+      expect(fetchBalls).not.toHaveBeenCalled();
+    });
+  });
 });

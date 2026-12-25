@@ -194,9 +194,48 @@ LOCAL, 25 December. The real order of a deploy: the old server bowls, the new on
 
 "Complete" means no number missing and none twice. The shortest time between two balls was 2.0 s, so the change does not bowl a ball early.
 
-**How to read this.** The database is next door here. On the live link it is on another continent, and the server has a tenth of a processor. So the live pause is **not proven** until a deploy is measured.
+**How to read this.** The database is next door here. On the live link it is on another continent, and the server has a tenth of a processor. So the live pause can be longer, and it is: 3.4 s, see [below](#on-the-live-link-after-the-deploy-pause-fix).
 
 **Tests.** API 980 of 980. The web app is unchanged, so its tests were not run again.
+
+### After the silent connection fix
+
+LOCAL, 25 December, in a real Chromium browser. The page before and the page after the change were open side by side on the same match. Browser and server were connected through a stand-in for Render's network: new requests reach the new server at once, but a live connection to the killed server stays open and silent for 10.8 s, as measured on the live link. Three deploys, 27 s apart.
+
+| Deploy | Score frozen, page before | Score frozen, page after |
+|---|---|---|
+| 1 | 12.1 s | **5.4 s** |
+| 2 | 11.9 s | **6.2 s** |
+| 3 | 14.9 s | **6.8 s** |
+
+The second and third are slower on both pages because the waits between retries only start again from 0.5 s after 30 s of quiet running. No ball was missing in the database.
+
+**A paused match** (nobody bowls for 80 s): the page asked four times, never reconnected, and kept saying "Live" until play went on.
+
+**What it costs.** One small request per fan and deploy, spread over 2 s. On a match that is paused or over, one every 40 s; the page already asks for its ping every 20 s.
+
+**What it does not do.** It cannot tell a dead connection from a paused match until a new ball exists, so a chat message sent in that time still arrives late. If the request itself fails, the page keeps its connection and asks again later.
+
+**This result does not hold for a deploy on Render.** The stand-in passed new requests to the new server at once. Render's network does not, so the live freeze was still about 14 s ([below](#on-the-live-link-after-the-first-ball-and-page-fixes)). The numbers above only show what the page does when the connection dies and the network works.
+
+**Tests.** Web 431 of 431, seven of them new.
+
+### After the late first ball fix
+
+LOCAL, 25 December. The same order of a deploy, but now with the database as far away as the real one: every message takes 85 ms each way, and a new connection needs three round trips more, for the encryption a local database does not have. "Pause" is the longest time between two stored balls.
+
+| Case | Deploys | Longest pause | Median | The ball after it |
+|---|---|---|---|---|
+| Before | 6 | 4.0 s | **3.5 s** | After 1.2 to 1.5 s, too early |
+| After, the first of them from a server without the fix | 10 | **2.8 s** | **2.7 s** | After 2.0 s or more |
+
+No ball was missing in any of them. The simulator bowls every 2.0 to 2.8 s, so the handover can no longer be told apart from normal bowling.
+
+**What this proves.** "Before" shows the same pattern as the live link (3.4 s, then 1.0 s). The time went into loading the match and opening the connection that stores the balls. Both happened only at the new server's first ball; now they happen before it takes the match, while the old one still bowls.
+
+**What it does not prove.** The server's tenth of a processor is not part of this test. The live link later showed the same 2.8 s ([below](#on-the-live-link-after-the-first-ball-and-page-fixes)).
+
+**Tests.** API 982 of 982, and the takeover and simulator tests 6 more times without a failure.
 
 ### On the live link after the deploy
 
@@ -245,6 +284,43 @@ LIVE, 25 December, 10:27 to 10:42 UTC, commit `c426259`, without login.
 | `final-2026`, still since 22 December | Started by an admin at 10:40 UTC. The balls come in order, and both pages say "Live" |
 
 **Not checked live:** many signups at once, the word "Paused", and an admin match across a restart. `final-2026` ended at 10:49 UTC, so the last one needs a new match (KB-47): start it, and the deploy after that shows it.
+
+### On the live link after the deploy pause fix
+
+LIVE, 25 December, 14:42 to 14:50 UTC, commit `96869fe`, one connected fan, without login.
+
+| Check | Result |
+|---|---|
+| Stored balls across the deploy | 123, none missing, none twice |
+| Longest time between two balls | **3.4 s** instead of 9.5 to 9.9 s. The target of 3 s is just missed |
+| Longest silence for the connected fan | **14.6 s, no better than before** |
+| Warnings or errors in the server log | None |
+
+**How to read this.**
+
+- **Why the fan saw nothing for so long.** The old server's side of the connection was closed at 14:45:28, the fan's side only at 14:45:39. For those 11 s the client believed it was connected. This was measured with a script, not a browser. The page had no check for it either; it has one now ([above](#after-the-silent-connection-fix)), but it did not shorten the next deploy ([below](#on-the-live-link-after-the-first-ball-and-page-fixes)).
+- **Why 3.4 s.** The new server loaded the match and opened its connection for writing balls only with its first ball. The ball after it came after 1.0 s, earlier than the usual 2.0 s. Shown locally and fixed since ([above](#after-the-late-first-ball-fix)).
+- **Not checked live:** login, new chat messages, predictions, and an admin's match across this deploy.
+
+### On the live link after the first ball and page fixes
+
+LIVE, 25 December, 16:56 to 17:01 UTC, commit `2dab24d`, which contains both fixes. Watched by the real page in a browser and by a test client without the page's new check.
+
+| Check | Result |
+|---|---|
+| Stored balls across the deploy | 130, none missing, none twice |
+| Longest time between two balls | **2.8 s**, the same as in normal bowling. Target of 3 s reached |
+| Score frozen, real page with the new check | **About 14 s, no better than before** |
+| Longest silence, test client without it | 13.5 s |
+| Warnings or errors in the server log | None |
+
+**How to read this.**
+
+- **The page asked, but its question was held up.** The old connections were cut at 16:59:33.6. The page's question reached the new server only at 16:59:41.6, about 8 s later. A status request of the test client was held up for about 5 s in the same way. Page and test client were connected again at the same moment, 16:59:45.9.
+- **So the cause is Render's network, not the app.** From the page I see no way around it. Whether a paid plan behaves better is not checked.
+- **The 14 s come from the server log**, from the last ball before the cut to the new connection. The browser was closed before its own recording could be read.
+- **What follows.** Only a change to the server causes this. Changes to the web app or to documents do not restart it: checked with commit `722709f`. So no server change while somebody is evaluating.
+- **Not checked live:** the page's check when a connection dies and the network works (a laptop that wakes up), login, new chat messages, predictions, and an admin's match across this deploy.
 
 ### Correctness under pressure
 

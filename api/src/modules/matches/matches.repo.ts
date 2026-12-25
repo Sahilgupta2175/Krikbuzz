@@ -34,16 +34,17 @@ export async function getMatchForRunner(db: Db, id: string, owner: string): Prom
 }
 
 /**
- * Takes the match from whichever process drives it, and says how long ago the last ball was. The other one's next ball
- * is refused by record_ball, and from then on it only follows.
+ * Takes the match from whichever process drives it. The other one's next ball is refused by record_ball, and from then
+ * on it only follows. `last_ball_ms` is how long ago the last ball was: 0 if one was stored while this waited for the
+ * row, or if there is none yet.
  */
-export async function takeMatch(db: Db, id: string, owner: string): Promise<number> {
-  const { rows } = await db.query<{ last_ball_ms: number | null }>(
+export async function takeMatch(db: Db, id: string, owner: string): Promise<(MatchRow & { last_ball_ms: number }) | null> {
+  const { rows } = await db.query<MatchRow & { last_ball_ms: number }>(
     `update matches m set sim_owner = $2 where id = $1
-     returning (select extract(epoch from now() - b.created_at)::float8 * 1000 from balls b where b.match_id = m.id and b.seq = m.last_seq) as last_ball_ms`,
+     returning m.*, coalesce((select extract(epoch from now() - b.created_at)::float8 * 1000 from balls b where b.match_id = m.id and b.seq = m.last_seq), 0) as last_ball_ms`,
     [id, owner],
   );
-  return rows[0]?.last_ball_ms ?? 0; // null: a ball was stored while this waited for the row, or there is none yet
+  return rows[0] ?? null;
 }
 
 /** Lets the next process take over at once instead of waiting for the lease to run out */
