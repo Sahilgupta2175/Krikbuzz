@@ -6,9 +6,9 @@ Nothing in the application source was changed during this audit.
 
 > **Update, 25 December, after your approval.** KB-04 and KB-06 to KB-10 are fixed, each with a test that failed first, and live since 07:28 UTC (commit `e6b244e`). Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). KB-01, KB-03 and the AI key (KB-05) are still with you. The rest of this page describes the state before the fixes.
 >
-> **Second update, same day.** KB-13, KB-14, KB-16 and KB-17 are fixed on the branch `fix/p1-audit`, **not live yet**. KB-14 was worse than these reports first said: 100 fans who all predict stopped the balls for 19.5 s. Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p1-fixes).
+> **Second update, same day.** KB-13, KB-14, KB-16 and KB-17 are fixed too, and live since 09:08 UTC (commit `8694a87`). KB-14 was worse than these reports first said: 100 fans who all predict stopped the balls for 19.5 s. Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p1-fixes).
 >
-> **Correction, same day.** I had taken the hosting facts from `render.yaml`. The live service does not follow that file: it runs in **Oregon**, on the **free** plan, and deploys on every commit without waiting for CI. That is a new P0 finding, [KB-45](15-IMPLEMENTATION-ROADMAP.md#kb-45--the-live-service-does-not-follow-renderyaml). The statements about it in these reports are corrected.
+> **Correction, same day.** I had taken the hosting facts from `render.yaml`. The live service does not follow that file: it runs in **Oregon**, on the **free** plan, and deploys on every commit without waiting for CI. That is a new P0 finding, [KB-45](15-IMPLEMENTATION-ROADMAP.md#kb-45--the-live-service-does-not-follow-renderyaml). The statements about it in these reports are corrected. Since then you have set Render to wait for CI.
 
 ## The short answer
 

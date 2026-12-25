@@ -1,15 +1,15 @@
 # 15 · Implementation roadmap
 
-**State on 25 December.** The P0 code fixes are live since 07:28 UTC, commit `e6b244e`.
+**State on 25 December.** The P0 code fixes are live since 07:28 UTC, commit `e6b244e`, and four P1 fixes since 09:08 UTC, commit `8694a87`.
 
 | P0 | State |
 |---|---|
 | KB-04, KB-06, KB-07, KB-08, KB-09, KB-10 | **Fixed and live.** KB-06 and KB-08 are checked on the live link; KB-07, KB-09 and KB-10 only locally |
 | KB-05 | `render.yaml` names the variables. **You** still add the key by hand under Environment, because Render ignores new `sync: false` names on a service that already exists |
 | KB-01, KB-03 | **Waiting for you** |
-| KB-45 (new) | **Waiting for you:** the live service does not follow `render.yaml` |
+| KB-45 (new) | Auto-Deploy now waits for CI (you changed it). **Still waiting for you:** plan, `NODE_ENV`, `TRUST_PROXY` |
 | KB-02 | Depends on committing in steps until the deadline |
-| KB-13, KB-14, KB-16, KB-17 | **Fixed on the branch `fix/p1-audit`, not live yet.** Checked only locally |
+| KB-13, KB-14, KB-16, KB-17 | **Fixed and live.** KB-16 is checked on the live link; the others only locally |
 | KB-11, KB-12, KB-15, KB-18 to KB-22, and P2 to P4 | Not started |
 
 Measured results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes), for P1 [here](11-PERFORMANCE-TESTING.md#after-the-p1-fixes). Line numbers below refer to commit `f1ac06f`.
@@ -169,7 +169,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 |---|---|---|
 | Region | Singapore | **Oregon** |
 | Plan | Starter, never sleeps | **Free** |
-| Deploys | After CI passes | **On every commit** |
+| Deploys | After CI passes | On every commit. Since 25 December, after CI passes |
 | `NODE_ENV` | `production` | `development` (the default) |
 
 - **Affected:** the Render service.
@@ -352,7 +352,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 | KB-31 | The laptop uses the production database. `api/.env` | One shared file | Changes production / local database | Could reset live passwords | You change your `.env`. I add a guard that refuses a remote database in development | Small | **KB-45: the live service runs as `development` today, so this guard would stop it** | `npm run dev` refuses |
 | KB-32 | Token, script policy, certificate. [vercel.json:42](../../web/vercel.json#L42), `DATABASE_SSL` | Convenient defaults | Broad / narrow | Second line of defence only | Exact API host in the policy; Supabase certificate | Small | None | Header check, connection test |
 | KB-33 | Balls list stops at 2,000 silently. [matches.routes.ts:38](../../api/src/modules/matches/matches.routes.ts#L38) | Safety limit | Silent / announced | Not reached today: about 600 kept | Add `has_more` | Small | None | Contract test |
-| KB-46 | A deploy pauses the feed. [server.ts:37](../../api/src/server.ts#L37) | The old server does not hand the match over, so the new one waits for the 8.4 s lease. Its log has no "shutting down" line. Perhaps the stop signal does not get through `npm start`; not proven | 9.8 s without a ball at the deploy on 25 December / under 3 s | Breaks "a ball every 3 s" once per deploy | Start with `node dist/server.js` directly, then read the log at the next deploy | Small | None | No gap over 3 s across a deploy |
+| KB-46 | A deploy pauses the feed. [server.ts:37](../../api/src/server.ts#L37) | The old server does not hand the match over, so the new one waits for the 8.4 s lease. Its log has no "shutting down" line. Perhaps the stop signal does not get through `npm start`; not proven | 9.8 s and 9.9 s without a ball at the two deploys on 25 December / under 3 s. At the second, a connected fan saw nothing for 14.6 s, because the old connection was dropped late | Breaks "a ball every 3 s" once per deploy | Start with `node dist/server.js` directly, then read the log at the next deploy | Small | None | No gap over 3 s across a deploy |
 | KB-47 | The heartbeat checks Render's proxy, not the fan. See [07](07-REALTIME-ARCHITECTURE.md#kb-47--the-heartbeat-checks-renders-proxy-not-the-fan) | The proxy seems to answer pings | Some dead connections stay counted / dropped | Uses up the shared limit of 200 (KB-15) | Set `TRUST_PROXY` first; then let the browser send a small sign of life | Small | KB-15 | Killed clients disappear within a minute |
 
 ## P3

@@ -72,7 +72,7 @@ The locking idea is right, and it gives a correct order across servers. Only the
 - A dropped connection ends the process (LOCAL).
 - During a 20 s database freeze, a request waited past 15 s with no answer (LOCAL). Requests pile up, and nothing fails quickly.
 
-Recommended: connect within 5 s, stop a statement after 10 s, and stop an idle transaction after 10 s. **What was built** (P1 branch): the API waits 5 s for an answer and 10 s for a free connection, then says 503. The reasons are in [15](15-IMPLEMENTATION-ROADMAP.md#kb-13--no-database-time-limits).
+Recommended: connect within 5 s, stop a statement after 10 s, and stop an idle transaction after 10 s. **What was built** on 25 December: the API waits 5 s for an answer and 10 s for a free connection, then says 503. The reasons are in [15](15-IMPLEMENTATION-ROADMAP.md#kb-13--no-database-time-limits).
 
 ### KB-29 · Prediction history grows for ever
 
