@@ -118,7 +118,8 @@ export class LiveClient {
   }
 
   // A server that is gone and a match that is paused look the same from here: nothing arrives. The network may take
-  // 10 s or more to report the first (KB-46), so the question goes over REST, which reaches the new server.
+  // 10 s or more to report the first (KB-46), so the question goes over REST.
+  // It does not shorten a deploy on Render: for about 8 s after the switch, new requests are held up there as well.
   private async checkSilence(): Promise<void> {
     this.quietChecks++;
     this.listen(); // no answer, or a failed one, says nothing about this connection: ask again later

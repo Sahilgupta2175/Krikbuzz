@@ -94,7 +94,7 @@ Subscribing before the stored balls are read closes the window where a ball land
 
 **The stored balls come from memory** ([`recent-balls.ts`](api/src/modules/realtime/recent-balls.ts)). The first fan of a match loads them once; the hub then adds each new ball and each line of commentary. Everybody else, including a crowd that reconnects at the same moment, costs no query. The copy is loaded again after a jump in the numbers, after 5 seconds without a ball (another process may be bowling), and after 250 new balls (the database prunes old innings). It is dropped when the last fan leaves. Replays are sent one fan per turn of the event loop, so a crowd cannot hold up the next ball.
 
-The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead. A connection can also die without the browser being told: at a deploy, Render's network closed it about 11 s late. So when nothing has arrived for 5 s, the page asks over REST for newer balls and reconnects only if there are any. If there are none, the match is paused or over, and it asks again after 10, 20, then every 40 s.
+The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead. A connection can also die without the browser being told: at a deploy, Render's network closed it about 11 s late. So when nothing has arrived for 5 s, the page asks over REST for newer balls and reconnects only if there are any. If there are none, the match is paused or over, and it asks again after 10, 20, then every 40 s. This does **not** shorten a deploy on Render: its network also held new requests back for about 8 s, so a connected fan's score still froze for about 14 s ([measured](docs/audit/11-PERFORMANCE-TESTING.md#on-the-live-link-after-the-first-ball-and-page-fixes)). It is meant for a connection that dies while the network works.
 
 ## 5. Features
 
@@ -202,7 +202,7 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | Failure | What happens |
 |---|---|
 | Fan's network drops | Reconnect and replay from `since` |
-| API restarts or deploys | On Render the new process takes the match over as soon as it listens, and the old one passes the balls on until it is stopped. Clients reconnect and replay. The new process goes on with the demo and with every match an admin started and did not stop (`sim_running`) |
+| API restarts or deploys | On Render the new process takes the match over as soon as it listens, and the old one passes the balls on until it is stopped. Balls keep their rhythm, but Render's network leaves a connected fan without news for about 14 s. Then clients reconnect and replay. The new process goes on with the demo and with every match an admin started and did not stop (`sim_running`) |
 | Two processes on one database | Only one bowls; the other passes its balls on (below) |
 | The bowling process is killed | One that is already running takes over once the 8 s lease runs out; on Render one that starts takes over at once |
 | Database write fails | Nothing is stored, the same ball is retried on the next tick |
