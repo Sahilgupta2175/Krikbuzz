@@ -217,6 +217,8 @@ sequenceDiagram
   HUB-->>C: 133, 134 … live
 ```
 
+**As built:** the `SELECT` runs once per match, not once per client. The balls stay in memory while anybody watches and are kept current from the hub (`recent-balls.ts`), so clients that connect together share one load. The order above is unchanged.
+
 **Why this order:** subscribing **before** the replay query means a ball committed during the query is never lost. Buffering plus `seq ≤ lastSent` skip means it is never duplicated. Balls are published only after commit, so anything in the buffer is also durable. Result: **gap-free, duplicate-free, ordered** delivery.
 
 **Client side:** keep `lastSeq` (memory + localStorage) → on close, retry with backoff (0.5 s, 1 s, 2 s, 5 s max ± 20% jitter) using `since=lastSeq` → ignore any `seq ≤ lastSeq` → if `seq > lastSeq + 1` (should never happen) → `GET /balls?since=lastSeq` to backfill.
@@ -247,6 +249,8 @@ sequenceDiagram
     end
   end
 ```
+
+**As built:** steps 2 to 6 are one SQL function, `place_prediction()` (migration 006), called in one round trip. As separate statements they kept the match row locked for about four network trips per fan, and a crowd predicting together held back the next ball.
 
 The lock is **linearised by Postgres**: a prediction either commits before the first ball's transaction (valid) or waits for it and is rejected. No app-level mutex is needed, so it also holds with 2 API instances (G1).
 

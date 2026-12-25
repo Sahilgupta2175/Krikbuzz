@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { env } from '../config/env.js';
+import { logger } from '../lib/logger.js';
 
 function sslOption(): pg.PoolConfig['ssl'] {
   const host = new URL(env.DATABASE_URL).hostname;
@@ -25,18 +26,6 @@ export const pool = new pg.Pool({ ...connection, max: 4 });
 // `pool`, and a ball must not wait in that queue.
 export const ballPool = new pg.Pool({ ...connection, max: 1, allowExitOnIdle: true });
 
-// Runs fn inside one transaction: commit on success, roll everything back on any error.
-export async function tx<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('begin');
-    const result = await fn(client);
-    await client.query('commit');
-    return result;
-  } catch (err) {
-    await client.query('rollback');
-    throw err;
-  } finally {
-    client.release();
-  }
-}
+// The database can close an idle connection at any time (maintenance, a pooler restart). The pool drops that
+// connection and opens a new one when it needs it, but an 'error' event with no listener would end the process.
+for (const p of [pool, ballPool]) p.on('error', (err) => logger.warn({ err: { message: err.message } }, 'db.connection_lost'));

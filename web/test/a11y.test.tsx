@@ -57,12 +57,15 @@ describe('accessibility (M7)', () => {
   });
 
   it('the offline scorecard page has no axe violations', async () => {
-    saveMatchSnapshot(detail(), [makeBall(1), makeBall(2, { runs_bat: 4 }), makeBall(3, { wicket: true, dismissal: 'caught', runs_bat: 0 })], new Date(2026, 11, 22, 20, 14).getTime());
+    const savedAt = new Date(2026, 11, 22, 20, 14).getTime();
+    vi.useFakeTimers({ toFake: ['Date'], now: savedAt }); // the page shows the time alone only on the same day
+    saveMatchSnapshot(detail(), [makeBall(1), makeBall(2, { runs_bat: 4 }), makeBall(3, { wicket: true, dismissal: 'caught', runs_bat: 0 })], savedAt);
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     mockApi({ '/api/matches/demo': () => Promise.reject(new TypeError('Failed to fetch')) });
     const { container } = renderAt('/match/demo');
     await screen.findByText(/You're offline — showing scorecard saved at 20:14/);
     expect(await violationsIn(container)).toEqual([]);
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 

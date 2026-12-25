@@ -204,6 +204,8 @@ Rules:
 ### 4.4 Deterministic fallback (LLM down or guard failed)
 A keyword intent matcher (`run rate|rr`, `score`, `wicket`, `top scorer|most runs|highest`, `last over`, `target|need|required`, `four|boundar`, `six`, `extras`, a known player name) → template answer built from the same facts, e.g., "Run rate is 8.76 (143 in 16.2 overs)." No match → refusal.
 
+**A match on keywords is not enough.** "How many runs did Virat Kohli score?" contains `how many runs`, and used to get the team's score. So the matcher runs only when **every word** is understood: the vocabulary in `ai/question-words.ts`, or a team or player of this match. Any other word → refusal. Also refused: another moment than now ("after 3 overs", "the first over", "the powerplay"), and "who" or "most" for a figure that belongs to the whole innings. The price is that a typo or an unusual wording is refused too when there is no LLM. The same rule applies to questions about one over.
+
 ### 4.5 Response
 `{ answer, refused, facts_used: [{key,label,value}], as_of_seq }`. `facts_used` = facts whose values appear in the answer (string match), so the UI can show **fact chips** as visible grounding.
 
@@ -252,7 +254,7 @@ Reply with JSON only: {"verdict":"allow"|"block","category":"none"|"hate"|"haras
 **User:** `MESSAGE: """<text>"""`
 
 ### 6.3 Word list
-`wordlist.ts` holds a curated list of English + Hindi/Hinglish abusive terms (kept short, reviewed by a human) plus a URL pattern (spam). Documented as a fallback with known false-negative limits.
+`wordlist.ts` holds a curated list of English + Hindi/Hinglish abusive terms in both scripts (kept short, reviewed by a human), insults that are aimed at another fan ("you idiot", but not "stupid shot"), threats, and patterns for web addresses and Indian mobile numbers (spam, privacy). A symbol can stand for a letter ("f*ck"), but a word needs at least one real letter, so "SIX !!!" passes. Documented as a fallback with known false-negative limits.
 
 ---
 
