@@ -45,6 +45,7 @@ export function LandingPage() {
   return (
     <Page wide>
       <Hero
+        balls={innings}
         actions={
           lead && (
             <div className="flex flex-wrap gap-3">

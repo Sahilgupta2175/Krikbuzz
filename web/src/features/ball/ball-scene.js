@@ -95,9 +95,9 @@ export function mount(canvas, dpr) {
         put(u, 1, 0, 0.8, 1, 0.5, 1, 2); for (const s of [-1, 1]) { put(u, s, 1.55, 0.42, 0.8, 0.3, 1, 2); put(u, s, 2.6, 0.42, 0.8, 0.3, 1, 2); } }
       st.g.instanceCount = n; P.needsUpdate = F.needsUpdate = K.needsUpdate = true;
     },
-    /** cx, cy: centre of the ball in CSS px from the middle of the canvas. turn: 0 has the seam lying, dark half above */
+    /** cx, cy: centre of the ball in CSS px from the middle of the canvas. turn: 0 has the seam lying, dark half above. yaw turns it about its own centre, which lies R behind the origin */
     draw({ cx, cy, R, open = 0, flat = 0, data = 0, deco = 1, u0, length, unit, turn = 0, yaw = 0, shadow = 1, hot, z = 0 }) {
-      const mix = (a, b, k) => a + (b - a) * k, k = Math.max(2e-5, (1 / R) * (1 - flat) ** 1.6), away = open ** 1.45, far = Math.max(W, H) * 0.75 + R; root.rotation.set(0, yaw, Math.PI / 2 + turn); root.position.set(cx, -cy, z);
+      const mix = (a, b, k) => a + (b - a) * k, k = Math.max(2e-5, (1 / R) * (1 - flat) ** 1.6), away = open ** 1.45, far = Math.max(W, H) * 0.75 + R; root.rotation.set(0, yaw, Math.PI / 2 + turn); root.position.set(cx + R * Math.sin(yaw), -cy, z - R * (1 - Math.cos(yaw)));
       for (const [h, side] of [[dark, 1], [light, -1]]) { h.g.visible = open < 0.995; h.g.position.set(side * away * far, 0, -R + away * R * 1.6); h.g.rotation.set((side < 0 ? 1 : -1) * u0 * Math.PI * 2, side * open ** 1.3 * 1.15 + (side < 0 ? Math.PI : 0), 0, 'YXZ'); h.g.scale.setScalar(R); }
       shade.visible = open < 0.5; shade.position.z = -R; shade.scale.setScalar(R);
       const U = st.U; U.uK.value = k; U.uU0.value = u0; U.uFs.value = -1; U.uFlat.value = flat; U.uData.value = data; U.uDeco.value = deco; U.uL.value = mix(2 * Math.PI * R, length, flat); U.uUnit.value = mix(R * 0.066, unit, flat); U.uRad.value = mix(((2 * Math.PI * R) / SLOTS) * 0.3, Math.max(1, (length / SLOTS) * 0.33), flat); U.uBase.value = mix(R * 0.04, 6, flat);

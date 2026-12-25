@@ -3,7 +3,7 @@
 import font from '@fontsource-variable/anek-latin/files/anek-latin-latin-wdth-normal.woff2?url';
 
 /** The two leathers are a real object: the same in light and dark. The pose is the one of public/ball.webp. */
-const LOOK = { dark: '#8d253d', light: '#f6eddf', tilt: 1.25, yaw: -0.32 };
+export const LOOK = { dark: '#8d253d', light: '#f6eddf', tilt: 1.25, yaw: -0.32 };
 const SLOW_MS = 50;
 const PATIENCE_MS = 20_000;
 
@@ -22,16 +22,19 @@ export type Pose = {
   length: number;
   unit: number;
   turn: number;
+  yaw: number;
   shadow: number;
   hot: { u: number; k: number; width: number } | null;
 };
 export type Scene = { size(w: number, h: number): void; dress(c: Colours): void; marks(list: Mark[]): void; draw(pose: Pose): void; dispose(): void };
-type Answer = { is: 'ready'; ms: number } | { is: 'drawn'; id: number } | { is: 'lost' };
+type Answer = { is: 'ready'; ms: number } | { is: 'mounted' | 'drawn'; id: number } | { is: 'lost' };
+/** `drawn`: it is on the canvas and may replace the picture. `lost`: the device took 3D away, show the picture again. */
+type Listener = { mounted?: () => void; drawn: () => void; lost: () => void };
 
-/** What the page can ask of the ball. `onDrawn`: it is on the canvas. `onLost`: the device took 3D away, show the picture. */
+/** What the page can ask of the ball */
 export type Ball3D = {
-  rest(canvas: HTMLCanvasElement, on: { drawn: () => void; lost: () => void }): { roll(to: number): void; dispose(): void };
-  mount(canvas: HTMLCanvasElement, on: { drawn: () => void; lost: () => void }): Scene;
+  rest(canvas: HTMLCanvasElement, on: Listener): { roll(to: number): void; dispose(): void };
+  mount(canvas: HTMLCanvasElement, on: Listener): Scene;
 };
 
 type Net = { saveData?: boolean; effectiveType?: string };
@@ -41,13 +44,14 @@ const affordable = () => {
 };
 
 function connect(worker: Worker): Ball3D {
-  const on = new Map<number, { drawn: () => void; lost: () => void }>();
+  const on = new Map<number, Listener>();
   let ids = 0;
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+    if (data.is === 'mounted') on.get(data.id)?.mounted?.();
     if (data.is === 'drawn') on.get(data.id)?.drawn();
     if (data.is === 'lost') on.forEach((x) => x.lost());
   };
-  const start = (command: 'rest' | 'mount', target: HTMLCanvasElement, listener: { drawn: () => void; lost: () => void }) => {
+  const start = (command: 'rest' | 'mount', target: HTMLCanvasElement, listener: Listener) => {
     const id = ++ids;
     on.set(id, listener);
     const canvas = target.transferControlToOffscreen();
