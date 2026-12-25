@@ -25,6 +25,8 @@ function api(match = detail()) {
   });
 }
 const bucket = (label: string) => screen.getByText(label, { selector: 'button > span' }).closest('button') as HTMLButtonElement;
+// Five balls into an over there is nothing left to take back, so a press is sent at once. Undo has its own file.
+const oneBallLeft = () => goLive(5);
 
 beforeEach(() => {
   FakeSocket.reset();
@@ -47,7 +49,7 @@ describe('Predict tab', () => {
     api();
     renderAt('/match/demo?tab=predict');
     await goLive();
-    expect(screen.getByText(/to predict\./)).toBeTruthy();
+    expect(screen.getByText(/^Log in to predict/)).toBeTruthy();
     await userEvent.click(bucket('6–10'));
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe('/signup?next=%2Fmatch%2Fdemo%3Ftab%3Dpredict');
@@ -63,12 +65,12 @@ describe('Predict tab', () => {
     };
     api();
     renderAt('/match/demo?tab=predict');
-    await goLive();
+    await oneBallLeft();
     await userEvent.click(bucket('6–10'));
 
     expect(requests).toEqual([{ bucket: '6-10', innings: 1, over: 1 }]); // the API value, over 0-based
     expect(await screen.findByText(/Locked in: 6–10/)).toBeTruthy();
-    expect(bucket('6–10').getAttribute('aria-pressed')).toBe('true');
+    expect(bucket('6–10').getAttribute('aria-checked')).toBe('true');
     for (const b of ['0–5', '6–10', '11+']) expect(bucket(b).disabled).toBe(true); // can't change it
   });
 
@@ -79,7 +81,7 @@ describe('Predict tab', () => {
     renderAt('/match/demo?tab=predict');
     await goLive();
     expect(await screen.findByText(/Locked in: 11\+/)).toBeTruthy();
-    expect(bucket('11+').getAttribute('aria-pressed')).toBe('true');
+    expect(bucket('11+').getAttribute('aria-checked')).toBe('true');
   });
 
   it('moves to the following over by itself once the next over has started', async () => {
@@ -108,7 +110,7 @@ describe('Predict tab', () => {
     onPost = () => apiError(status, code);
     api();
     renderAt('/match/demo?tab=predict');
-    await goLive();
+    await oneBallLeft();
     await userEvent.click(bucket('0–5'));
     expect((await screen.findByText(text)).closest('[role]')).toBeTruthy();
     expect(bucket('0–5').disabled).toBe(false); // can try again
@@ -119,7 +121,7 @@ describe('Predict tab', () => {
     onPost = () => { throw new TypeError('offline'); };
     api();
     renderAt('/match/demo?tab=predict');
-    await goLive();
+    await oneBallLeft();
     await userEvent.click(bucket('0–5'));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Check your connection/);
   });
@@ -138,10 +140,9 @@ describe('Predict tab', () => {
     api();
     renderAt('/match/demo?tab=predict');
     await goLive();
-    const list = await screen.findByRole('region', { name: 'Your predictions' });
-    expect(within(list).getByText('13 points in this match')).toBeTruthy();
+    const list = await screen.findByRole('region', { name: 'Your last overs' });
     const rows = within(list).getAllByRole('listitem').map((r) => r.textContent);
-    expect(rows).toEqual(['Over 2 you said 6–10Waiting', 'Over 1 you said 6–109 runs +10', 'Over 5 you said 0–57 runs +3', 'Over 6 you said 11+Not bowled']);
+    expect(rows).toEqual(['Over 2 you said 6–10Waiting', 'Over 1 you said 6–10, it went for 9+10', 'Over 5 you said 0–5, it went for 7+3', 'Over 6 you said 11+Not bowled, does not count']);
   });
 
   it('announces points when an over is scored, only for new results', async () => {
@@ -213,7 +214,7 @@ describe('Predict tab', () => {
     renderAt('/match/demo?tab=predict');
     await goLive();
     expect(await screen.findByText('This match has finished.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /0–5/ })).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
   it('a 401 from the API logs the fan out', async () => {
@@ -221,7 +222,7 @@ describe('Predict tab', () => {
     onPost = () => apiError(401, 'UNAUTHENTICATED');
     api();
     renderAt('/match/demo?tab=predict');
-    await goLive();
+    await oneBallLeft();
     await userEvent.click(bucket('0–5'));
     await waitFor(() => expect(useAuth.getState().token).toBeNull());
     expect(await screen.findByText(/Log in again/)).toBeTruthy();
