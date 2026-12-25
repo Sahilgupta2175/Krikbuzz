@@ -227,7 +227,7 @@ LIVE, 25 December, 10:27 to 10:42 UTC, commit `c426259`, without login.
 | Native `bcrypt` on Render | The server starts with it. No signup was made |
 | `final-2026`, still since 22 December | Started by an admin at 10:40 UTC. The balls come in order, and both pages say "Live" |
 
-**Not checked live:** many signups at once, the word "Paused", and an admin match across a restart. The next deploy with a change in the API shows the last one, if `final-2026` is running then.
+**Not checked live:** many signups at once, the word "Paused", and an admin match across a restart. `final-2026` ended at 10:49 UTC, so the last one needs a new match (KB-47): start it, and the deploy after that shows it.
 
 ### Correctness under pressure
 
