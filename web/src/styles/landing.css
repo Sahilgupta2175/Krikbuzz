@@ -1,0 +1,73 @@
+/* The landing page. Sizes: specification, sections 8.2, 12.4 and 15.4. */
+@layer components {
+  /* One plain screen. `on` turns it into the story: the picture stays in place while the page scrolls. */
+  .stage { padding: 8px var(--g) 0; }
+  .pin { display: grid; gap: 24px; }
+  .pin > canvas, .shape, .slate, .told, .labels, .spin { display: none; }
+  .hero h1 { font-weight: 600; font-size: 2.75rem; line-height: 2.75rem; letter-spacing: -0.035em; @media (width < 360px) { font-size: 2.375rem; line-height: 2.375rem; } }
+  .hero h1 + p { margin-top: 14px; max-width: 34ch; @media (width < 1024px) and (height < 720px) { display: none; } }
+  .hero-ball { grid-area: 2 / 1; justify-self: end; width: 230px; margin-right: -24px; }
+  .hero-card { grid-area: 2 / 1; z-index: 1; margin-top: 170px; }
+  .pin::before { content: ''; grid-area: 2 / 1; margin: 90px calc(-1 * var(--g)) 0; border-radius: 36px 36px 0 0; background: var(--sec); }
+  .hero-card > .card { margin-bottom: 16px; }
+
+  .stage.on { height: 380dvh; padding: 0;
+    .pin { position: sticky; top: 0; display: block; height: 100dvh; margin-top: -58px; overflow: hidden; }
+    .pin::before, .hero-ball { display: none; }
+    .pin > * { position: absolute; z-index: 2; }
+    .pin > canvas { display: block; inset: 0; z-index: 1; width: 100%; height: 100%; }
+    .shape { display: block; z-index: 0; right: 0; bottom: 0; background: var(--sec); }
+    .slate { display: block; z-index: 0; inset-inline: 8px; border-radius: 26px; background: var(--card); box-shadow: var(--lift); }
+    .hero { inset-inline: var(--g); top: 68px; }
+    .hero-card { inset-inline: var(--g); bottom: 14px; margin: 0; }
+    .hero-card > .card { margin: 0; }
+    .told { display: block; inset-inline: var(--g); top: 76px; }
+    .labels { display: block; inset: 0; pointer-events: none; }
+    .spin { display: block; z-index: 3; border-radius: 50%; cursor: grab; touch-action: pan-y; }
+    .spin:active { cursor: grabbing; }
+  }
+  .cap { position: absolute; }
+  .call { position: absolute; translate: -50% 0; text-align: center; white-space: nowrap; font-weight: 600; }
+  .call small { display: block; font-size: 0.875rem; line-height: 1.125rem; font-weight: 400; color: var(--soft); }
+  .call::before { content: ''; position: absolute; left: 50%; width: 1.5px; height: var(--leg, 20px); background: var(--edge); }
+  .call.up::before { top: calc(100% + 4px); }
+  .call.dn::before { bottom: calc(100% + 4px); }
+
+  .section { display: grid; gap: 28px; padding: 64px var(--g); }
+  .section > * { min-width: 0; }
+  .sh { max-width: 15ch; font-weight: 600; font-size: 2.25rem; line-height: 2.375rem; letter-spacing: -0.03em; }
+  .intro { max-width: 40ch; margin-top: 12px; }
+  .slab { margin: 0 10px; border-radius: 32px; background: var(--sec); }
+
+  @media (width >= 768px) {
+    .hero h1 { font-size: 3.75rem; line-height: 3.625rem; }
+    .hero-card { width: 420px; }
+    .section { padding-block: 96px; }
+    .sh { font-size: 3rem; line-height: 3rem; }
+  }
+  @media (width >= 1024px) {
+    .stage { --m: max(var(--g), 50vw - 660px); --r: min(32dvh, 19vw); padding: 0; }
+    .pin { position: relative; display: block; height: 100dvh; margin-top: -84px; }
+    .hero { position: absolute; top: 20dvh; left: var(--m); width: min(620px, 61.5vw - var(--r) - var(--m) - 24px); }
+    .hero h1 { font-size: clamp(4rem, 6vw, 7rem); line-height: 0.96; }
+    .hero h1 + p { font-size: 1.1875rem; line-height: 1.75rem; }
+    .pin::before { position: absolute; inset: 16px 16px 16px 61.5vw; margin: 0; border-radius: 44px; }
+    .hero-ball { position: absolute; left: calc(61.5vw - var(--r)); top: calc(50dvh - var(--r)); width: calc(2 * var(--r)); margin: 0; }
+    .hero-card { position: absolute; right: calc(var(--m) + 24px); bottom: 64px; width: 320px; margin: 0; }
+    .hero-card > .card { margin: 0; }
+    .stage.on {
+      .pin { margin-top: -84px; }
+      .hero { inset: 20dvh auto auto var(--m); }
+      .hero-card { inset: auto calc(var(--m) + 24px) 64px auto; }
+      .shape { right: 16px; bottom: 16px; }
+      .slate { inset-inline: 16px; border-radius: 40px; }
+      .told { inset: 36dvh auto auto var(--m); width: min(420px, 61.5vw - var(--r) - var(--m) - 24px); }
+      .told.last { top: 14dvh; width: 560px; }
+      .told .h1 { font-size: 3.25rem; line-height: 3.25rem; letter-spacing: -0.03em; }
+    }
+    .section { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; padding: 120px max(var(--g), 50vw - 660px); align-items: center; }
+    .sh { font-size: 4rem; line-height: 3.875rem; }
+    .intro { font-size: 1.125rem; line-height: 1.75rem; }
+    .slab { margin: 0 16px; padding-inline: max(48px, 50vw - 676px); border-radius: 44px; }
+  }
+}
