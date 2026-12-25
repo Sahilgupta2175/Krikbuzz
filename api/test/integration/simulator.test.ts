@@ -248,6 +248,17 @@ describe('matches an admin started, across a restart (KB-20)', () => {
     expect(rows.map((r) => Number(r.seq))).toEqual(rows.map((_, i) => i + 1));
   });
 
+  it('go on at once, although the old server never let go of them (KB-46)', async () => {
+    const id = await createTestMatch();
+    const before = new SimulatorManager();
+    await before.command(id, 'start');
+    await until(async () => (await lastSeq(id)) >= 1);
+    const after = new SimulatorManager();
+    await after.resume({ takeOver: true });
+    await until(async () => (after.status() as Record<string, { driving: boolean }>)[id]?.driving ?? false);
+    await Promise.all([before.stopAll(), after.stopAll()]);
+  });
+
   it('stay paused when the admin had stopped them, or only stepped them', async () => {
     const [stopped, stepped] = [await createTestMatch(), await createTestMatch()];
     const before = new SimulatorManager();

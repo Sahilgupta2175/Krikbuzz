@@ -202,9 +202,9 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | Failure | What happens |
 |---|---|
 | Fan's network drops | Reconnect and replay from `since` |
-| API restarts or deploys | The old process hands the match over, closes sockets with `1001`, clients reconnect and replay. The new one goes on with the demo and with every match an admin started and did not stop (`sim_running`) |
+| API restarts or deploys | On Render the new process takes the match over as soon as it listens, and the old one passes the balls on until it is stopped. Clients reconnect and replay. The new process goes on with the demo and with every match an admin started and did not stop (`sim_running`) |
 | Two processes on one database | Only one bowls; the other passes its balls on (below) |
-| The bowling process is killed | Another takes over once the 8 s lease runs out |
+| The bowling process is killed | One that is already running takes over once the 8 s lease runs out; on Render one that starts takes over at once |
 | Database write fails | Nothing is stored, the same ball is retried on the next tick |
 | Database does not answer | A request gives up after 5 s (10 s if it waits for a free connection) with `503 UNAVAILABLE`. Balls go on when the database does |
 | LLM slow, down or out of quota | Template or computed answer; the feed is unaffected |
@@ -229,7 +229,8 @@ A Render deploy keeps the old instance running until 60 seconds after traffic mo
 - every stored ball renews a lease on the match row (`sim_owner`, `sim_lease_until`);
 - `record_ball` refuses a process that does not hold the lease, or whose state is behind `last_seq`;
 - the others **follow**: every half second they read the new balls and publish them to their own fans;
-- a normal shutdown releases the lease at once, a crash lets it expire.
+- a normal shutdown releases the lease at once, a crash lets it expire;
+- on Render, a process that starts **takes the match** without waiting for either. The old one's next ball is refused, so it follows from then on. A process anywhere else, such as that laptop, never takes a match that is being bowled.
 
 While following, fans see a ball about half a second later than the driver's fans do, and do not receive that process's live commentary or leaderboard messages (their page asks for their points every 30 s while a prediction is open). `/api/status` shows `driving` for each match.
 

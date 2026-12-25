@@ -3,16 +3,22 @@ import { pool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { ballsSince, NotDriverError } from '../matches/balls.repo.js';
 import { recordDelivery } from '../matches/balls.service.js';
-import { addNextMatch, getMatchForRunner, releaseMatch, type MatchRow } from '../matches/matches.repo.js';
+import { addNextMatch, getMatchForRunner, releaseMatch, takeMatch, type MatchRow } from '../matches/matches.repo.js';
 import type { BallMessage } from '../matches/serializers.js';
 import { newMatchState, nextDelivery, type SimState, type Step } from './engine.js';
 import { DEMO_PAIRINGS, franchiseIndexByName } from './squads.js';
 import { hub } from '../realtime/hub.js';
 
-// How long a match stays with a runner that has stopped storing balls (a crash). A clean shutdown releases it at once.
+// How long a match stays with a runner that has stopped storing balls (a crash). A clean shutdown releases it at once,
+// and a server that starts during a deploy does not wait for either (`takeOver` below).
 const MIN_LEASE_MS = 8_000;
 // How often a runner that is not driving looks for the other one's balls
 const FOLLOW_MS = 500;
+
+export type StartOptions = {
+  /** Take the match from the process that drives it, instead of waiting until that one is gone */
+  takeOver?: boolean;
+};
 
 export type RunnerOptions = {
   minMs: number;
@@ -38,6 +44,7 @@ export class MatchRunner {
   // Timer ticks and admin "step" calls share one queue so two balls are never in flight at once
   private queue: Promise<unknown> = Promise.resolve();
   private finished = false;
+  private takeFirst = false;
   running = false;
   lastBallAt: number | null = null;
 
@@ -119,9 +126,10 @@ export class MatchRunner {
     return run;
   }
 
-  start(): void {
+  start({ takeOver = false }: StartOptions = {}): void {
     if (this.running) return;
     this.running = true;
+    this.takeFirst = takeOver;
     this.schedule(0);
   }
 
@@ -163,6 +171,12 @@ export class MatchRunner {
     const started = Date.now();
     let following = false;
     try {
+      if (this.takeFirst) {
+        const lastBallMs = await takeMatch(pool, this.matchId, this.owner);
+        this.takeFirst = false;
+        if (this.running) this.schedule(Math.max(0, this.opts.minMs - lastBallMs)); // the first ball keeps the rhythm
+        return;
+      }
       const result = await this.stepOnce();
       if (result) logger.debug({ match_id: this.matchId, seq: result.message.seq, ms: Date.now() - started }, 'sim.ball');
       else if (this.finished) return this.stop();

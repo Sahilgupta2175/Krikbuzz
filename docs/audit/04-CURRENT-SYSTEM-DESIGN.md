@@ -105,7 +105,7 @@ For each: how it works inside, what it solves, its limits, what happens when it 
 
 - **How it works.** The match row stores who is bowling and until when, using the database clock. Each ball renews the lease. Other servers follow and try again when it expires.
 - **Problem solved.** Two servers must never bowl the same match.
-- **When it fails.** After a crash nobody bowls until the lease ends: 7.4 s measured. A clean shutdown hands over at once.
+- **When it fails.** After a crash nobody bowls until the lease ends: 7.4 s measured. A clean shutdown hands over at once. **Since the KB-46 fix**, a server that starts on Render takes the match over without waiting (see [11](11-PERFORMANCE-TESTING.md#after-the-deploy-pause-fix)).
 - **Alternatives.** A Redis lock is a second source of truth that can disagree with the database. A separate worker process still needs a lock during deployments.
 - **Suitable?** Yes, and better than Redis here, because the lock and the data commit together.
 

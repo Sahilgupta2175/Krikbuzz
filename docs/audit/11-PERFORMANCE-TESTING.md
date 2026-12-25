@@ -181,6 +181,23 @@ The 8.6 s are the lease: a killed server cannot hand its match over.
 
 **Tests.** API 933 of 933. Web 396 of 396, but **not in every run on this laptop**: in 3 of 15 complete runs, 2 or 3 tests went over a time limit. The same tests take as long with the old code, which passed all of its 10 runs. I could not provoke the failure at first. **Added later the same day:** it then failed in every run, with and without the newest change, always in the first test of a file. With 4 test files at a time instead of one per processor core, all tests passed in both runs, so the laptop is overloaded, not the app. The checks on GitHub passed.
 
+### After the deploy pause fix
+
+LOCAL, 25 December. The real order of a deploy: the old server bowls, the new one starts, 1.5 s later the old one is killed without a signal. One fan is connected to the old server and joins the new one half a second after the cut. "Pause" is the longest time between two stored balls; the simulator bowls every 2.0 to 2.8 s.
+
+| Case | Runs | Longest pause | Longest silence for the fan | Balls |
+|---|---|---|---|---|
+| Before | 4 | **8.9 s** | 8.9 s | Complete |
+| After, both servers with the fix | 6 | **2.8 s** | 3.3 s | Complete |
+| After, the old server without the fix, as at the first deploy | 3 | 2.8 s | 3.2 s | Complete |
+| After, not on Render (a laptop) | 1 | 8.8 s, on purpose | 8.8 s | Complete |
+
+"Complete" means no number missing and none twice. The shortest time between two balls was 2.0 s, so the change does not bowl a ball early.
+
+**How to read this.** The database is next door here. On the live link it is on another continent, and the server has a tenth of a processor. So the live pause is **not proven** until a deploy is measured.
+
+**Tests.** API 980 of 980. The web app is unchanged, so its tests were not run again.
+
 ### On the live link after the deploy
 
 LIVE, 25 December, 07:28 to 07:37 UTC, commit `e6b244e`, from a laptop in India, without login.

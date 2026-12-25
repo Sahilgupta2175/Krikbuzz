@@ -24,13 +24,16 @@ try {
 const server = createServer(createApp());
 const wsServer = attachWebSocketServer(server);
 
-// The demo match runs from boot, one ball every SIM_BALL_MIN_MS..SIM_BALL_MAX_MS, and resumes from saved state
-simulator.startDemo();
-simulator.resume().catch((err: unknown) => logger.error({ err }, 'could not resume the matches an admin had started'));
 const stopRetention = startRetention(pool);
 
 server.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV, trustProxy: env.TRUST_PROXY }, 'api listening');
+  // The demo match runs from boot, one ball every SIM_BALL_MIN_MS..SIM_BALL_MAX_MS, and resumes from saved state.
+  // During a deploy the old server is still bowling, and Render may stop it without a signal. So the new one takes the
+  // matches as soon as it can serve fans. Only on Render: a laptop on the same database must not take the live match.
+  const takeOver = process.env.RENDER === 'true';
+  simulator.startDemo({ takeOver });
+  simulator.resume({ takeOver }).catch((err: unknown) => logger.error({ err }, 'could not resume the matches an admin had started'));
 });
 
 // Render sends SIGTERM on every deploy. Let a ball that is mid-write finish, tell every fan to reconnect

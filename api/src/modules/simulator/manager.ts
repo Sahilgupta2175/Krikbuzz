@@ -2,7 +2,7 @@ import { env } from '../../config/env.js';
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
 import { getMatchRow, matchesToResume, setSimRunning } from '../matches/matches.repo.js';
-import { MatchRunner } from './runner.js';
+import { MatchRunner, type StartOptions } from './runner.js';
 
 export type SimAction = 'start' | 'stop' | 'step';
 export type SimResult = {
@@ -27,13 +27,13 @@ export class SimulatorManager {
     return r;
   }
 
-  startDemo(): void {
-    this.runner('demo').start();
+  startDemo(options?: StartOptions): void {
+    this.runner('demo').start(options);
   }
 
   /** After a restart, the matches an admin had started go on until he stops them */
-  async resume(): Promise<void> {
-    for (const id of await matchesToResume(pool, MAX_ADMIN_SIMULATIONS)) this.runner(id).start();
+  async resume(options?: StartOptions): Promise<void> {
+    for (const id of await matchesToResume(pool, MAX_ADMIN_SIMULATIONS)) this.runner(id).start(options);
   }
 
   status() {
