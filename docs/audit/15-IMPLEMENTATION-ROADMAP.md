@@ -12,7 +12,8 @@
 | KB-13, KB-14, KB-16, KB-17 | **Fixed and live.** KB-16 is checked on the live link; the others only locally |
 | KB-18, KB-20 | **Fixed and live.** On the live link only the new page and a match started by an admin are checked; the rest only locally |
 | KB-19 | **Decided by you:** the check stays. The README and the API document now explain it |
-| KB-11, KB-12, KB-15, KB-21, KB-22, and P2 to P4 | Not started |
+| KB-22 | **Voice for Ask: built, not live, and not yet tried with a real voice.** It was tested with a fake recogniser, because a test cannot speak. Wicket push is not started |
+| KB-11, KB-12, KB-15, KB-21, and P2 to P4 | Not started |
 
 Measured results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes), for P1 [here](11-PERFORMANCE-TESTING.md#after-the-p1-fixes). Line numbers below refer to commit `f1ac06f`.
 

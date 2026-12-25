@@ -179,7 +179,7 @@ LOCAL, 25 December, database on the same laptop. The small processor is a Linux 
 
 The 8.6 s are the lease: a killed server cannot hand its match over.
 
-**Tests.** API 933 of 933. Web 396 of 396, but **not in every run on this laptop**: in 3 of 15 complete runs, 2 or 3 tests went over a time limit. The same tests take as long with the old code, which passed all of its 10 runs. I could not provoke the failure, so the cause is not proven. The checks on GitHub passed.
+**Tests.** API 933 of 933. Web 396 of 396, but **not in every run on this laptop**: in 3 of 15 complete runs, 2 or 3 tests went over a time limit. The same tests take as long with the old code, which passed all of its 10 runs. I could not provoke the failure at first. **Added later the same day:** it then failed in every run, with and without the newest change, always in the first test of a file. With 4 test files at a time instead of one per processor core, all tests passed in both runs, so the laptop is overloaded, not the app. The checks on GitHub passed.
 
 ### On the live link after the deploy
 

@@ -287,11 +287,11 @@ zod-validate → number guard over text and highlights → store in `innings.sum
 
 ## 8. Voice "Ask the match" (B3, client-only)
 
-- Feature-detect `window.SpeechRecognition || window.webkitSpeechRecognition`. Hide the mic button if unsupported (Firefox).
-- `lang = 'en-IN'`, `interimResults = true`. Show a live transcript in the input. On the final result, auto-submit to `/ask`.
-- Optional read-aloud of the answer with `speechSynthesis` (toggle, default off).
-- Accessibility: mic button `aria-label="Ask by voice"`, `aria-pressed` while listening, a visible "Listening…" state, and Esc to stop.
-- Privacy: browser speech services may process audio in the cloud (vendor-dependent). Disclosed in a tooltip and the privacy page.
+- Feature-detect `window.SpeechRecognition || window.webkitSpeechRecognition`. Hide the mic button if unsupported (Firefox before version 160 and on Android).
+- `lang = 'en-IN'`, `interimResults = true`. The words appear in the input while they are spoken. **Never submit by itself:** a misheard question can be corrected, and only a press on Ask uses up the rate limit.
+- Optional read-aloud of the answer with `speechSynthesis` (toggle, default off). **Not built.**
+- Accessibility: mic button `aria-label="Ask by voice"`, `aria-pressed` while listening, a visible "Listening" line, a second press to stop, and Esc to switch the microphone off at once. Sending a question or leaving the tab does that too.
+- Privacy: browser speech services may process audio in the cloud (vendor-dependent). The button's tooltip and the "Listening" line say so. Our own server never receives audio, only the text the fan sends.
 
 ---
 

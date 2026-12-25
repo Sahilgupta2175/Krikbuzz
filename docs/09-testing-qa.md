@@ -181,8 +181,8 @@ See the checklist in [07 §10](07-security-privacy.md#10-security-testing-checkl
 |---|---|---|
 | Chrome Android (Pixel/Samsung) | P0 | Primary mobile audience |
 | Chrome / Edge desktop | P0 | Judges likely here. Voice ask supported. |
-| Safari iOS 17+ | P1 | WebKit Playwright project. PWA offline works. Voice ask hidden if unsupported. Push needs an installed PWA. |
-| Firefox desktop | P1 | No SpeechRecognition → mic hidden |
+| Safari iOS 17+ | P1 | WebKit Playwright project. PWA offline works. Voice ask supported, not yet tried. Push needs an installed PWA. |
+| Firefox desktop | P1 | Voice ask from version 160; before that the mic is hidden |
 | Safari macOS | P2 | Smoke only |
 | Incognito (any) | **P0** [PDF] | No reliance on prior state. SW registers fresh. Login works. |
 
