@@ -101,7 +101,7 @@ export type ChatMessage = { id: number; match_id: string; user: { id: string; na
 export type FactChip = { key: string; label: string; value: string };
 export type AskAnswer = { answer: string; refused: boolean; facts_used: FactChip[]; as_of_seq: number };
 
-// GET /api/status, and what POST /api/matches/:id/simulate returns. Only the admin page uses them.
+// GET /api/status, and what POST /api/matches/:id/simulate returns.
 export type ServerStatus = {
   db: boolean;
   uptime_s: number;

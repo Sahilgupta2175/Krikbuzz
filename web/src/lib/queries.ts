@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiGet } from './api';
 import { saveMatchesSnapshot } from './offline-snapshot';
 import { useAuth } from '../stores/auth';
-import type { ChatMessage, LeaderboardResponse, MatchDetail, MatchSummary, MyPredictions } from '../types/api';
+import type { ChatMessage, LeaderboardResponse, MatchDetail, MatchSummary, MyPredictions, ServerStatus } from '../types/api';
 
 /** While the server is not answering, ask again this often, so a saved scorecard turns live by itself */
 export const RETRY_WHILE_DOWN_MS = 10_000;
@@ -25,6 +25,10 @@ export const useMatches = () =>
     networkMode: 'always',
     refetchOnReconnect: true, // 'always' mode turns this off unless asked: it is what brings the page back when the network returns
   });
+
+// Which matches the server is bowling right now. The list itself says "live" from the first ball of a match to its last.
+export const useServerStatus = (refetchInterval: number, enabled = true) =>
+  useQuery({ queryKey: ['status'], queryFn: ({ signal }) => apiGet<ServerStatus>('/api/status', signal), refetchInterval, enabled });
 
 export const useMatch = (id: string) =>
   useQuery({

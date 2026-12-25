@@ -7,10 +7,12 @@ import type { Situation } from '../../lib/situation';
 import { ordinal } from '../../lib/words';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
+import { usePaused } from './use-paused';
 
 /** Where the match stands now. Nothing the reader selects on the page may change any of this. */
 export function useCurrent(match: MatchDetail) {
   const balls = useLiveMatch((s) => s.balls);
+  const paused = usePaused(match);
   return useMemo(() => {
     const score = balls.at(-1)?.score ?? match.score ?? null;
     const innings = score?.innings ?? match.current_innings;
@@ -27,6 +29,7 @@ export function useCurrent(match: MatchDetail) {
       innings,
       situation,
       overs,
+      paused,
       /** The side being chased */
       first: chasing ? before : undefined,
       /** The demo starts its next match at once, so the last result is kept in view through the first innings */
@@ -34,7 +37,7 @@ export function useCurrent(match: MatchDetail) {
       inningsName: innings > 0 ? `${ordinal(match.is_demo ? inningsInMatch(innings) : innings)} innings` : null,
       matchName: match.is_demo && innings > 0 ? `Match ${matchNumber(innings)}` : match.format,
     };
-  }, [balls, match]);
+  }, [balls, match, paused]);
 }
 export type Current = ReturnType<typeof useCurrent>;
 

@@ -15,7 +15,7 @@ const SECTIONS: { tab: string; title: string; text: string }[] = [
 ];
 
 // The cover of the programme: one fixture, one factual sentence, one way in
-export function LeadMatch({ match }: { match: MatchSummary }) {
+export function LeadMatch({ match, paused = false }: { match: MatchSummary; paused?: boolean }) {
   const s = match.score;
   const against = s && (s.batting_team === match.team_a ? match.team_b : match.team_a);
   const live = match.status === 'live';
@@ -29,8 +29,8 @@ export function LeadMatch({ match }: { match: MatchSummary }) {
           <p className="kicker flex items-center gap-2">
             {live && (
               <>
-                <span className="flex items-center gap-1.5 text-red">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-current" /> Live
+                <span className={`flex items-center gap-1.5 ${paused ? 'text-quiet' : 'text-red'}`}>
+                  <span aria-hidden="true" className={`size-2 rounded-full ${paused ? 'border-2 border-current' : 'bg-current'}`} /> {paused ? 'Paused' : 'Live'}
                 </span>
                 <span aria-hidden="true" className="mx-1 h-[13px] border-l border-rule" />
               </>

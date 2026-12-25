@@ -10,13 +10,13 @@ const Divider = () => <span aria-hidden="true" className="mx-0.5 h-[13px] border
 // Numbers come straight from the server's score for the latest ball.
 export function ScoreHero({ match, current }: { match: MatchDetail; current: Current }) {
   const conn = useLiveMatch((s) => s.conn);
-  const { score, batting, bowling, first, lastResult, inningsName } = current;
+  const { score, batting, bowling, first, lastResult, inningsName, paused } = current;
 
   return (
     <section aria-label="Current score" className="relative isolate overflow-hidden tab:grid tab:grid-cols-[1.08fr_1fr] tab:items-center">
       <div className="pt-[22px] pb-[18px] tab:pt-[29px] tab:pb-7">
         <div className="flex items-center gap-2 tab:gap-2.5">
-          {match.status === 'live' || conn !== 'live' ? <ConnectionStatus state={conn} /> : <p className="kicker text-quiet">{match.status === 'completed' ? 'Result' : 'Upcoming'}</p>}
+          {match.status === 'live' || conn !== 'live' ? <ConnectionStatus state={conn} paused={paused} /> : <p className="kicker text-quiet">{match.status === 'completed' ? 'Result' : 'Upcoming'}</p>}
           <Divider />
           <p className="kicker truncate">{[match.format, inningsName].filter(Boolean).join(' / ')}</p>
         </div>

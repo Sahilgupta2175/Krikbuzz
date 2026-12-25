@@ -38,6 +38,19 @@ export async function releaseMatch(db: Db, id: string, owner: string): Promise<v
   await db.query('update matches set sim_owner = null, sim_lease_until = null where id = $1 and sim_owner = $2', [id, owner]);
 }
 
+/** Remembers whether an admin wants this match to run, for the next time the server starts */
+export async function setSimRunning(db: Db, id: string, running: boolean): Promise<void> {
+  await db.query('update matches set sim_running = $2 where id = $1', [id, running]);
+}
+
+export async function matchesToResume(db: Db, limit: number): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `select id from matches where sim_running and status <> 'completed' and not is_demo order by created_at limit $1`,
+    [limit],
+  );
+  return rows.map((r) => r.id);
+}
+
 type ListRow = MatchRow & {
   batting_team: string | null;
   target: number | null;

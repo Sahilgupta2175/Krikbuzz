@@ -7,13 +7,15 @@ import { Skeleton } from '../components/Skeleton';
 import { LeadMatch } from '../features/matches/LeadMatch';
 import { MatchRow } from '../features/matches/MatchRow';
 import { loadMatchesSnapshot } from '../lib/offline-snapshot';
-import { useMatches } from '../lib/queries';
+import { useMatches, useServerStatus } from '../lib/queries';
 import { useOnline } from '../lib/use-online';
 import { useTitle } from '../lib/use-title';
 import type { MatchSummary } from '../types/api';
 
-const SECTIONS: { status: MatchSummary['status']; title: string }[] = [
+type State = MatchSummary['status'] | 'paused';
+const SECTIONS: { status: State; title: string }[] = [
   { status: 'live', title: 'Live now' },
+  { status: 'paused', title: 'Paused' },
   { status: 'scheduled', title: 'Upcoming' },
   { status: 'completed', title: 'Finished' },
 ];
@@ -24,6 +26,9 @@ export function MatchesPage() {
   useTitle('Live cricket scores');
   const { data, isPending, isError, refetch, isFetching, dataUpdatedAt } = useMatches();
   const online = useOnline();
+  const canPause = (m: MatchSummary) => m.status === 'live' && !m.is_demo;
+  const running = useServerStatus(15_000, data?.some(canPause) ?? false).data?.simulator;
+  const stateOf = (m: MatchSummary): State => (canPause(m) && running && !running[m.id]?.running ? 'paused' : m.status);
   // No answer from the server: show the list saved on this device, or keep what is already on screen, and say how old it is
   const saved = useMemo(() => (isError && !data ? loadMatchesSnapshot() : null), [isError, data]);
   const matches = data ?? saved?.matches;
@@ -62,7 +67,7 @@ export function MatchesPage() {
 
         {lead &&
           SECTIONS.map(({ status, title }) => {
-            const inSection = matches.filter((m) => m.status === status);
+            const inSection = matches.filter((m) => stateOf(m) === status);
             if (inSection.length === 0) return null;
             const rest = inSection.filter((m) => m !== lead);
             const leads = inSection.includes(lead);
@@ -71,7 +76,7 @@ export function MatchesPage() {
                 <h2 id={`h-${status}`} className={leads ? 'sr-only' : HEADING}>
                   {title}
                 </h2>
-                {leads && <LeadMatch match={lead} />}
+                {leads && <LeadMatch match={lead} paused={status === 'paused'} />}
                 {leads && rest.length > 0 && <h3 className={HEADING}>{status === 'live' ? 'Also live' : `Also ${title.toLowerCase()}`}</h3>}
                 {rest.map((m) => (
                   <MatchRow key={m.id} match={m} />

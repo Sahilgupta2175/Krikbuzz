@@ -1,7 +1,7 @@
 import { env } from '../../config/env.js';
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
-import { getMatchRow } from '../matches/matches.repo.js';
+import { getMatchRow, matchesToResume, setSimRunning } from '../matches/matches.repo.js';
 import { MatchRunner } from './runner.js';
 
 export type SimAction = 'start' | 'stop' | 'step';
@@ -31,6 +31,11 @@ export class SimulatorManager {
     this.runner('demo').start();
   }
 
+  /** After a restart, the matches an admin had started go on until he stops them */
+  async resume(): Promise<void> {
+    for (const id of await matchesToResume(pool, MAX_ADMIN_SIMULATIONS)) this.runner(id).start();
+  }
+
   status() {
     return Object.fromEntries([...this.runners].map(([id, r]) => [id, r.status()]));
   }
@@ -50,6 +55,7 @@ export class SimulatorManager {
     if (action === 'stop') {
       if (match.is_demo) throw new AppError(409, 'DEMO_ALWAYS_LIVE', 'The demo match is always live and cannot be stopped');
       runner.stop();
+      await setSimRunning(pool, matchId, false);
     } else if (completed) {
       throw new AppError(409, 'MATCH_COMPLETED', 'This match has finished');
     } else if (action === 'start') {
@@ -58,6 +64,7 @@ export class SimulatorManager {
         throw new AppError(409, 'TOO_MANY_SIMULATIONS', `At most ${MAX_ADMIN_SIMULATIONS} simulations can run at once`);
       }
       runner.start();
+      if (!match.is_demo) await setSimRunning(pool, matchId, true);
     } else {
       for (let i = 0; i < balls; i++) {
         if (!(await runner.stepOnce())) break;

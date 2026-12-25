@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ball } from '../src/types/api';
 import { FakeSocket, makeBall } from './helpers';
 import { apiError, detail, mockApi, renderAt } from './render';
@@ -15,7 +15,7 @@ const open = async () => act(async () => FakeSocket.last.open());
 const replayComplete = (last: number) => send({ type: 'replay_complete', match_id: 'demo', last_seq: last });
 
 const feed = () => screen.getByRole('log', { name: 'Ball-by-ball feed' });
-const connection = () => screen.getAllByRole('status').find((el) => /Live|Connecting|Reconnecting|Catching|Offline|Can't connect/.test(el.textContent ?? '') && !el.className.includes('sr-only')) as HTMLElement;
+const connection = () => screen.getAllByRole('status').find((el) => /Live|Paused|Connecting|Reconnecting|Catching|Offline|Can't connect/.test(el.textContent ?? '') && !el.className.includes('sr-only')) as HTMLElement;
 const hero = () => screen.getByRole('region', { name: 'Current score' });
 const announcer = () => document.querySelector('[aria-live="polite"][aria-atomic="true"]') as HTMLElement;
 
@@ -247,5 +247,59 @@ describe('AI commentary in the feed', () => {
     await replayComplete(1);
     await send({ type: 'commentary', match_id: 'demo', seq: 77, text: 'Ghost line.', source: 'llm' });
     expect(within(feed()).queryByText('Ghost line.')).toBeNull();
+  });
+});
+
+describe('a match nobody is bowling (KB-20)', () => {
+  const START = new Date('2026-12-23T10:00:00.000Z').getTime(); // when makeBall's balls were bowled
+  const show = async (openedAfterMs: number, over: object = {}) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: START + openedAfterMs });
+    mockApi({
+      '/api/matches/final-2026': () => ({ match: detail({ id: 'final-2026', is_demo: false, ...over }) }),
+      '/api/matches/final-2026/balls': () => ({ balls: [1, 2, 3].map((s) => makeBall(s)) }),
+      '/api/health': () => ({ status: 'ok' }),
+    });
+    renderAt('/match/final-2026');
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    await open();
+    await replayComplete(3);
+  };
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  afterEach(() => vi.useRealTimers());
+
+  it('says "Paused" at once when the last ball is old, and "Live" with the next ball', async () => {
+    await show(60 * 60_000);
+    expect(connection().textContent).toBe('Paused');
+    await send(makeBall(4));
+    expect(connection().textContent).toBe('Live');
+  });
+
+  it('says "Live" while balls come, and "Paused" once they stay away for longer than a restart takes', async () => {
+    await show(1000);
+    expect(connection().textContent).toBe('Live');
+    await send(makeBall(4));
+    await pass(15_000);
+    expect(connection().textContent).toBe('Live');
+    await pass(15_000);
+    expect(connection().textContent).toBe('Paused');
+  });
+
+  it('says it above the other sections too', async () => {
+    await show(60 * 60_000);
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('tab', { name: 'Board' }));
+    expect(connection().textContent).toBe('Paused');
+  });
+
+  it('trusts a ball that just came in more than the clock of the phone', async () => {
+    await show(60 * 60_000); // this phone is an hour fast
+    await send(makeBall(4));
+    await pass(5000);
+    expect(connection().textContent).toBe('Live');
+  });
+
+  it('never calls a finished match paused', async () => {
+    await show(60 * 60_000, { status: 'completed' });
+    expect(within(hero()).getByText('Result')).toBeTruthy();
+    expect(screen.queryByText('Paused')).toBeNull();
   });
 });
