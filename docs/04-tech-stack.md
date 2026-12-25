@@ -18,7 +18,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | Backend | **Node.js 24 LTS + Express 5 + `ws`**, one long-running process | [PDF] |
 | Validation | **zod** (request bodies, env vars, LLM JSON) | [REC] |
 | Database | **PostgreSQL** on **Supabase free**, accessed with **`pg`** + plain SQL migrations | [PDF] Postgres + [REC] |
-| Auth | **bcryptjs** + **jsonwebtoken** (HS256), role middleware | [PDF] |
+| Auth | **bcrypt** + **jsonwebtoken** (HS256), role middleware | [PDF] |
 | LLM | **Groq** (primary) + **Gemini** (fallback) via their **OpenAI-compatible** HTTP APIs using built-in `fetch`, plus templates | [PDF] + [REC] |
 | Realtime scale (G1) | **Redis** pub/sub via `ioredis`, on Render | [PDF] Redis + [REC] host |
 | Logging | **pino** + `pino-http` (JSON logs) | [REC] |
@@ -58,7 +58,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | **zod** | Validate bodies, query params, env, LLM JSON outputs | Joi, ajv | One lib for runtime validation + TS types |
 | **pg** (node-postgres) | DB driver + pool | Prisma, Drizzle, Knex | **Explicit SQL** for the parts judges will ask about (seq allocation, `FOR SHARE` lock, `ON CONFLICT`). Fewest moving parts. No codegen. |
 | SQL migrations (numbered `.sql` + 40-line runner with advisory lock) | Schema versioning | node-pg-migrate, Prisma Migrate | Transparent and dependency-free |
-| **bcryptjs** | Password hashing (cost 12) | `bcrypt` (native), argon2 | [PDF] bcrypt. The pure-JS build avoids native compile issues on hosts. The speed cost is fine at our login volume. |
+| **bcrypt** | Password hashing (cost 12) | `bcryptjs`, argon2 | [PDF] bcrypt. The native package hashes on other threads. The first version used `bcryptjs`, which held up the balls for 5 s when 50 fans signed up at once. Version 6 brings ready-built binaries, so nothing is compiled on the host. |
 | **jsonwebtoken** | JWT sign/verify, algorithm pinned to HS256 | jose | Simple, ubiquitous. `jose` is fine too. |
 | **helmet**, **cors** | Security headers, origin allow-list | manual | Standard, tiny |
 | **express-rate-limit** | IP limits for auth/ask | custom | Well known. The **chat** limiter is custom because its exact semantics are scored and unit-tested. |
@@ -91,7 +91,7 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 | Concern | Choice |
 |---|---|
 | Identity | Email + password (no OAuth in MVP: fewer moving parts, and the contract defines email/password) |
-| Hashing | bcryptjs cost 12 |
+| Hashing | bcrypt cost 12 |
 | Session | Stateless JWT (HS256, 24 h, claims `sub`, `role`, `name`), sent as `Authorization: Bearer` [PDF] |
 | Roles | `fan` (default), `admin` (seed only) [PDF] |
 | Enforcement | `requireUser`, `requireAdmin` middleware on the server. UI hiding is cosmetic. |
