@@ -82,7 +82,7 @@ Steps 1 to 4 are worth doing now. Steps 5 to 7 matter only with a real crowd. Th
 | Failure | What happens today | Evidence | Needed |
 |---|---|---|---|
 | Database drops a connection | **Process exits**, Render restarts it | LOCAL | Error listener (KB-07) |
-| Database freezes for 20 s | Requests hang for the whole freeze, then balls resume; sockets stay open | LOCAL | Timeouts (KB-13) |
+| Database freezes for 20 s | Requests hang for the whole freeze, then balls resume; sockets stay open | LOCAL | Timeouts (KB-13). Fixed on the P1 branch: 503 after 5 to 10 s |
 | Backend crash | Another instance takes over in 7.4 s; one instance waits for Render to restart it | LOCAL | Keep |
 | Fan loses network | Backoff, reconnect, replay | LIVE | Keep |
 | Half-open socket | Screen keeps saying "Live" with no balls | CODE | Client timer (KB-23) |

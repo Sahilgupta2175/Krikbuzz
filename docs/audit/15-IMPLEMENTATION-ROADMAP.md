@@ -9,9 +9,10 @@
 | KB-01, KB-03 | **Waiting for you** |
 | KB-45 (new) | **Waiting for you:** the live service does not follow `render.yaml` |
 | KB-02 | Depends on committing in steps until the deadline |
-| P1 to P4 | Not started |
+| KB-13, KB-14, KB-16, KB-17 | **Fixed on the branch `fix/p1-audit`, not live yet.** Checked only locally |
+| KB-11, KB-12, KB-15, KB-18 to KB-22, and P2 to P4 | Not started |
 
-Measured results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers below refer to commit `f1ac06f`.
+Measured results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes), for P1 [here](11-PERFORMANCE-TESTING.md#after-the-p1-fixes). Line numbers below refer to commit `f1ac06f`.
 
 **Priorities.** P0: can fail the evaluation, corrupt data, or break the core. P1: a missing or incorrect requirement, or a major limit. P2: reliability and performance. P3: polish. P4: future scale.
 
@@ -221,6 +222,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 - **Approach:** 5 s, 10 s and 10 s. A longer limit for migrations.
 - **Size:** small. **Depends on:** KB-07.
 - **Verify:** repeat the freeze test.
+- **Done differently:** 5 s for a query and 10 s to get a connection, measured by the API itself. The database's own statement and idle-transaction limits were left out: they are settings a connection pooler may refuse, and no transaction with several steps is left except migrations, which get 5 minutes for each statement. A query the API gives up on still finishes in the database.
 
 ### KB-14 · Polling fills the pool
 
@@ -233,6 +235,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 - **Approach:** put the pushed list into the query cache. Refetch my points only on that message, after a random delay of up to 2 s, and only if I have an open prediction.
 - **Size:** small. **Depends on:** nothing.
 - **Verify:** network tab during two overs, and the polling test.
+- **Found while fixing:** it was worse than reported here. The simulator waited for the standings query, which stood in the same line as the fans' requests. With 100 fans who all predict, no ball was bowled for 19.5 s. Standings are now read on the simulator's own connection.
 
 ### KB-15 · All visitors may share one address
 
@@ -257,6 +260,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 - **Approach:** keep two wordings per case, using only fields of the ball.
 - **Size:** small. **Depends on:** nothing.
 - **Verify:** a test that checks each template against a list of words that need evidence.
+- **Done as planned.** The prompt for a real model gets the same two rules.
 
 ### KB-17 · The guard checks only numbers
 
@@ -269,6 +273,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 - **Approach:** capitalised names must be in the facts. *Century, fifty, hat-trick, maiden, won, record* need support from them.
 - **Size:** medium. **Depends on:** best done before KB-05.
 - **Verify:** the five false sentences in [09](09-AI-ARCHITECTURE.md) as tests.
+- **Done, and a little more:** a sentence about one player may use only his own numbers. What it still cannot tell is in [09](09-AI-ARCHITECTURE.md).
 
 ### KB-18 · Hashing passwords delays the balls
 
