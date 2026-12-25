@@ -135,13 +135,51 @@ describe('a server that starts takes the match over from the one it replaces (KB
     try {
       await old.query('begin');
       await writeBall(old, id, nextDelivery(state), state, { owner: 'old', expectedSeq: 0, leaseMs: 5_000 });
-      const lastBallMs = takeMatch(pool, id, 'new');
+      const taken = takeMatch(pool, id, 'new');
       await sleep(50); // it waits for the ball
       await old.query('commit');
-      expect(await lastBallMs).toBe(0);
+      // and it gets the match as that ball left it, not as it was when it asked
+      expect(await taken).toMatchObject({ last_ball_ms: 0, last_seq: '1', sim_state: expect.objectContaining({}) });
     } finally {
       old.release();
     }
+  });
+
+  // On the live link the first ball came late: the match and the connection for storing balls were only fetched then
+  it('has everything it needs for the first ball before it takes the match', async () => {
+    const id = await createTestMatch();
+    await stepN(runner(id), 3);
+    const write = vi.spyOn(ballPool, 'query');
+    const other = vi.spyOn(pool, 'query');
+    const next = timed(id);
+    next.start({ takeOver: true });
+    await sleep(350);
+    next.stop();
+    const writes = write.mock.calls.length;
+    const loads = other.mock.calls.filter(([sql]) => /sim_owner/.test(String(sql)));
+    vi.restoreAllMocks();
+    const stored = (await count(id)) - 3;
+    expect(stored).toBeGreaterThan(0);
+    expect(writes).toBe(1 + stored); // the takeover opens the connection, then one statement a ball
+    expect(loads).toEqual([]);
+  });
+
+  it('gives the match back if it is told to stop while it is taking it', async () => {
+    const id = await createTestMatch();
+    const old = await pool.connect();
+    try {
+      await old.query('begin');
+      await old.query('select 1 from matches where id = $1 for update', [id]);
+      const next = timed(id);
+      next.start({ takeOver: true });
+      await sleep(50); // it waits for the row
+      const stopped = next.shutdown();
+      await old.query('commit');
+      await stopped;
+    } finally {
+      old.release();
+    }
+    expect((await pool.query('select sim_owner from matches where id = $1', [id])).rows).toEqual([{ sim_owner: null }]);
   });
 
   it('the old one passes the new balls on to the fans it still has', async () => {
