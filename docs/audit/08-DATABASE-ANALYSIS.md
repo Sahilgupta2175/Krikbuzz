@@ -1,6 +1,6 @@
 # 08 · Database analysis
 
-> **Update, 25 December.** KB-04 and KB-06 to KB-10 are now fixed in the working copy and tested locally. **They are not deployed, so the live link still behaves as described below.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
+> **Update, 25 December.** KB-04 and KB-06 to KB-10 are fixed and live since 07:28 UTC (commit `e6b244e`). **The text below describes the state before that.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
 
 PostgreSQL on Supabase, plain SQL, five migrations. The schema is very good. The connection to it is the weak point.
 
@@ -43,9 +43,9 @@ The replay query adds up running totals over all kept balls and then throws most
 
 ### KB-11 · The database is on another continent
 
-The API runs in Singapore ([render.yaml:7](../../render.yaml#L7)). The connection string points to `eu-central-1`, which is Frankfurt. The project's plan said Singapore. Every query pays for the distance, and each transaction pays several times.
+The API runs in Oregon, whatever [render.yaml:7](../../render.yaml#L7) says (KB-45). The connection string points to `eu-central-1`, which is Frankfurt. The project's plan said Singapore for both. Every query pays for the distance, and each transaction pays several times.
 
-Moving the database to Singapore is the single most effective change available. It needs a new Supabase project, because the region of an existing one cannot be changed. The data is a demo match and test accounts, so starting fresh is acceptable. You would create the project and change one variable on Render.
+Putting both in the **same region** is the single most effective change available. Moving only the database to Singapore, which I recommended first, would gain nothing while the API is in Oregon. Neither can be moved in place: each needs a new project or service. The data is a demo match and test accounts, so starting fresh is acceptable. The two options are in the [roadmap](15-IMPLEMENTATION-ROADMAP.md#kb-11--the-database-is-on-another-continent).
 
 ### KB-09 · Predictions block the ball
 

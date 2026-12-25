@@ -5,8 +5,8 @@ All results are from 25 December 2026.
 ## Setup
 
 - **LIVE:** from a laptop in India to the deployed link, without login.
-- **LOCAL:** the built API, PostgreSQL 16 in Docker, clients on the same laptop. "170 ms database" means a small proxy added 85 ms in each direction, to copy the real distance between Singapore and Frankfurt.
-- **Limits of local tests.** The laptop is faster than the live plan (half a CPU, 512 MB). Clients and server shared one machine. Treat these results as a comparison, not as a promise.
+- **LOCAL:** the built API, PostgreSQL 16 in Docker, clients on the same laptop. "170 ms database" means a small proxy added 85 ms in each direction, to copy the delay measured between the live API and its database (Oregon and Frankfurt).
+- **Limits of local tests.** The laptop is much faster than the live plan (free: a tenth of a CPU, 512 MB). Clients and server shared one machine. Treat these results as a comparison, not as a promise.
 
 ## Automated tests
 
@@ -16,7 +16,7 @@ All results are from 25 December 2026.
 | Typecheck, lint, build | Pass | Pass |
 | Known vulnerabilities | 0 | 0 |
 
-**The failing test (KB-04).** [a11y.test.tsx:59](../../web/test/a11y.test.tsx#L59) looks for a time written as on 22 December. On any other day the page adds the date, so the test fails. With the clock moved to 22 December, it passes. The app is right and the test is wrong. CI will be red on the next push, and Render waits for CI.
+**The failing test (KB-04).** [a11y.test.tsx:59](../../web/test/a11y.test.tsx#L59) looks for a time written as on 22 December. On any other day the page adds the date, so the test fails. With the clock moved to 22 December, it passes. The app is right and the test is wrong. CI will be red on the next push. The live service deploys anyway (KB-45).
 
 ## Live results
 
@@ -87,7 +87,7 @@ No gaps at any size. CPU includes the cost of connecting. In the two largest run
 
 ### After the P0 fixes
 
-LOCAL, 25 December, same laptop, same 170 ms database, about 800 stored balls. **Not measured on the live link**, because the fixes are not deployed.
+LOCAL, 25 December, same laptop, same 170 ms database, about 800 stored balls. Live results follow below.
 
 | Scenario | Before | After | ID |
 |---|---|---|---|
@@ -106,10 +106,30 @@ LOCAL, 25 December, same laptop, same 170 ms database, about 800 stored balls. *
 
 **What is still limited.**
 
-- **A very large burst of predictions can still arrive too late.** 200 predictions need about 10 s through 4 connections to a distant database. In one run all 200 were stored. In the other an over started meanwhile, and 101 were refused with `OVER_LOCKED`. The feed is no longer affected, and no late prediction is accepted. Moving the database next to the API (KB-11) is the remedy.
+- **A very large burst of predictions can still arrive too late.** 200 predictions need about 10 s through 4 connections to a distant database. In one run all 200 were stored. In the other an over started meanwhile, and 101 were refused with `OVER_LOCKED`. The feed is no longer affected, and no late prediction is accepted. Putting the database and the API in one region (KB-11) is the remedy.
 - **The first version of the KB-08 fix had a fault of its own.** Reading from memory made every replay ready in the same instant, and sending them all in one go stopped the process for 3.3 s. Replays now take turns, and a test holds that in place.
 - **Ask without a model is stricter.** A typo or an unusual wording is refused, where it might have been answered before.
 - **The word list is still a list.** It cannot judge context, and there is still no labelled test set.
+
+### On the live link after the deploy
+
+LIVE, 25 December, 07:28 to 07:37 UTC, commit `e6b244e`, from a laptop in India, without login.
+
+| Check | Before | After |
+|---|---|---|
+| 50 joins at once, 20 balls missed: total time, p50 and max | 4,957 and 5,864 ms | **1.5 to 2.3 s and 1.9 to 2.9 s** (6 runs) |
+| of which waiting for the replay once connected, p50 and max | Not measured apart | 0.23 s and 0.27 to 0.66 s (4 runs) |
+| "How many runs did Virat Kohli score?" | The team's score | Refused |
+| Balls across the deploy | | No number missing, none twice. **One pause of 9.8 s** (KB-46) |
+| Migration 006 | | Applied at 07:28:09 |
+| Warnings or errors in the server log, first 6 minutes | | None |
+
+**How to read this.**
+
+- **Most of the remaining time is opening the connection, not the replay.** A single fan needs 1.1 to 1.3 s to connect from India to Oregon. No change in the code can shorten that; a closer region can (KB-11).
+- **A ball bowled while a fan is still connecting arrives late**, up to 2.4 s in these runs. After the replay, every ball arrived within 446 ms.
+- **50 fans asking for the whole history at once is still slow:** 581 balls each, p50 8.2 s, max 15.4 s, and 2 of 50 were not finished after 20 s. That is about 14 MB through one laptop connection to a server with a tenth of a CPU. I did not find out which of the two is the limit.
+- **Not checked live:** predictions, chat, and a database disconnect. The first two need a login, and I do not provoke the third on purpose.
 
 ### Correctness under pressure
 

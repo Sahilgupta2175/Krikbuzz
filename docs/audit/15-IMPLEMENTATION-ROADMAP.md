@@ -1,12 +1,13 @@
 # 15 · Implementation roadmap
 
-**State on 25 December.** The P0 code fixes are done in the working copy, after your approval. They are not committed or deployed.
+**State on 25 December.** The P0 code fixes are live since 07:28 UTC, commit `e6b244e`.
 
 | P0 | State |
 |---|---|
-| KB-04, KB-06, KB-07, KB-08, KB-09, KB-10 | **Fixed and tested locally.** To check on the live link after deployment |
+| KB-04, KB-06, KB-07, KB-08, KB-09, KB-10 | **Fixed and live.** KB-06 and KB-08 are checked on the live link; KB-07, KB-09 and KB-10 only locally |
 | KB-05 | `render.yaml` names the variables. **You** still add the key by hand under Environment, because Render ignores new `sync: false` names on a service that already exists |
 | KB-01, KB-03 | **Waiting for you** |
+| KB-45 (new) | **Waiting for you:** the live service does not follow `render.yaml` |
 | KB-02 | Depends on committing in steps until the deadline |
 | P1 to P4 | Not started |
 
@@ -78,8 +79,8 @@ Each step becomes its own set of real commits, which also helps KB-02.
 - **Affected:** [a11y.test.tsx:59](../../web/test/a11y.test.tsx#L59). The app code, `formatWhen`, is right.
 - **Root cause:** a fixed date and the real clock.
 - **Now / expected:** fails on every day except 22 December 2026 / always passes.
-- **Technical impact:** CI is red, so Render does not deploy.
-- **Business impact:** **no fix can reach the live link.**
+- **Technical impact:** CI is red. I first wrote that Render then does not deploy; the live service does not wait for CI (KB-45).
+- **Business impact:** a red check on the last commit, in front of graders.
 - **Solution:** freeze the clock in that test.
 - **Approach:** set the test's system time to the fixture's date, and restore it afterwards.
 - **Size:** small. **Depends on:** nothing. Do it first.
@@ -159,6 +160,26 @@ Each step becomes its own set of real commits, which also helps KB-02.
 - **Size:** small. **Depends on:** nothing. KB-05 handles the subtle cases.
 - **Verify:** both columns of the table in [09](09-AI-ARCHITECTURE.md#moderation) as tests.
 
+### KB-45 · The live service does not follow `render.yaml`
+
+Found after the P0 deploy, by reading the service's settings in Render.
+
+| Setting | [render.yaml](../../render.yaml) | Live service |
+|---|---|---|
+| Region | Singapore | **Oregon** |
+| Plan | Starter, never sleeps | **Free** |
+| Deploys | After CI passes | **On every commit** |
+| `NODE_ENV` | `production` | `development` (the default) |
+
+- **Affected:** the Render service.
+- **Root cause:** it was most likely created by hand and not from the blueprint, so changes to `render.yaml` have no effect on it.
+- **Technical impact:** [Render's free plan](https://render.com/docs/free) sleeps after 15 minutes without traffic. It also shares 750 hours a month between all free services of the workspace and suspends them all when the hours are used up. One service that never sleeps needs 744 hours in a 31-day month.
+- **Business impact:** the link can go dark in the evaluation weeks, for a reason outside this project.
+- **Solution, smallest:** in the service's settings, change the plan to Starter ($7 a month) and Auto-Deploy to "After CI Checks Pass". Add `NODE_ENV=production` and `TRUST_PROXY=3`.
+- **Solution, complete:** create a new service from the blueprint in Singapore, together with KB-11. The address changes, so `VITE_API_URL` and `VITE_WS_URL` in Vercel and the README have to follow.
+- **Size:** minutes for the smallest, about an hour for the complete one, by you. **Depends on:** nothing.
+- **Verify:** `/api/status` answers at once after 20 quiet minutes.
+
 ---
 
 ## P1
@@ -166,11 +187,13 @@ Each step becomes its own set of real commits, which also helps KB-02.
 ### KB-11 · The database is on another continent
 
 - **Affected:** Supabase project, `DATABASE_URL` on Render.
-- **Root cause:** the project was created in Frankfurt, although the plan said Singapore.
+- **Root cause:** the database was created in Frankfurt and the API in Oregon, although the plan said Singapore for both.
 - **Now / expected:** about 170 ms a query / about 2 ms.
 - **Technical impact:** makes KB-08, KB-09 and KB-14 far worse.
 - **Business impact:** every action feels slow.
-- **Solution:** a new Supabase project in Singapore.
+- **Solution:** both in one region. **Correction:** I first recommended moving only the database to Singapore. With the API in Oregon that would gain nothing.
+- **Option A, quick:** a new Supabase project in the western United States, near the API. Fans in India still need over a second to connect.
+- **Option B, better for fans in India:** a new Supabase project and a new Render service, both in Singapore (see KB-45).
 - **Approach:** you create it and replace the variable. The server builds the schema and accounts when it starts. The demo begins again at ball 1.
 - **Size:** small, by you. **Depends on:** KB-25, because browsers will remember larger ball numbers.
 - **Verify:** match detail about as fast as health.
@@ -214,12 +237,12 @@ Each step becomes its own set of real commits, which also helps KB-02.
 ### KB-15 · All visitors may share one address
 
 - **Affected:** `TRUST_PROXY` on Render, [render.yaml](../../render.yaml).
-- **Root cause:** default 0 behind a proxy. The live value is **unknown**.
-- **Now / expected:** possibly one shared limit / one limit per visitor.
+- **Root cause:** default 0 behind a proxy. **Confirmed:** the live server logs `trustProxy: 0`.
+- **Now / expected:** one shared limit / one limit per visitor.
 - **Technical impact:** 200 connections and 30 signups a minute for the whole world.
 - **Business impact:** real fans see "too many requests".
-- **Solution:** set the right number and write it in the blueprint.
-- **Approach:** follow [docs/15-deploy-guide.md:192](../15-deploy-guide.md).
+- **Solution:** set `TRUST_PROXY=3` and write it in the blueprint. In 6 of 6 logged requests the visitor was the third address from the server.
+- **Approach:** set it in Render, then check it with [docs/15-deploy-guide.md:192](../15-deploy-guide.md).
 - **Size:** minutes, by you. **Depends on:** nothing.
 - **Verify:** the log shows your own address.
 
@@ -321,9 +344,11 @@ Each step becomes its own set of real commits, which also helps KB-02.
 | KB-28 | AI waits add up; only commentary has a budget. [llm-client.ts:96](../../api/src/modules/ai/llm-client.ts#L96) | One time limit per provider | Chat waits up to 3 s / 1.5 s in total | Slow chat; provider limits reached | One time limit for the whole call; count every purpose | Small | KB-05 | Stand-in provider that hangs |
 | KB-29 | Endless prediction history; the leaderboard query can delay a ball. [balls.service.ts:29](../../api/src/modules/matches/balls.service.ts#L29) | No retention; done inside the ball step | All matches mixed / current match | Slower over time; new fans cannot win | Board for the current match; run the query after the ball step; delete old rows | Medium | Your choice of rule | Compare with a manual sum |
 | KB-30 | Saves 150 kB on every ball. `use-snapshot-saver.ts` | Simplest approach | Every 2.4 s / every 10 s and on hide | Stutter on cheap phones | Wait 10 s between saves | Small | None | Offline test still passes |
-| KB-31 | The laptop uses the production database. `api/.env` | One shared file | Changes production / local database | Could reset live passwords | You change your `.env`. I add a guard that refuses a remote database in development | Small | None | `npm run dev` refuses |
+| KB-31 | The laptop uses the production database. `api/.env` | One shared file | Changes production / local database | Could reset live passwords | You change your `.env`. I add a guard that refuses a remote database in development | Small | **KB-45: the live service runs as `development` today, so this guard would stop it** | `npm run dev` refuses |
 | KB-32 | Token, script policy, certificate. [vercel.json:42](../../web/vercel.json#L42), `DATABASE_SSL` | Convenient defaults | Broad / narrow | Second line of defence only | Exact API host in the policy; Supabase certificate | Small | None | Header check, connection test |
 | KB-33 | Balls list stops at 2,000 silently. [matches.routes.ts:38](../../api/src/modules/matches/matches.routes.ts#L38) | Safety limit | Silent / announced | Not reached today: about 600 kept | Add `has_more` | Small | None | Contract test |
+| KB-46 | A deploy pauses the feed. [server.ts:37](../../api/src/server.ts#L37) | The old server does not hand the match over, so the new one waits for the 8.4 s lease. Its log has no "shutting down" line. Perhaps the stop signal does not get through `npm start`; not proven | 9.8 s without a ball at the deploy on 25 December / under 3 s | Breaks "a ball every 3 s" once per deploy | Start with `node dist/server.js` directly, then read the log at the next deploy | Small | None | No gap over 3 s across a deploy |
+| KB-47 | The heartbeat checks Render's proxy, not the fan. See [07](07-REALTIME-ARCHITECTURE.md#kb-47--the-heartbeat-checks-renders-proxy-not-the-fan) | The proxy seems to answer pings | Some dead connections stay counted / dropped | Uses up the shared limit of 200 (KB-15) | Set `TRUST_PROXY` first; then let the browser send a small sign of life | Small | KB-15 | Killed clients disappear within a minute |
 
 ## P3
 
@@ -333,7 +358,7 @@ Each step becomes its own set of real commits, which also helps KB-02.
 | KB-35 | Chat has no older pages and no protection against sending twice | `before` parameter; a key per message | Medium |
 | KB-36 | "won by 1 wickets", [engine.ts:174](../../api/src/modules/simulator/engine.ts#L174) | Singular form | Small |
 | KB-37 | The service worker waits for ever on a slow network | Use the saved page after 3 s | Small |
-| KB-38 | Documents say the database is in Singapore | Correct after KB-11 | Small |
+| KB-38 | Documents say the API and the database are in Singapore | Correct after KB-11 | Small |
 | KB-39 | Chart bars are 17 px wide on phones | Larger touch area | Small |
 
 For all of P3 the business impact is polish, there are no dependencies except where named, and each is verified by a small test or by looking at the page.
@@ -355,4 +380,4 @@ For all of P3 the business impact is polish, there are no dependencies except wh
 1. **KB-19:** allow common passwords? I recommend yes.
 2. **KB-29:** should the leaderboard show only the current match? I recommend yes.
 3. **KB-12:** pay for a second instance and Redis, or show it working locally?
-4. **KB-11:** start again with a new database in Singapore? I recommend yes.
+4. **KB-11 and KB-45:** only change the settings of today's service, or also move API and database to Singapore? I recommend the settings today, and the move only if you have a free hour well before the deadline.

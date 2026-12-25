@@ -1,6 +1,6 @@
 # 02 · Requirement audit
 
-> **Update, 25 December.** KB-04 and KB-06 to KB-10 are now fixed in the working copy and tested locally. **They are not deployed, so the live link still behaves as described below.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
+> **Update, 25 December.** KB-04 and KB-06 to KB-10 are fixed and live since 07:28 UTC (commit `e6b244e`). **The text below describes the state before that.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
 
 Source: `India AI Open Round 2 plan Krikbuzz Live.pdf` in the project root. It is your plan that summarises the official brief. I have not seen the official brief itself, so anything the plan left out is not covered here.
 
@@ -125,7 +125,7 @@ Responsive at 375, 768 and 1280 px with no sideways scroll (LIVE). Loading, empt
 
 | Requirement | Result |
 |---|---|
-| `demo` always available | Yes. Uptime 2.6 days with no restart (LIVE) |
+| `demo` always available | So far. Uptime 2.6 days with no restart (LIVE). **Not guaranteed:** the service is on Render's free plan, which sleeps when idle and has a monthly limit (KB-45) |
 | At least one ball every 3 s | Yes in normal use: median 2,419 ms, max 2,801 ms, 0 of 616 gaps over 3 s (LIVE). **No** during a prediction burst (KB-09) |
 | Loops for ever | Yes. Innings 823 |
 | Survives a restart | Yes. 235 balls across restarts, 0 gaps, 0 duplicates (LOCAL) |

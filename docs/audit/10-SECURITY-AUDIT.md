@@ -1,6 +1,6 @@
 # 10 · Security audit
 
-> **Update, 25 December.** KB-04 and KB-06 to KB-10 are now fixed in the working copy and tested locally. **They are not deployed, so the live link still behaves as described below.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
+> **Update, 25 December.** KB-04 and KB-06 to KB-10 are fixed and live since 07:28 UTC (commit `e6b244e`). **The text below describes the state before that.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
 
 ## Verdict
 
@@ -64,11 +64,11 @@ Hashing one password takes about 270 ms of the only thread (LOCAL). With 50 fans
 
 At 100, my test client lost its connection, so there is no figure. The live plan has a slower processor, so real numbers will be worse. The limit of 30 signups a minute for each address helps against one attacker, but not against many real people.
 
-### KB-15 · The address limit may treat everyone as one person (Medium, unverified)
+### KB-15 · The address limit treats everyone as one person (Medium, confirmed)
 
-`TRUST_PROXY` is 0 by default and is missing from [render.yaml](../../render.yaml). Behind Render's proxy, 0 means every visitor appears to have the proxy's address. Then **all fans together** share 200 connections and 30 signups a minute.
+`TRUST_PROXY` is 0 by default and is missing from [render.yaml](../../render.yaml). Behind Render's proxy, 0 means every visitor appears to have the proxy's address. So **all fans together** share 200 connections and 30 signups a minute.
 
-I could not confirm the live value from outside. The project's own guide explains how to check it: [docs/15-deploy-guide.md:192](../15-deploy-guide.md). My tests stayed below 200 connections, so they neither prove nor disprove it. **Check this before submitting**; it takes two minutes in the Render log.
+**Confirmed on 25 December.** The live server logs `trustProxy: 0` when it starts, and counts connections from different people under one address. In 6 of 6 logged requests the real visitor was the third address from the server, so the right value is **`TRUST_PROXY=3`**. The guide suggests 1 or 2 ([docs/15-deploy-guide.md:192](../15-deploy-guide.md)), which would pick another proxy. Set it in Render under Environment, then follow the guide to check that the log shows your own address.
 
 ### KB-31 · Development uses the production database (Medium)
 

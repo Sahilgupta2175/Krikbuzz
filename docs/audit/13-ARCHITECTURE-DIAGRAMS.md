@@ -8,7 +8,7 @@ Each title says whether the diagram shows what exists **today** or what is **pro
 flowchart LR
   Fan["Fan's browser"] -->|"page files"| Vercel["Vercel (static web app)"]
   Fan -->|"REST and WebSocket"| API
-  subgraph Render["Render, Singapore: one Node.js process"]
+  subgraph Render["Render, Oregon: one Node.js process"]
     API["REST API and WebSocket server"]
     Hub["In-memory hub"]
     Sim["Simulator"]
@@ -30,7 +30,7 @@ One program does all the work. The browser gets its files from Vercel and its da
 flowchart LR
   Fan["Fans"] --> Vercel["Vercel (static web app)"]
   Fan --> LB["Render load balancer"]
-  subgraph SG["Singapore"]
+  subgraph SG["One region, for example Singapore"]
     LB --> A["API instance A<br/>recent balls in memory"]
     LB --> B["API instance B<br/>recent balls in memory"]
     A <-->|"publish and subscribe"| R["Redis"]
@@ -42,7 +42,7 @@ flowchart LR
   B --> LLM
 ```
 
-Three changes: the database is in the same city, each instance remembers recent balls, and Redis carries messages between the two. The code stays one program, simply run twice. One instance bowls, and the database lease decides which.
+Three changes: the API and the database are in the same region, each instance remembers recent balls, and Redis carries messages between the two. The code stays one program, simply run twice. One instance bowls, and the database lease decides which.
 
 ## 3. Entity relationship diagram (today)
 

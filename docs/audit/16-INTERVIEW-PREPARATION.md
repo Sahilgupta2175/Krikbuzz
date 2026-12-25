@@ -88,7 +88,7 @@ The simulator's state is saved with every ball. The new process loads it and con
 | The AI provider | After 3 failures it is skipped for a minute. Sentences written by code take over. Balls are never delayed |
 | A fan's network | Retries after 0.5, 1, 2 and 5 seconds, with some randomness, then replay |
 | A slow phone | Dropped when 1 MB behind. It reconnects and replays |
-| The database, briefly | The process stays up and reconnects. Before the fix of 25 December it exited (KB-07). Say this only once the fix is deployed |
+| The database, briefly | The process stays up and reconnects. Before the fix of 25 December it exited (KB-07). Tested locally, not on the live link |
 | The whole server | Render restarts it, and fans replay |
 
 ## Security questions
