@@ -94,7 +94,7 @@ Subscribing before the stored balls are read closes the window where a ball land
 
 **The stored balls come from memory** ([`recent-balls.ts`](api/src/modules/realtime/recent-balls.ts)). The first fan of a match loads them once; the hub then adds each new ball and each line of commentary. Everybody else, including a crowd that reconnects at the same moment, costs no query. The copy is loaded again after a jump in the numbers, after 5 seconds without a ball (another process may be bowling), and after 250 new balls (the database prunes old innings). It is dropped when the last fan leaves. Replays are sent one fan per turn of the event loop, so a crowd cannot hold up the next ball.
 
-The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead.
+The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead. A connection can also die without the browser being told: at a deploy, Render's network closed it about 11 s late. So when nothing has arrived for 5 s, the page asks over REST for newer balls and reconnects only if there are any. If there are none, the match is paused or over, and it asks again after 10, 20, then every 40 s.
 
 ## 5. Features
 
