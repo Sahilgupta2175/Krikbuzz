@@ -1,0 +1,358 @@
+# 15 · Implementation roadmap
+
+**State on 25 December.** The P0 code fixes are done in the working copy, after your approval. They are not committed or deployed.
+
+| P0 | State |
+|---|---|
+| KB-04, KB-06, KB-07, KB-08, KB-09, KB-10 | **Fixed and tested locally.** To check on the live link after deployment |
+| KB-05 | `render.yaml` names the variables. **You** still add the key by hand under Environment, because Render ignores new `sync: false` names on a service that already exists |
+| KB-01, KB-03 | **Waiting for you** |
+| KB-02 | Depends on committing in steps until the deadline |
+| P1 to P4 | Not started |
+
+Measured results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers below refer to commit `f1ac06f`.
+
+**Priorities.** P0: can fail the evaluation, corrupt data, or break the core. P1: a missing or incorrect requirement, or a major limit. P2: reliability and performance. P3: polish. P4: future scale.
+
+**Size.** Small: one or two files and a test. Medium: several files or a migration. Large: a new part of the system.
+
+**Compatibility.** No fix changes an endpoint name, a response shape or a scoring rule. Database changes only add things.
+
+## Order of work
+
+| Step | Issues | Who |
+|---|---|---|
+| 1 | KB-04, so that anything can deploy | Me |
+| 2 | KB-06, KB-07, KB-08, KB-09, KB-10 | Me |
+| 3 | KB-05 key, KB-01 public repository, KB-03 passwords | **You** |
+| 4 | KB-13 to KB-20 | Me |
+| 5 | KB-11 new database, KB-15 check | You, with my instructions |
+| 6 | KB-22 voice Ask, then KB-12 Redis | Me; you add the Redis service |
+| 7 | KB-21 full check on the live link and a phone | Both |
+| 8 | P2 with the time left | Me |
+
+Each step becomes its own set of real commits, which also helps KB-02.
+
+---
+
+## P0
+
+### KB-01 · The repository is private
+
+- **Affected:** GitHub settings.
+- **Root cause:** it was created as private.
+- **Now / expected:** private / public, as the checklist demands.
+- **Technical impact:** none.
+- **Business impact:** graders cannot open the code.
+- **Solution:** make it public. The full history was scanned and holds no secrets.
+- **Approach:** GitHub, Settings, General, Change visibility. Do it yourself, because it cannot be fully undone once people have copied it.
+- **Size:** minutes. **Depends on:** nothing.
+- **Verify:** open the link in a private window.
+
+### KB-02 · Commits on only two days
+
+- **Affected:** Git history.
+- **Root cause:** the work was done on 21 and 22 December.
+- **Now / expected:** 2 days / commits across the 5 days.
+- **Technical impact:** none.
+- **Business impact:** may look like one bulk upload.
+- **Solution:** real commits on the remaining days. Never change dates.
+- **Approach:** one commit for each fix below.
+- **Size:** none extra. **Depends on:** the other work.
+- **Verify:** `git log --format=%ad --date=short | sort | uniq -c`
+
+### KB-03 · No test logins in the README
+
+- **Affected:** [README.md:95](../../README.md#L95).
+- **Root cause:** a placeholder was never replaced.
+- **Now / expected:** placeholder / two working logins.
+- **Technical impact:** none.
+- **Business impact:** graders cannot test predictions, chat or admin.
+- **Solution:** publish the demo passwords, as the brief asks.
+- **Approach:** choose two passwords you use nowhere else, set them in Render, and put them in the README.
+- **Size:** minutes, by you. **Depends on:** nothing.
+- **Verify:** log in with them from a private window.
+
+### KB-04 · A test that works on one day only
+
+- **Affected:** [a11y.test.tsx:59](../../web/test/a11y.test.tsx#L59). The app code, `formatWhen`, is right.
+- **Root cause:** a fixed date and the real clock.
+- **Now / expected:** fails on every day except 22 December 2026 / always passes.
+- **Technical impact:** CI is red, so Render does not deploy.
+- **Business impact:** **no fix can reach the live link.**
+- **Solution:** freeze the clock in that test.
+- **Approach:** set the test's system time to the fixture's date, and restore it afterwards.
+- **Size:** small. **Depends on:** nothing. Do it first.
+- **Verify:** run the web tests today and with the clock moved.
+
+### KB-05 · No AI in production
+
+- **Affected:** Render environment; [render.yaml](../../render.yaml); limits in [env.ts:37](../../api/src/config/env.ts#L37).
+- **Root cause:** no key was ever set. The blueprint does not mention it.
+- **Now / expected:** templates everywhere / AI lines, AI phrasing, AI moderation.
+- **Technical impact:** the AI code has never met a real model.
+- **Business impact:** most of 18 marks, and part of chat's 10.
+- **Solution:** add a provider, then raise the commentary limit.
+- **Approach:** you create the key and enter it in Render as `LLM_PRIMARY_BASE_URL`, `LLM_PRIMARY_API_KEY` and `LLM_PRIMARY_MODEL`. I add the names to `render.yaml` without values. Set `LLM_COMMENTARY_PER_MIN` to about 30 if the provider allows it.
+- **Size:** minutes by you, small by me. **Depends on:** KB-04 for the blueprint change; ideally KB-06 and KB-17.
+- **Verify:** `commentary_source` is `llm` for new balls. Run the question set against the live link.
+
+### KB-06 · Ask answers about the wrong person or moment
+
+- **Affected:** `answerFromFacts`, [answer-from-facts.ts:108](../../api/src/modules/ai/answer-from-facts.ts#L108).
+- **Root cause:** it looks for topic words and ignores the words it does not know.
+- **Now / expected:** "How many runs did Virat Kohli score?" gives the team's score / a refusal.
+- **Technical impact:** a false answer marked `refused: false`.
+- **Business impact:** this is the exact thing the brief forbids, and an easy question to try.
+- **Solution:** answer without AI only when every meaningful word is understood.
+- **Approach:** a list of allowed words (cricket terms, question words, common Hinglish), plus the teams and players of this match. Any other word leads to a refusal. Handle "after N overs" and "powerplay" as refusals. Make "sixes" and "fours" with a player's name answer for that player.
+- **Size:** small to medium. **Depends on:** nothing.
+- **Verify:** add every row of the table in [09](09-AI-ARCHITECTURE.md#ask-the-match) to the question set, in all three AI modes.
+
+### KB-07 · A dropped database connection stops the server
+
+- **Affected:** [pool.ts:22](../../api/src/db/pool.ts#L22) and line 26.
+- **Root cause:** no `error` listener on either pool.
+- **Now / expected:** process exits with code 1 / a logged warning and a new connection.
+- **Technical impact:** all sockets close, and work in memory is lost.
+- **Business impact:** a visible outage, at a moment nobody chooses.
+- **Solution:** `pool.on('error', ...)` for both pools.
+- **Approach:** log and continue. Do not add a catch-all `uncaughtException` handler, because it would hide real bugs.
+- **Size:** small. **Depends on:** nothing.
+- **Verify:** a test that ends the connections with `pg_terminate_backend` and then expects new balls.
+
+### KB-08 · Joining is slow when many arrive together
+
+- **Affected:** `onConnection` in [ws-server.ts](../../api/src/modules/realtime/ws-server.ts); `ballsSince` in [balls.repo.ts](../../api/src/modules/matches/balls.repo.ts).
+- **Root cause:** two database queries for each join, 4 connections, a distant database.
+- **Now / expected:** 50 joins take up to 5.9 s / well under 1 s.
+- **Technical impact:** late balls, and a queue that slows every other request.
+- **Business impact:** breaks "every ball within 1 s" if a grader connects 50 at once.
+- **Solution:** a ring of recent balls per match, in memory.
+- **Approach:** fill it from the database once, then from the hub. Serve a replay from it when `since` is inside the ring, and from the database otherwise. If numbers do not continue, reload. The existing order (subscribe, replay, flush) stays.
+- **As built:** all stored balls of the match are kept, not only recent ones, because retention limits them to a few hundred. So there is one path and no second one through the database. It also reloads after 5 s without a ball and after 250 new balls. See [recent-balls.ts](../../api/src/modules/realtime/recent-balls.ts).
+- **Size:** medium. **Depends on:** nothing. Later used by KB-12.
+- **Verify:** the join test at 50 and 500, with a slow database and on the live link. All replay tests still pass.
+
+### KB-09 · A crowd of predictions stops the feed
+
+- **Affected:** `createPrediction`, [predictions.service.ts:17](../../api/src/modules/predictions/predictions.service.ts#L17); a new migration.
+- **Root cause:** a shared lock on the match row, held during about four network trips.
+- **Now / expected:** 14.9 s without a ball at 50 predictions / no effect.
+- **Technical impact:** the simulator waits, and 63 of 200 fans are refused as too late.
+- **Business impact:** breaks "at least one ball every 3 s". Fans lose predictions they made in time.
+- **Solution:** a `place_prediction()` function in the database.
+- **Approach:** the same checks in the same order, with the same error codes. The service turns the result into today's responses.
+- **Size:** medium. **Depends on:** nothing.
+- **Verify:** existing prediction tests unchanged, plus the burst test with a slow database: longest gap under 3 s.
+
+### KB-10 · Moderation is wrong in both directions
+
+- **Affected:** [wordlist.ts:28](../../api/src/modules/chat/wordlist.ts#L28) to line 39.
+- **Root cause:** a word made only of symbols matches anything. The threat and link rules are too broad. The list has no plain insults and no Devanagari.
+- **Now / expected:** "SIX !!!" is refused and "you are an idiot" is accepted / the reverse.
+- **Technical impact:** wrong 422 and wrong 201.
+- **Business impact:** the first friendly test message may be refused.
+- **Solution:** correct the rules and extend the list.
+- **Approach:** require a real letter for a symbol match. Let "beat" be a threat only with "I will ... you". Match links only without a space before the ending, and only for real addresses. Add insults aimed at a person, and common Hindi words in both scripts.
+- **As built:** "I will beat you" is a threat, but "I will beat you on the leaderboard" is not, because the app has one. Mobile numbers are blocked too.
+- **Size:** small. **Depends on:** nothing. KB-05 handles the subtle cases.
+- **Verify:** both columns of the table in [09](09-AI-ARCHITECTURE.md#moderation) as tests.
+
+---
+
+## P1
+
+### KB-11 · The database is on another continent
+
+- **Affected:** Supabase project, `DATABASE_URL` on Render.
+- **Root cause:** the project was created in Frankfurt, although the plan said Singapore.
+- **Now / expected:** about 170 ms a query / about 2 ms.
+- **Technical impact:** makes KB-08, KB-09 and KB-14 far worse.
+- **Business impact:** every action feels slow.
+- **Solution:** a new Supabase project in Singapore.
+- **Approach:** you create it and replace the variable. The server builds the schema and accounts when it starts. The demo begins again at ball 1.
+- **Size:** small, by you. **Depends on:** KB-25, because browsers will remember larger ball numbers.
+- **Verify:** match detail about as fast as health.
+
+### KB-12 · Two instances with Redis (G1)
+
+- **Affected:** [hub.ts](../../api/src/modules/realtime/hub.ts), [rate-limiter.ts](../../api/src/modules/chat/rate-limiter.ts), [env.ts](../../api/src/config/env.ts).
+- **Root cause:** not built. The hub was designed for it.
+- **Now / expected:** chat, commentary and standings stay on one server / they reach everyone.
+- **Technical impact:** only one instance can be run properly.
+- **Business impact:** a listed requirement, and a strong answer on scaling.
+- **Solution:** Redis Pub/Sub behind the current `Hub`, and a shared chat limit.
+- **Approach:** if `REDIS_URL` is empty or Redis is down, work exactly as today. Needs one new package, the Redis client.
+- **Size:** medium. **Depends on:** KB-08; a Redis service and a second instance, which cost money.
+- **Verify:** the two-instance test: equal message counts, exactly 5 messages allowed. Then stop Redis, and balls continue.
+
+### KB-13 · No database time limits
+
+- **Affected:** [pool.ts](../../api/src/db/pool.ts).
+- **Root cause:** defaults, which wait for ever.
+- **Now / expected:** requests hang for over 15 s / a clear 503 within a few seconds.
+- **Technical impact:** requests pile up, and one stuck query can hold the simulator.
+- **Business impact:** endless loading instead of a message.
+- **Solution:** limits for connecting, for statements and for idle transactions.
+- **Approach:** 5 s, 10 s and 10 s. A longer limit for migrations.
+- **Size:** small. **Depends on:** KB-07.
+- **Verify:** repeat the freeze test.
+
+### KB-14 · Polling fills the pool
+
+- **Affected:** [queries.ts:56](../../web/src/lib/queries.ts#L56), [use-live-feed.ts](../../web/src/features/live/use-live-feed.ts), `use-scored-notices.ts`.
+- **Root cause:** polling was kept after the live messages were added.
+- **Now / expected:** 3 queries every 5 s for each logged-in fan / one request after each scored over.
+- **Technical impact:** 50 fans fill the pool; at 100, responses take 9.3 s.
+- **Business impact:** the site slows down exactly when it is popular.
+- **Solution:** use the pushed message.
+- **Approach:** put the pushed list into the query cache. Refetch my points only on that message, after a random delay of up to 2 s, and only if I have an open prediction.
+- **Size:** small. **Depends on:** nothing.
+- **Verify:** network tab during two overs, and the polling test.
+
+### KB-15 · All visitors may share one address
+
+- **Affected:** `TRUST_PROXY` on Render, [render.yaml](../../render.yaml).
+- **Root cause:** default 0 behind a proxy. The live value is **unknown**.
+- **Now / expected:** possibly one shared limit / one limit per visitor.
+- **Technical impact:** 200 connections and 30 signups a minute for the whole world.
+- **Business impact:** real fans see "too many requests".
+- **Solution:** set the right number and write it in the blueprint.
+- **Approach:** follow [docs/15-deploy-guide.md:192](../15-deploy-guide.md).
+- **Size:** minutes, by you. **Depends on:** nothing.
+- **Verify:** the log shows your own address.
+
+### KB-16 · Lines that invent details
+
+- **Affected:** [templates.ts:26](../../api/src/modules/ai/templates.ts#L26) to line 44.
+- **Root cause:** variety was preferred over strictness.
+- **Now / expected:** "strays down the leg side" / only recorded facts. A run-out is not credited to the bowler.
+- **Technical impact:** none.
+- **Business impact:** breaks "from the ball data only".
+- **Solution:** rewrite about nine lines.
+- **Approach:** keep two wordings per case, using only fields of the ball.
+- **Size:** small. **Depends on:** nothing.
+- **Verify:** a test that checks each template against a list of words that need evidence.
+
+### KB-17 · The guard checks only numbers
+
+- **Affected:** [number-guard.ts](../../api/src/modules/ai/number-guard.ts), and its use in Ask, commentary and summary.
+- **Root cause:** designed for numbers alone.
+- **Now / expected:** "Virat Kohli is the top scorer with 8" passes / it is refused.
+- **Technical impact:** a real model could state false things.
+- **Business impact:** weakens the main AI safety claim.
+- **Solution:** also check names and claim words.
+- **Approach:** capitalised names must be in the facts. *Century, fifty, hat-trick, maiden, won, record* need support from them.
+- **Size:** medium. **Depends on:** best done before KB-05.
+- **Verify:** the five false sentences in [09](09-AI-ARCHITECTURE.md) as tests.
+
+### KB-18 · Hashing passwords delays the balls
+
+- **Affected:** [auth.service.ts](../../api/src/modules/auth/auth.service.ts), [seed.ts](../../api/src/db/seed.ts).
+- **Root cause:** `bcryptjs` runs on the only thread.
+- **Now / expected:** 50 signups delay balls by up to 5 s / no effect.
+- **Technical impact:** everything waits, even the health check.
+- **Business impact:** the start of a popular match is the worst moment.
+- **Solution:** the native `bcrypt` package, which uses other threads.
+- **Approach:** replace the import. Existing hashes stay valid. If it does not install on Render, run two hashes at a time at most.
+- **Size:** small. **Depends on:** nothing.
+- **Verify:** the signup test: ball p95 under 100 ms.
+
+### KB-19 · Common passwords are refused
+
+- **Affected:** [auth.schemas.ts:15](../../api/src/modules/auth/auth.schemas.ts#L15).
+- **Root cause:** a good security rule that a grader's script may not expect.
+- **Now / expected:** `password123` gives 400 / **your decision.**
+- **Technical impact:** none.
+- **Business impact:** if their script uses such a password, every logged-in test fails.
+- **Solution:** I recommend allowing signup and keeping the length rule, because the risk to marks is larger than the benefit on a demo.
+- **Approach:** remove the check, or keep it and explain it in the README.
+- **Size:** small. **Depends on:** your choice.
+- **Verify:** sign up with `password123`.
+
+### KB-20 · Admin matches freeze and still look live
+
+- **Affected:** [manager.ts](../../api/src/modules/simulator/manager.ts), match status.
+- **Root cause:** only the demo is started again at boot. Status becomes `live` with the first ball and never changes back.
+- **Now / expected:** `final-2026` "live" with one ball for 62 hours / resumed, or shown as paused.
+- **Technical impact:** none.
+- **Business impact:** the second item on the home page looks broken.
+- **Solution:** resume running matches at boot, and show a match without a recent ball as paused.
+- **Approach:** store "should be running" on the match. The page uses the time of the last ball.
+- **Size:** medium. **Depends on:** nothing.
+- **Verify:** start it, restart the server, and see it continue.
+
+### KB-21 · Logged-in flows were never checked on the live link
+
+- **Affected:** tests, live link.
+- **Root cause:** no browser test, and no passwords for me.
+- **Now / expected:** verified locally only / verified where marks are given.
+- **Technical impact:** a wrong setting would go unnoticed.
+- **Business impact:** "count only if they work on your live link".
+- **Solution:** run the live check, and add one browser test.
+- **Approach:** the commands are in [11](11-PERFORMANCE-TESTING.md#what-you-still-need-to-run). The browser test covers signup, prediction, chat and Ask on a local copy.
+- **Size:** medium. **Depends on:** the P0 fixes.
+- **Verify:** 0 skipped checks.
+
+### KB-22 · Two bonus features are missing
+
+- **Affected:** Ask panel; for push, the service worker and a new table.
+- **Root cause:** left for the end.
+- **Now / expected:** one of three / two or three of three.
+- **Technical impact:** none.
+- **Business impact:** up to 20 marks (assuming 10 each).
+- **Solution:** voice Ask first, push only if time remains.
+- **Approach:** the browser's speech recognition fills the question box, and the fan presses send. Hide the button where it is not supported.
+- **Size:** small for voice, large for push. **Depends on:** KB-06.
+- **Verify:** Chrome on Android, on the live link.
+
+---
+
+## P2
+
+| ID | Problem and where | Root cause | Now / expected | Impact, technical and business | Fix and approach | Size | Depends on | Verify |
+|---|---|---|---|---|---|---|---|---|
+| KB-23 | A dead socket looks live. [live-client.ts](../../web/src/lib/live-client.ts) | No timer in the browser | "Live" with no balls / reconnects | Stale score; fans lose trust | No message for 10 s in a running match: close and reconnect | Small | None | Fake-timer test |
+| KB-24 | Client mistakes give 500. [errors.ts:43](../../api/src/lib/errors.ts#L43) | Only two error types are recognised | 500 / 400 or 415 | False alarms; looks careless | Use the error's own 4xx status | Small | None | The two requests from [03](03-CODEBASE-AUDIT.md#error-handling) |
+| KB-25 | `since` ahead of the match gives silence. [replay.ts:34](../../api/src/modules/realtime/replay.ts#L34) | The value is trusted | No balls / balls | Hits every fan after a database reset | If above `last_seq`, start from the oldest kept ball, and tell the browser to clear its list | Small | None | WebSocket test |
+| KB-26 | Lines lost on restart. [commentary.ts:61](../../api/src/modules/ai/commentary.ts#L61), [server.ts:37](../../api/src/server.ts#L37) | Queue in memory | Empty line / filled in | Small gaps in the feed | Finish the queue on shutdown, and fill gaps each minute | Small | None | Restart test: 0 empty |
+| KB-27 | No metrics, alerts or readiness | Not built | Logs only / early warning | Problems are found by users | `/api/ready` with a database check, a few numbers in `/api/status`, a free uptime monitor | Small | KB-13 | Stop the database: ready fails, health passes |
+| KB-28 | AI waits add up; only commentary has a budget. [llm-client.ts:96](../../api/src/modules/ai/llm-client.ts#L96) | One time limit per provider | Chat waits up to 3 s / 1.5 s in total | Slow chat; provider limits reached | One time limit for the whole call; count every purpose | Small | KB-05 | Stand-in provider that hangs |
+| KB-29 | Endless prediction history; the leaderboard query can delay a ball. [balls.service.ts:29](../../api/src/modules/matches/balls.service.ts#L29) | No retention; done inside the ball step | All matches mixed / current match | Slower over time; new fans cannot win | Board for the current match; run the query after the ball step; delete old rows | Medium | Your choice of rule | Compare with a manual sum |
+| KB-30 | Saves 150 kB on every ball. `use-snapshot-saver.ts` | Simplest approach | Every 2.4 s / every 10 s and on hide | Stutter on cheap phones | Wait 10 s between saves | Small | None | Offline test still passes |
+| KB-31 | The laptop uses the production database. `api/.env` | One shared file | Changes production / local database | Could reset live passwords | You change your `.env`. I add a guard that refuses a remote database in development | Small | None | `npm run dev` refuses |
+| KB-32 | Token, script policy, certificate. [vercel.json:42](../../web/vercel.json#L42), `DATABASE_SSL` | Convenient defaults | Broad / narrow | Second line of defence only | Exact API host in the policy; Supabase certificate | Small | None | Header check, connection test |
+| KB-33 | Balls list stops at 2,000 silently. [matches.routes.ts:38](../../api/src/modules/matches/matches.routes.ts#L38) | Safety limit | Silent / announced | Not reached today: about 600 kept | Add `has_more` | Small | None | Contract test |
+
+## P3
+
+| ID | Problem | Fix | Size |
+|---|---|---|---|
+| KB-34 | One JavaScript file for all pages | Load the admin and login pages on demand | Small |
+| KB-35 | Chat has no older pages and no protection against sending twice | `before` parameter; a key per message | Medium |
+| KB-36 | "won by 1 wickets", [engine.ts:174](../../api/src/modules/simulator/engine.ts#L174) | Singular form | Small |
+| KB-37 | The service worker waits for ever on a slow network | Use the saved page after 3 s | Small |
+| KB-38 | Documents say the database is in Singapore | Correct after KB-11 | Small |
+| KB-39 | Chart bars are 17 px wide on phones | Larger touch area | Small |
+
+For all of P3 the business impact is polish, there are no dependencies except where named, and each is verified by a small test or by looking at the page.
+
+## P4 · Only for real scale
+
+| ID | Change | When |
+|---|---|---|
+| KB-40 | Simulator as its own process | More than 3 instances |
+| KB-41 | CDN cache for public reads | More than 10,000 fans |
+| KB-42 | Predictions written in batches, scored after the ball | More than 10,000 predictions an over |
+| KB-43 | Leaderboard in a Redis Sorted Set | Hundreds of thousands of players |
+| KB-44 | Regional clusters or a managed push service | More than 500,000 fans |
+
+**Not recommended at any stage we can foresee:** Kafka, Kubernetes, microservices, sharding, read replicas, a vector database.
+
+## Decisions I need from you
+
+1. **KB-19:** allow common passwords? I recommend yes.
+2. **KB-29:** should the leaderboard show only the current match? I recommend yes.
+3. **KB-12:** pay for a second instance and Redis, or show it working locally?
+4. **KB-11:** start again with a new database in Singapore? I recommend yes.

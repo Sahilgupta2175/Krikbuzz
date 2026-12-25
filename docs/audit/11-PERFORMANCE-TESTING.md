@@ -1,0 +1,153 @@
+# 11 · Performance and testing
+
+All results are from 25 December 2026.
+
+## Setup
+
+- **LIVE:** from a laptop in India to the deployed link, without login.
+- **LOCAL:** the built API, PostgreSQL 16 in Docker, clients on the same laptop. "170 ms database" means a small proxy added 85 ms in each direction, to copy the real distance between Singapore and Frankfurt.
+- **Limits of local tests.** The laptop is faster than the live plan (half a CPU, 512 MB). Clients and server shared one machine. Treat these results as a comparison, not as a promise.
+
+## Automated tests
+
+| Check | API | Web |
+|---|---|---|
+| Tests | 722 of 722 | **383 of 384** |
+| Typecheck, lint, build | Pass | Pass |
+| Known vulnerabilities | 0 | 0 |
+
+**The failing test (KB-04).** [a11y.test.tsx:59](../../web/test/a11y.test.tsx#L59) looks for a time written as on 22 December. On any other day the page adds the date, so the test fails. With the clock moved to 22 December, it passes. The app is right and the test is wrong. CI will be red on the next push, and Render waits for CI.
+
+## Live results
+
+### 50 clients, 120 seconds, with forced reconnects
+
+| Measure | Result | Requirement | |
+|---|---|---|---|
+| p50 | 237 ms | | |
+| p95 | 287 ms | | |
+| p99 | 321 ms | | |
+| Max | 506 ms | 1,000 ms | Pass |
+| Balls missed | 0 | 0 | Pass |
+| Duplicates | 0 | 0 | Pass |
+| Longest wait between balls | 2,799 ms | 3,000 ms | Pass |
+
+The project's script prints FAIL for this run, because it holds itself to a stricter p95 of 250 ms. The brief's 1 second is met.
+
+### Clients joining at the same instant
+
+| Clients | Catch-up p50 | Catch-up max | Balls during catch-up | Balls after |
+|---|---|---|---|---|
+| 10 | 2,501 ms | 2,644 ms | up to 1,878 ms late | max 540 ms |
+| 50 | 4,957 ms | 5,864 ms | **up to 5,632 ms late** | max 431 ms |
+
+My laptop's clock was about 0.7 s ahead of the server. I measured and removed that difference; the remaining error is at most about 0.2 s. Before the correction, every ball looked late, which was false.
+
+### Response times, new connection each time
+
+| Request | Time |
+|---|---|
+| Health | 0.34 to 0.39 s |
+| Match detail | 0.59 to 0.66 s |
+| Leaderboard | 0.62 to 0.77 s |
+| Ask | 1.06 to 1.09 s |
+| 617 balls (308 kB) | 2.05 s |
+| Web page, first byte | 0.34 to 0.83 s |
+
+Health does no database work, so the difference of about 0.3 s is mostly the trip to Frankfurt.
+
+## Local results
+
+### Sending balls to many clients (database next door)
+
+| Clients | Ball p50 | p95 | Max | CPU, one core | Memory |
+|---|---|---|---|---|---|
+| 50 | 4 ms | 17 ms | 17 ms | 1.7% | 73 MB |
+| 500 | 9 ms | 16 ms | 18 ms | 5.9% | 107 MB |
+| 1,000 | 15 ms | 28 ms | 40 ms | 8.8% | 81 MB |
+| 2,500 | 31 ms | 59 ms | 71 ms | 19.5% | 155 MB |
+| 5,000 | 61 ms | 117 ms | 143 ms | 32.0% | 210 MB |
+
+No gaps at any size. CPU includes the cost of connecting. In the two largest runs, 18 clients failed to connect, and I did not find out why.
+
+### Problems reproduced (170 ms database, except where noted)
+
+| Scenario | Result | ID |
+|---|---|---|
+| 50 predictions at once | No ball for **14.9 s** | KB-09 |
+| 200 predictions at once | No ball for **32.6 s**, 63 fans refused as too late | KB-09 |
+| 500 reconnects at once | Catch-up up to 47.0 s; longest ball gap 2.8 s | KB-08 |
+| 50 logged-in fans polling | Response p50 2.2 s | KB-14 |
+| 100 logged-in fans polling | Response p50 9.3 s; a new fan waits 6.6 s to join | KB-14 |
+| 50 signups at once (fast database) | Ball delay up to 5.0 s | KB-18 |
+| Database connections ended | **Process exits, code 1** | KB-07 |
+| Database frozen 20 s | Requests hang over 15 s; balls resume afterwards | KB-13 |
+| Two instances | Chat, commentary and standings do not cross | KB-12 |
+| Bowling instance killed | The other takes over in 7.4 s | Works |
+
+### After the P0 fixes
+
+LOCAL, 25 December, same laptop, same 170 ms database, about 800 stored balls. **Not measured on the live link**, because the fixes are not deployed.
+
+| Scenario | Before | After | ID |
+|---|---|---|---|
+| 50 predictions at once: longest time without a ball | 14.9 s | **2.4 s and 2.7 s** (two runs) | KB-09 |
+| 200 predictions at once: longest time without a ball | 32.6 s | **2.6 s and 2.8 s** (two runs) | KB-09 |
+| 200 predictions at once: all answered after | 54.7 s | 10.2 s and 10.3 s | KB-09 |
+| 50, 200, 500 reconnects at once: last fan caught up after | 5.3 s, 18.9 s, 47.0 s | **0.6 s, 0.7 s, 0.9 s** | KB-08 |
+| 200 fans asking for the whole history (about 800 balls) at once | 28.8 s | 3.9 s, with a health check never slower than 31 ms | KB-08 |
+| Database ends the connections, twice | Process exits, code 1 | Process stays up, no ball missed, longest gap 2.7 s | KB-07 |
+| Database restarted | Process exits, code 1 | Process stays up | KB-07 |
+| 20 identical predictions at once | 1 created, 19 refused | Same | KB-09 |
+| Scored predictions recomputed | 188, 0 wrong | 401, 0 wrong | KB-09 |
+| Fan hopping between two instances 12 times | Not run | One unbroken sequence | KB-08 |
+| API tests | 722 | 879 of 879 | |
+| Web tests | 383 of 384 | 384 of 384 | KB-04 |
+
+**What is still limited.**
+
+- **A very large burst of predictions can still arrive too late.** 200 predictions need about 10 s through 4 connections to a distant database. In one run all 200 were stored. In the other an over started meanwhile, and 101 were refused with `OVER_LOCKED`. The feed is no longer affected, and no late prediction is accepted. Moving the database next to the API (KB-11) is the remedy.
+- **The first version of the KB-08 fix had a fault of its own.** Reading from memory made every replay ready in the same instant, and sending them all in one go stopped the process for 3.3 s. Replays now take turns, and a test holds that in place.
+- **Ask without a model is stricter.** A typo or an unusual wording is refused, where it might have been answered before.
+- **The word list is still a list.** It cannot judge context, and there is still no labelled test set.
+
+### Correctness under pressure
+
+| Check | Result |
+|---|---|
+| 20 identical predictions at once | 1 created, 19 refused |
+| 188 scored predictions recomputed | 0 wrong |
+| 235 balls across restarts | 0 gaps, 0 duplicates |
+
+## Test types: what exists
+
+| Type | Exists? | Next step |
+|---|---|---|
+| Unit, integration, contract | Yes, strong | |
+| WebSocket and replay | Yes | |
+| Load | Script, run by hand | Add a mode where all clients join at once |
+| Concurrency, race | Yes, on a fast database | Repeat with a slow one |
+| Failure recovery | Partly. A lost connection is tested since 25 December | A frozen database (KB-13) |
+| AI grounding | 20 questions, and since 25 December 24 about unknown names, other moments and the wrong side, with a stand-in model | A real model |
+| Moderation | Word list tests | A labelled set in three languages |
+| Accessibility | Automated checks | One pass with a screen reader |
+| End to end in a browser | **No** (KB-21) | One Playwright path |
+| Stress, spike, soak | **No** | The live server's 2.6 days of uptime is the closest thing to a soak test |
+
+## What you still need to run
+
+Logged-in flows on the live link. Set the passwords in your own terminal, then run the project's check from the `api` folder:
+
+```powershell
+$env:SEED_FAN_PASSWORD = Read-Host 'Fan password'
+```
+
+```powershell
+$env:SEED_ADMIN_PASSWORD = Read-Host 'Admin password'
+```
+
+```powershell
+npm run live-check -- --url https://krikbuzz-y2xb.onrender.com
+```
+
+This logs in as both users and tries the fan and admin rules. Then check by hand on a phone: a prediction, a chat message, and the scorecard in airplane mode.
