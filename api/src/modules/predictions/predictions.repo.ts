@@ -39,6 +39,10 @@ export const toPublicPrediction = (r: PredictionRow): PublicPrediction => ({
   created_at: r.created_at.toISOString(),
 });
 
+/** A prediction that arrives as JSON, which has no dates */
+type StoredPrediction = Omit<PredictionRow, 'created_at'> & { created_at: string };
+const fromJson = (p: StoredPrediction) => toPublicPrediction({ ...p, created_at: new Date(p.created_at) });
+
 const COLUMNS = 'id, match_id, innings, over_no, bucket, actual_runs, points, status, created_at';
 
 export type Placed =
@@ -51,15 +55,13 @@ export async function placePrediction(
   db: Db,
   p: { userId: string; matchId: string; innings: number; over: number; bucket: Bucket },
 ): Promise<Placed> {
-  // the row arrives as JSON, which has no dates
-  type Stored = Omit<PredictionRow, 'created_at'> & { created_at: string };
-  const { rows } = await db.query<{ r: Exclude<Placed, { outcome: 'placed' }> | { outcome: 'placed'; prediction: Stored } }>(
+  const { rows } = await db.query<{ r: Exclude<Placed, { outcome: 'placed' }> | { outcome: 'placed'; prediction: StoredPrediction } }>(
     'select place_prediction($1, $2, $3, $4, $5) as r',
     [p.userId, p.matchId, p.innings, p.over, p.bucket],
   );
   const { r } = rows[0] as (typeof rows)[0];
   if (r.outcome !== 'placed') return r;
-  return { outcome: 'placed', prediction: toPublicPrediction({ ...r.prediction, created_at: new Date(r.prediction.created_at) }) };
+  return { outcome: 'placed', prediction: fromJson(r.prediction) };
 }
 
 export type LeaderboardRow = { rank: number; user_id: string; name: string; points: number; predictions: number; exact: number };
@@ -85,14 +87,14 @@ export async function rankOf(db: Db, matchId: string, userId: string): Promise<{
   return rows[0] ? { rank: rows[0].rank, points: rows[0].points } : null;
 }
 
-export async function listMine(db: Db, matchId: string, userId: string): Promise<{ rows: PredictionRow[]; totalPoints: number }> {
-  const { rows } = await db.query<PredictionRow>(
-    `select ${COLUMNS} from predictions where match_id = $1 and user_id = $2 order by created_at desc, id desc limit 50`,
+/** The fan's last 50 predictions and all their points, in one round trip. null if there is no such match. */
+export async function listMine(db: Db, matchId: string, userId: string): Promise<{ predictions: PublicPrediction[]; total_points: number } | null> {
+  const { rows } = await db.query<{ predictions: StoredPrediction[]; total_points: number }>(
+    `select (select coalesce(json_agg(p order by p.created_at desc, p.id desc), '[]')
+               from (select ${COLUMNS} from predictions where match_id = m.id and user_id = $2 order by created_at desc, id desc limit 50) p) as predictions,
+            (select coalesce(sum(points), 0)::int from predictions where match_id = m.id and user_id = $2 and status = 'scored') as total_points
+       from matches m where m.id = $1`,
     [matchId, userId],
   );
-  const total = await db.query<{ total: number }>(
-    `select coalesce(sum(points), 0)::int as total from predictions where match_id = $1 and user_id = $2 and status = 'scored'`,
-    [matchId, userId],
-  );
-  return { rows, totalPoints: total.rows[0]?.total ?? 0 };
+  return rows[0] ? { predictions: rows[0].predictions.map(fromJson), total_points: rows[0].total_points } : null;
 }

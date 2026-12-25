@@ -1,4 +1,4 @@
-import { ballPool, pool } from '../../db/pool.js';
+import { ballPool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { env } from '../../config/env.js';
 import { commentary } from '../ai/commentary.js';
@@ -24,9 +24,10 @@ export async function recordDelivery(matchId: string, step: Step, before: SimSta
   }
 
   // Push the new standings. The ball is already committed and published, so a failure here must not fail it.
+  // On the balls' own connection: `pool` is full of fans asking for their result, and the next ball waits for this.
   if (message.settled && message.settled.scored > 0) {
     try {
-      const top = await leaderboard(pool, matchId, 10);
+      const top = await leaderboard(ballPool, matchId, 20);
       hub.publish(matchId, {
         type: 'leaderboard', match_id: matchId, innings: step.delivery.innings, over: step.delivery.over_no,
         actual_runs: message.settled.actualRuns, leaderboard: top,

@@ -4,6 +4,7 @@ import { ballsSince } from '../../src/modules/matches/balls.repo.js';
 import { hub } from '../../src/modules/realtime/hub.js';
 import { MatchRunner } from '../../src/modules/simulator/runner.js';
 import { cleanupTestMatches, createTestMatch, sleep } from '../helpers/matches.js';
+import { cleanupTestUsers, createTestUser } from '../helpers/users.js';
 
 // Two MatchRunners stand for two processes on one database, as during a Render deploy.
 const runner = (id: string, leaseMs?: number) => new MatchRunner(id, { minMs: 5, maxMs: 10, seed: () => 4242, leaseMs });
@@ -25,6 +26,7 @@ const published = (id: string) => {
 
 afterAll(async () => {
   await cleanupTestMatches();
+  await cleanupTestUsers();
   await pool.end();
 });
 beforeAll(cleanupTestMatches);
@@ -121,6 +123,26 @@ describe('a ball costs one database round trip', () => {
       expect(stored).toBe(true);
     } finally {
       busy.forEach((c) => c.release());
+    }
+  });
+
+  // At the end of an over every fan asks for the result at once. The standings must not queue behind them.
+  it('scores an over and sends the standings while every other connection is busy', async () => {
+    const id = await createTestMatch();
+    const r = runner(id);
+    await r.stepOnce();
+    const user = await createTestUser();
+    await pool.query(`insert into predictions (user_id, match_id, innings, over_no, bucket) values ($1, $2, 1, 1, '6-10')`, [user.id, id]);
+    const boards: { over: number; leaderboard: { user_id: string }[] }[] = [];
+    const unsubscribe = hub.subscribe(id, (msg) => void ((msg as { type: string }).type === 'leaderboard' && boards.push(msg as (typeof boards)[number])));
+    const busy = await Promise.all(Array.from({ length: pool.options.max }, () => pool.connect()));
+    try {
+      const played = await Promise.race([stepN(r, 24).then(() => true), sleep(2_000).then(() => false)]);
+      expect(played).toBe(true);
+      expect(boards.map((b) => [b.over, b.leaderboard[0]?.user_id])).toEqual([[1, user.id]]);
+    } finally {
+      busy.forEach((c) => c.release());
+      unsubscribe();
     }
   });
 
