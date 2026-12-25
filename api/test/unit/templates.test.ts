@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ballFacts } from '../../src/modules/ai/commentary.js';
-import { allowedNumbers, passesNumberGuard } from '../../src/modules/ai/number-guard.js';
+import { passesGuard } from '../../src/modules/ai/number-guard.js';
 import { templateCommentary, type CommentaryBall } from '../../src/modules/ai/templates.js';
 
 const ball = (o: Partial<CommentaryBall> = {}): CommentaryBall => ({
@@ -56,18 +56,19 @@ describe('template commentary', () => {
     expect(lines.every((l) => l.includes('A. Rao') && l.includes('run out') && l.includes('143/4'))).toBe(true);
   });
 
-  it('contains no number that is not in the ball: every template passes the number guard', () => {
+  it('states nothing that is not in the ball: every template passes the guard', () => {
     for (let seq = 0; seq < 4; seq++) {
       for (const runs_bat of [0, 1, 2, 3, 4, 6]) {
         for (const extra of [null, 'wide', 'noball', 'bye', 'legbye'] as const) {
           const b = ball({ seq, runs_bat: extra === 'wide' || extra === 'bye' || extra === 'legbye' ? 0 : runs_bat, extra_type: extra, extras: extra ? 1 : 0, legal: extra === null || extra === 'bye' || extra === 'legbye' });
           const text = templateCommentary(b);
-          const allowed = allowedNumbers(JSON.stringify(ballFacts(b)));
-          expect(passesNumberGuard(text, allowed), text).toBe(true);
+          expect(passesGuard(text, ballFacts(b)), text).toBe(true);
         }
       }
-      const out = ball({ seq, wicket: true, dismissal: 'run out' });
-      expect(passesNumberGuard(templateCommentary(out), allowedNumbers(JSON.stringify(ballFacts(out)))), 'wicket').toBe(true);
+      for (const dismissal of ['bowled', 'caught', 'lbw', 'run out', 'stumped']) {
+        const out = ball({ seq, wicket: true, dismissal });
+        expect(passesGuard(templateCommentary(out), ballFacts(out)), dismissal).toBe(true);
+      }
     }
   });
 });
