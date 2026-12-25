@@ -18,7 +18,8 @@ const SYSTEM = `You are a lively cricket commentator. Write ONE line (max 25 wor
 Rules:
 - Use ONLY the facts in the JSON. Do not add statistics, records, history, or predictions.
 - Every number you write must appear in the JSON, written as digits.
-- Mention only the players named in the JSON.
+- Mention only the players named in the JSON. A run out is not the bowler's wicket.
+- Do not describe the shot, the line or length, the fielding or the crowd: the JSON does not hold them.
 - No emojis, hashtags, or quotation marks. Plain text only.`;
 
 const CONCURRENCY = 2;

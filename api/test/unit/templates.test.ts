@@ -10,8 +10,8 @@ const ball = (o: Partial<CommentaryBall> = {}): CommentaryBall => ({
 
 describe('template commentary', () => {
   it.each([
-    ['a dot', {}, /no run|defends/],
-    ['a single', { runs_bat: 1 }, /for 1|take 1/],
+    ['a dot', {}, /no run|Dot ball/],
+    ['a single', { runs_bat: 1 }, /takes 1|1 run\b/],
     ['three', { runs_bat: 3 }, /3/],
     ['a four', { runs_bat: 4 }, /FOUR|4 runs/],
     ['a six', { runs_bat: 6 }, /SIX|6/],
@@ -33,6 +33,27 @@ describe('template commentary', () => {
   it('is the same for the same ball and varies between balls (seq picks the wording)', () => {
     expect(templateCommentary(ball({ seq: 4 }))).toBe(templateCommentary(ball({ seq: 4 })));
     expect(new Set([0, 1].map((seq) => templateCommentary(ball({ seq, runs_bat: 1 })))).size).toBe(2);
+  });
+
+  const everyKind = [
+    ...[0, 1, 2, 3, 4, 6].map((runs_bat) => ({ runs_bat })),
+    ...[1, 5].map((extras) => ({ extra_type: 'wide' as const, extras, legal: false })),
+    ...[0, 1, 4].map((runs_bat) => ({ extra_type: 'noball' as const, extras: 1, runs_bat, legal: false })),
+    ...(['bye', 'legbye'] as const).flatMap((extra_type) => [1, 2, 4].map((extras) => ({ extra_type, extras }))),
+    ...['bowled', 'caught', 'lbw', 'stumped', 'run out', null].map((dismissal) => ({ wicket: true, dismissal })),
+  ].flatMap((o) => [0, 1].map((seq) => templateCommentary(ball({ seq, ...o }))));
+
+  // The brief allows a line "from the ball data only". The data holds who, how many runs and how a batter was out,
+  // but not the shot, where the ball pitched or went, or how it looked.
+  it('says nothing the ball data does not hold', () => {
+    const invented = /leg side|off side|\bgap|stands|\bpads|defend|\btight|works? it|push|free|scamper|launch|huge|crack|sends|straight|cover|crowd/i;
+    expect(everyKind.filter((line) => invented.test(line))).toEqual([]);
+  });
+
+  it('does not give the bowler a run out', () => {
+    const lines = [0, 1].map((seq) => templateCommentary(ball({ seq, wicket: true, dismissal: 'run out' })));
+    expect(lines.filter((l) => l.includes('K. Mehta'))).toEqual([]);
+    expect(lines.every((l) => l.includes('A. Rao') && l.includes('run out') && l.includes('143/4'))).toBe(true);
   });
 
   it('contains no number that is not in the ball: every template passes the number guard', () => {
