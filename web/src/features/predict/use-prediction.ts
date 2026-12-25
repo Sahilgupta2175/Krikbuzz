@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ApiError, apiPost } from '../../lib/api';
 import { bucketOf } from '../../lib/buckets';
-import { nextOpenOver } from '../../lib/predict';
+import { ballsBefore, nextOpenOver } from '../../lib/predict';
 import { useMyPredictions } from '../../lib/queries';
 import { loginUrl } from '../../lib/redirect';
+import { plural } from '../../lib/words';
 import { useAuth } from '../../stores/auth';
 import { useLiveMatch } from '../../stores/live-match';
 import type { Bucket, MatchDetail, Prediction } from '../../types/api';
@@ -48,8 +49,8 @@ export function usePrediction(match: MatchDetail, current: Current) {
   const target = nextOpenOver(last, match);
   const existing = mine?.predictions.find((p) => p.innings === target.innings && p.over === target.over);
   const sameInnings = target.innings === current.innings;
-  /** Balls until the over closes. 0: it closes with the next ball. null: it opens with the next innings. */
-  const ballsLeft = last && sameInnings ? (6 - (last.score.legal_balls % 6)) % 6 : null;
+  const ballsLeft = ballsBefore(last, match);
+  const closes = ballsLeft === null ? 'The match has not started' : ballsLeft === 0 ? 'Closes with the next ball' : `Closes in ${plural(ballsLeft, 'ball')}`;
 
   const { mutate, isPending } = useMutation({
     mutationFn: ({ keepalive, ...pick }: Pick & { keepalive?: boolean }) => apiPost<{ prediction: Prediction }>(`/api/matches/${encodeURIComponent(match.id)}/predictions`, pick, keepalive),
@@ -73,7 +74,7 @@ export function usePrediction(match: MatchDetail, current: Current) {
   );
 
   // The three seconds, cut short when the over is about to close
-  const closing = ballsLeft !== null && ballsLeft <= 0;
+  const closing = ballsLeft === 0;
   useEffect(() => {
     if (!held) return;
     const timer = setTimeout(send, closing ? 0 : HOLD_MS);
@@ -105,7 +106,7 @@ export function usePrediction(match: MatchDetail, current: Current) {
   const done = sameInnings ? current.overs.filter((o) => o.complete) : [];
   return {
     over: target.over,
-    ballsLeft,
+    closes: last && !sameInnings ? `Next innings. ${closes}` : closes,
     /** The finished overs of this innings, to choose with. Recorded overs only: no forecast. */
     seen: done.length,
     countOf: (b: Bucket) => done.filter((o) => bucketOf(o.runs) === b).length,

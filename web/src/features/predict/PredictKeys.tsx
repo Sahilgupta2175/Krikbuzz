@@ -5,8 +5,6 @@ import { plural } from '../../lib/words';
 import type { Bucket } from '../../types/api';
 import type { NextOver } from './use-prediction';
 
-export const closesIn = (n: number | null) => (n === null ? 'Opens the next innings' : n === 0 ? 'Closes with the next ball' : `Closes in ${plural(n, 'ball')}`);
-
 /** `small`: the short version on Live and beside the other destinations */
 export function PredictKeys({ next, small = false }: { next: NextOver; small?: boolean }) {
   const { over, locked, held, saving, seen, countOf, choose, undo, problem, guest } = next;

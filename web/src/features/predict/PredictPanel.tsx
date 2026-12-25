@@ -6,7 +6,7 @@ import { useAuth } from '../../stores/auth';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
 import type { Current } from '../live/use-current';
-import { closesIn, PredictKeys } from './PredictKeys';
+import { PredictKeys } from './PredictKeys';
 import { Results } from './Results';
 import { usePrediction } from './use-prediction';
 
@@ -30,7 +30,7 @@ export function PredictPanel({ match, current }: { match: MatchDetail; current: 
         <h2 id="predict-title" className="h1">
           How many runs in over {next.over + 1}?
         </h2>
-        <p className="soft num mt-1 mb-5">{closesIn(next.ballsLeft)}. 10 points if you are right, 3 if you are one range off.</p>
+        <p className="soft num mt-1 mb-5">{next.closes}. 10 points if you are right, 3 if you are one range off.</p>
         <PredictKeys next={next} />
         <button type="button" className="text mt-1" onClick={() => setRules(true)}>
           How points work

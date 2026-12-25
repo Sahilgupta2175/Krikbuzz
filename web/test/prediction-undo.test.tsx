@@ -74,6 +74,52 @@ describe('three seconds to take a prediction back', () => {
     expect(sent).toEqual([PICK]);
   });
 
+  // The next innings starts with the next ball, 2 to 2.8 s later. Three seconds of waiting would lose the prediction.
+  it.each([
+    ['the last over', { over: 19, ball_in_over: 6 }, { legal_balls: 120, overs: '20.0' }],
+    ['all out', { over: 15, ball_in_over: 3, wicket: true }, { legal_balls: 93, overs: '15.3', wickets: 10 }],
+  ])('after the last ball of an innings (%s) it is sent at once, for the next innings', async (_how, ball, score) => {
+    await open(2);
+    const last = makeBall(3);
+    await send({ ...last, ...ball, score: { ...last.score, ...score } });
+    expect(screen.getByText(/^Next innings\. Closes with the next ball\./)).toBeTruthy();
+    await press('6–10');
+    await wait(0);
+    expect(sent).toEqual([{ bucket: '6-10', innings: 2, over: 0 }]);
+  });
+
+  it('a choice for the next innings is sent when this one ends', async () => {
+    await open(2);
+    const last = makeBall(3);
+    await send({ ...last, over: 19, ball_in_over: 4, score: { ...last.score, legal_balls: 118, overs: '19.4' } });
+    await press('6–10');
+    await wait(100);
+    expect(sent).toEqual([]);
+    await send({ ...makeBall(4), over: 19, ball_in_over: 5, wicket: true, score: { ...last.score, legal_balls: 119, overs: '19.5', wickets: 10 } });
+    await wait(10);
+    expect(sent).toEqual([{ bucket: '6-10', innings: 2, over: 0 }]);
+  });
+
+  it('a wide as the first ball of an over leaves six balls, so there is time to undo', async () => {
+    await open(6);
+    await send(makeBall(7, { over: 1, ball_in_over: 1, legal: false, extras: 1, extra_type: 'wide', score: makeBall(6).score }));
+    expect(screen.getByText(/^Closes in 6 balls\./)).toBeTruthy();
+    await press('6–10');
+    await wait(1000);
+    expect(sent).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
+  it('the short card on Live offers nothing until the balls are here: only they say which over is next', async () => {
+    renderAt('/match/demo');
+    await wait(500);
+    expect(await screen.findByRole('group', { name: 'Loading the next over' })).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    await goLive(2);
+    expect(screen.getByRole('heading', { name: 'How many runs in over 2?' })).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  });
+
   it('the last ball of the over ends the wait', async () => {
     await open(4);
     await press('6–10');
