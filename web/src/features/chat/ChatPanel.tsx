@@ -124,6 +124,18 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
     const el = listRef.current;
     if (el && !away) el.scrollTop = el.scrollHeight;
   }, [messages, away]);
+  // Its size also changes without a new message: a keyboard opens, a wicket is put in between
+  const empty = messages.length === 0;
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || away || empty || typeof ResizeObserver === 'undefined') return;
+    const sized = new ResizeObserver(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    sized.observe(el);
+    if (el.firstElementChild) sized.observe(el.firstElementChild);
+    return () => sized.disconnect();
+  }, [away, empty]);
   // Their own message always scrolls down, once: after it they can scroll up again
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -159,7 +171,7 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
   return (
     <section aria-label="Fan chat" className="talk main">
       <h2 className="sr-only">Fan chat</h2>
-      <div ref={listRef} onScroll={onScroll} role="log" aria-live="off" aria-label="Chat messages" tabIndex={0} className="min-h-0 flex-1 basis-0 overflow-y-auto">
+      <div ref={listRef} onScroll={onScroll} role="log" aria-live="off" aria-label="Chat messages" tabIndex={0} className="-mx-(--g) min-h-0 flex-1 basis-0 overflow-y-auto px-(--g)">
         {messages.length > 0 ? (
           <ol className="chatlist">
             {withMatch(messages, balls, match.overs_per_innings).map((l) =>
