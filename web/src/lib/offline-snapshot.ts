@@ -68,3 +68,18 @@ export function loadMatchesSnapshot(): MatchesSnapshot | null {
   if (!isObj(v) || !isNum(v.saved_at) || !Array.isArray(v.matches) || !v.matches.every(isSummary)) return null;
   return { saved_at: v.saved_at, matches: v.matches };
 }
+
+/** The match this device saved last: what `/me` is about */
+export function loadLastMatchId(): string | null {
+  let last: { id: string; at: number } | null = null;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(matchKey(''))) continue;
+      const saved = read(key);
+      if (isObj(saved) && isNum(saved.saved_at) && saved.saved_at > (last?.at ?? 0)) last = { id: key.slice(matchKey('').length), at: saved.saved_at };
+    }
+  } catch {
+    return null; // storage blocked
+  }
+  return last?.id ?? null;
+}

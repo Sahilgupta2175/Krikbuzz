@@ -24,7 +24,7 @@ describe('accessibility (M7)', () => {
   it('the matches page has no axe violations', async () => {
     mockApi({ '/api/matches': () => ({ matches: [summary(), summary({ id: 'x', status: 'scheduled', score: null })] }) });
     const { container } = renderAt('/');
-    await screen.findAllByRole('link', { name: /Open match/ });
+    await screen.findAllByRole('link', { name: /Open the match/ });
     expect(await violationsIn(container)).toEqual([]);
   });
 
@@ -138,7 +138,7 @@ describe('accessibility (M7)', () => {
     for (const [label, value] of [['Email', 'a@b.co'], ['Password', 'a-long-passphrase'], ...(path === '/signup' ? [['Name', 'Priya']] : [])] as const) {
       await userEvent.type(screen.getByLabelText(label, { selector: 'input' }), value);
     }
-    await userEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Sign up' }));
+    await userEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Create account' }));
     await screen.findByRole('alert');
     expect(await violationsIn(container)).toEqual([]);
   });

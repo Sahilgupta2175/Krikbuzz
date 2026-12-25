@@ -4,6 +4,7 @@ import { Banner, RetryButton } from '../components/Banner';
 import { EmptyState } from '../components/EmptyState';
 import { Page } from '../components/Page';
 import { Skeleton } from '../components/Skeleton';
+import { TopBar } from '../components/TopBar';
 import { LiveView } from '../features/live/LiveView';
 import { OfflineScorecard } from '../features/live/OfflineScorecard';
 import { ApiError } from '../lib/api';
@@ -26,26 +27,29 @@ export function MatchCentrePage() {
   // Same shape as the loaded page, so nothing jumps when the score arrives
   if (isPending) {
     return (
-      <Page docked>
-        <main id="main" tabIndex={-1} aria-busy="true" aria-label="Loading the match">
-          <div className="h-14 border-b border-rule max-tab:hidden" />
-          <Skeleton className="mt-7 mb-4 h-44 w-3/5 tab:mb-7 tab:h-60 tab:w-1/2" />
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="mt-24 h-32 w-full" />
+      <div className="match">
+        <TopBar />
+        <main id="main" tabIndex={-1} aria-busy="true" aria-label="Loading the match" className="page outline-none">
+          <section className="panel live">
+            <Skeleton lines={4} label="Loading the score" className="min-h-[254px]" />
+          </section>
+          <div className="card mt-3">
+            <Skeleton lines={3} label="Loading this over" />
+          </div>
         </main>
-      </Page>
+      </div>
     );
   }
 
   return (
     <Page>
-      <main id="main" tabIndex={-1} className="py-8 outline-none">
+      <div className="pt-6">
         {gone ? (
           <EmptyState
             title="Match not found"
             hint="It may have been removed, or the link is wrong."
             action={
-              <Link to="/" className="btn">
+              <Link to="/" className="btn solid">
                 All matches
               </Link>
             }
@@ -55,7 +59,7 @@ export function MatchCentrePage() {
             {online ? "We couldn't load this match." : "You're offline, and this match isn't saved on this device yet. Open it once while online and it will be here next time."}
           </Banner>
         )}
-      </main>
+      </div>
     </Page>
   );
 }

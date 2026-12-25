@@ -215,14 +215,15 @@ describe('the matches page', () => {
     mockApi({ '/api/matches': noNetwork });
     renderAt('/');
     expect(await screen.findByText(`You're offline. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
-    expect(screen.getAllByRole('link', { name: /Open match/ })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Open the match: Mumbai Monsoons v Delhi Dynamos' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Pune v Goa/ })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('saves the list each time it loads', async () => {
     mockApi({ '/api/matches': () => ({ matches: [summary()] }) });
     renderAt('/');
-    await screen.findByRole('link', { name: /Open match/ });
+    await screen.findByRole('link', { name: /Open the match/ });
     expect(loadMatchesSnapshot()?.matches).toEqual([summary()]);
   });
 
