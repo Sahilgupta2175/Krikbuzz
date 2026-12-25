@@ -2,7 +2,7 @@
 import { mount, still } from './ball-scene.js';
 
 const resting = new Map(); // id: { canvas, look }
-const scenes = new Map(); // id: the big ball of the landing page
+const scenes = new Map(); // id: { scene, seen }, the big ball of the landing page
 const next = new Map(); // id: what to draw at the next frame
 let planned = false;
 const frame = self.requestAnimationFrame?.bind(self) ?? ((f) => setTimeout(f, 16));
@@ -46,15 +46,24 @@ const commands = {
     }),
   mount({ id, canvas, dpr }) {
     try {
-      scenes.set(id, mount(canvas, dpr));
-      postMessage({ is: 'drawn', id });
+      scenes.set(id, { scene: mount(canvas, dpr), seen: false });
+      postMessage({ is: 'mounted', id });
     } catch {
       postMessage({ is: 'lost' });
     }
   },
-  scene: ({ id, call, value }) => (call === 'draw' ? plan(id, () => scenes.get(id)?.draw(value)) : scenes.get(id)?.[call](...value)),
+  scene({ id, call, value }) {
+    const big = scenes.get(id);
+    if (!big) return;
+    if (call !== 'draw') return big.scene[call](...value);
+    plan(id, () => {
+      big.scene.draw(value);
+      if (!big.seen) postMessage({ is: 'drawn', id }); // from now on it may replace the picture
+      big.seen = true;
+    });
+  },
   gone({ id }) {
-    scenes.get(id)?.dispose();
+    scenes.get(id)?.scene.dispose();
     for (const all of [scenes, resting, next]) all.delete(id);
   },
 };
