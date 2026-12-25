@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import type { Pool } from 'pg';
 import { upsertSeedUser } from '../modules/auth/users.repo.js';
 

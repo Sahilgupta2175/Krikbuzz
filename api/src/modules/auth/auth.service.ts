@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { env } from '../../config/env.js';
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';

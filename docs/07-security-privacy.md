@@ -34,7 +34,7 @@ Tags: **[PDF]** · **[REC]** · **[ASM]**. Scored items: "Secure auth, roles on 
 ### 2.1 Authentication [PDF + REC]
 | Control | Value |
 |---|---|
-| Password hashing | `bcryptjs`, cost **12**. Passwords > 72 bytes rejected (bcrypt truncation). |
+| Password hashing | `bcrypt` (native), cost **12**. Passwords > 72 bytes rejected (bcrypt truncation). |
 | Password policy | 8–72 chars. Block the 100 most common passwords (small list). |
 | Email | Lower-cased and trimmed. Unique in DB. |
 | Token | JWT HS256, `exp` 24 h, `iat`, claims `sub`, `role`, `name`. `JWT_SECRET` ≥ 32 random bytes from env. App refuses to boot if missing or short. |
