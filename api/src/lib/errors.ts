@@ -22,6 +22,12 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 
 type HttpishError = { status?: number; type?: string };
 
+// The database cannot be reached, went away, or did not answer in time (db/pool.ts). pg gives its own errors no code,
+// only a message; the rest carry an SQLSTATE or a network code.
+const DB_DOWN_MESSAGE = /^(Query read timeout|timeout exceeded when trying to connect|timeout expired|Connection terminated)/;
+const DB_DOWN_CODE = /^(08...|57P0.|53300|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)$/;
+const isDbDown = (err: unknown) => err instanceof Error && (DB_DOWN_MESSAGE.test(err.message) || DB_DOWN_CODE.test((err as { code?: string }).code ?? ''));
+
 export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
   if (err instanceof AppError) {
     if (err.headers) res.set(err.headers);
@@ -40,8 +46,14 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
     return;
   }
 
-  // Unknown failure: log the real error with the request id, return nothing sensitive.
   const log = req.log ?? logger;
+  if (isDbDown(err)) {
+    log.error({ err }, 'database unavailable');
+    res.status(503).json({ error: { code: 'UNAVAILABLE', message: 'The server is busy. Try again in a moment.' } });
+    return;
+  }
+
+  // Unknown failure: log the real error with the request id, return nothing sensitive.
   log.error({ err, status }, 'unhandled error');
   res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
 };

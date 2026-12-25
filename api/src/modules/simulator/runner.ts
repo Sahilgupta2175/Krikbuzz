@@ -95,7 +95,8 @@ export class MatchRunner {
       if (!this.cursor && !(await this.takeOver())) return null;
       const { state: before, seq } = this.cursor as { state: SimState; seq: number };
       const step = nextDelivery(before);
-      // If this throws, nothing was saved and the cursor is untouched, so the next tick retries the same ball
+      // If this throws, the cursor is untouched and the next tick retries the same ball. If the ball was stored after
+      // all and only the answer got lost, that retry is refused (NotDriverError) and takeOver() sends the stored one.
       let message: BallMessage;
       try {
         message = await recordDelivery(this.matchId, step, before, { owner: this.owner, expectedSeq: seq, leaseMs: this.leaseMs });

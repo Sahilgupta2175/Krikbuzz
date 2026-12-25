@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
 import type { Prediction } from '../src/types/api';
 import { FakeSocket, makeBall } from './helpers';
@@ -145,8 +145,10 @@ describe('Predict tab', () => {
   });
 
   it('announces points when an over is scored, only for new results', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0); // no waiting before the result is asked for
     useAuth.getState().setSession('tok', aUser);
-    mine = { predictions: [prediction({ id: 1, over: 0, status: 'scored', actual_runs: 4, points: 10 })], total_points: 10 };
+    const before = prediction({ id: 1, over: 0, status: 'scored', actual_runs: 4, points: 10 });
+    mine = { predictions: [prediction({ id: 2, over: 1 }), before], total_points: 10 };
     api();
     renderAt('/match/demo');
     await goLive();
@@ -155,10 +157,54 @@ describe('Predict tab', () => {
 
     mine = {
       total_points: 13,
-      predictions: [prediction({ id: 2, over: 1, status: 'scored', actual_runs: 8, points: 3 }), ...mine.predictions],
+      predictions: [prediction({ id: 2, over: 1, status: 'scored', actual_runs: 8, points: 3 }), before],
     };
     await send({ type: 'leaderboard', match_id: 'demo', innings: 1, over: 1, actual_runs: 8, leaderboard: [] }); // the server pushes standings
     expect(await screen.findByText('Over 2: 8 runs. You scored +3')).toBeTruthy();
+    random.mockRestore();
+  });
+
+  // 50 fans asking every 5 seconds filled the server's few database connections (docs/audit, KB-14)
+  describe('asks for my predictions only when there is something to learn', () => {
+    let asked: () => number;
+    const open = async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      useAuth.getState().setSession('tok', aUser);
+      const fetchMock = api();
+      asked = () => fetchMock.mock.calls.filter(([u]) => String(u).includes('/predictions/me')).length;
+      renderAt('/match/demo');
+      await goLive();
+      await waitFor(() => expect(asked()).toBe(1));
+    };
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const overScored = (over: number) => send({ type: 'leaderboard', match_id: 'demo', innings: 1, over, actual_runs: 8, leaderboard: [] });
+    afterEach(() => void vi.useRealTimers());
+
+    it('not at all while none is waiting, even when an over is scored', async () => {
+      mine = { predictions: [prediction({ over: 0, status: 'scored', actual_runs: 4, points: 10 })], total_points: 10 };
+      await open();
+      await overScored(1);
+      await pass(120_000);
+      expect(asked()).toBe(1);
+    });
+
+    it('within two seconds after the over I predicted is scored', async () => {
+      mine = { predictions: [prediction({ over: 1 })], total_points: 0 };
+      await open();
+      await overScored(0); // another over
+      await pass(2_100);
+      expect(asked()).toBe(1);
+      await overScored(1);
+      await pass(2_100);
+      expect(asked()).toBe(2);
+    });
+
+    it('now and then while one is waiting, in case the message got lost', async () => {
+      mine = { predictions: [prediction({ over: 1 })], total_points: 0 };
+      await open();
+      await pass(31_000);
+      expect(asked()).toBe(2);
+    });
   });
 
   it('tells a fan the match has finished instead of offering buckets', async () => {

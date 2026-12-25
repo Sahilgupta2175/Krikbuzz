@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { pool } from '../../src/db/pool.js';
 import { MatchRunner } from '../../src/modules/simulator/runner.js';
@@ -111,6 +111,27 @@ describe('GET /api/matches/:id/predictions/me', () => {
     expect(res.status).toBe(200);
     expect(res.body.predictions.map((p: { over: number }) => p.over).sort()).toEqual([1, 2]);
     expect(res.body.total_points).toBe(0);
+  });
+
+  // Every fan who predicted an over asks for the result when it ends, and one statement to the database takes about 170 ms
+  it('costs one database round trip, newest first', async () => {
+    const id = await createTestMatch({ overs: 3 });
+    const f = await fan();
+    const stored = [];
+    for (const over of [2, 0, 1]) stored.push((await predict(id, f.token, { innings: 1, over, bucket: '0-5' })).body.prediction);
+    const queries = vi.spyOn(pool, 'query');
+    const res = await request(app).get(`/api/matches/${id}/predictions/me`).set(auth(f.token));
+    expect(queries).toHaveBeenCalledTimes(1);
+    queries.mockRestore();
+    expect(res.body).toEqual({ predictions: stored.reverse(), total_points: 0 });
+  });
+
+  it('is empty for a fan who has not predicted, and 404 for an unknown match', async () => {
+    const id = await createTestMatch({ overs: 3 });
+    const f = await fan();
+    expect((await request(app).get(`/api/matches/${id}/predictions/me`).set(auth(f.token))).body).toEqual({ predictions: [], total_points: 0 });
+    const unknown = await request(app).get('/api/matches/no-such-match/predictions/me').set(auth(f.token));
+    expect([unknown.status, unknown.body.error.code]).toEqual([404, 'MATCH_NOT_FOUND']);
   });
 
   it('401 without a token', async () => {
