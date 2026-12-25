@@ -3,15 +3,14 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Banner } from '../../components/Banner';
 import { Composer } from '../../components/Composer';
-import { DeliveryStrip } from '../../components/Delivery';
+import { Segments } from '../../components/Segments';
 import { ApiError, apiPost } from '../../lib/api';
-import { inningsInMatch } from '../../lib/format';
+import { oversText } from '../../lib/innings';
 import { overParam, type OverRef } from '../../lib/over-ref';
-import { headline, overTally } from '../../lib/story';
-import { ordinal } from '../../lib/words';
 import { useCooldown } from '../../lib/use-cooldown';
 import { useSpeech } from '../../lib/use-speech';
 import { useAsk, type AskEntry } from '../../stores/ask';
+import { useLiveMatch } from '../../stores/live-match';
 import type { AskAnswer, MatchDetail } from '../../types/api';
 import { useOverHistory } from '../live/use-over-history';
 
@@ -52,60 +51,51 @@ function explain(err: unknown): Problem {
   }
 }
 
-const scopeOf = (about: OverRef | undefined) => (about ? `About over ${about.over + 1}` : 'About the whole match');
-
-function Question({ text, about }: { text: string; about?: OverRef }) {
+function Entry({ entry, legal, onAgain }: { entry: AskEntry; legal: number | undefined; onAgain?: () => void }) {
   return (
-    <>
-      <p className="text-[13px] text-quiet">
-        <span>You asked</span>, {scopeOf(about).toLowerCase()}
+    <li className="card fresh">
+      <p className="soft break-words">
+        <span className="sr-only">You asked: </span>
+        {entry.question}
+        {entry.about && <span>, over {entry.about.over + 1}</span>}
       </p>
-      <p className="headline mt-0.5 text-xl break-words italic">{text}</p>
-    </>
-  );
-}
-
-function Entry({ entry }: { entry: AskEntry }) {
-  return (
-    <li className="animate-fade border-b border-rule py-4 first:pt-0">
-      <Question text={entry.question} about={entry.about} />
-      {entry.refused ? (
-        // Not an error: the match data simply does not contain this
-        <div className="mt-2 border-l-4 border-rule pl-3">
-          <p className="text-[13px] font-bold text-quiet">Not in this match&apos;s data</p>
-          <p>{entry.answer}</p>
-        </div>
-      ) : (
-        <>
-          <p className="mt-2 max-w-prose break-words">{entry.answer}</p>
-          {entry.facts_used.length > 0 && (
-            <div className="mt-3 text-[13px]">
-              <p className="text-quiet">Facts used</p>
-              <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
-                {entry.facts_used.map((f) => (
-                  <li key={f.key}>
-                    <span className="text-quiet">{f.label}</span> <strong>{f.value}</strong>
-                  </li>
-                ))}
-              </ul>
+      <p className="h2 mt-0.5 break-words">{entry.answer}</p>
+      {entry.facts_used.length > 0 && (
+        <dl aria-label="Facts used" className="facts num mt-2">
+          {entry.facts_used.map((f) => (
+            <div key={f.key}>
+              <dt className="soft">{f.label}</dt>
+              <dd>
+                <b>{f.value}</b>
+              </dd>
             </div>
+          ))}
+        </dl>
+      )}
+      {!entry.refused && (
+        <p className="small soft num mt-1.5 flex flex-wrap items-center gap-x-4">
+          From the recorded balls{legal !== undefined && `, after ${oversText(legal)} overs`}.
+          {entry.about && (
+            <Link to={`?over=${overParam(entry.about)}`} className="text">
+              See over {entry.about.over + 1}
+            </Link>
           )}
-          <p className="mt-1 flex flex-wrap items-center gap-x-5 text-[13px] text-quiet tabular-nums">
-            {entry.as_of_seq > 0 && <span>As of ball {entry.as_of_seq}</span>}
-            {entry.about && (
-              <Link to={`?over=${overParam(entry.about)}`} replace className="link tap text-ink">
-                See over {entry.about.over + 1}
-              </Link>
-            )}
-          </p>
-        </>
+          {onAgain && (
+            <button type="button" className="text" onClick={onAgain}>
+              Ask again
+            </button>
+          )}
+        </p>
       )}
     </li>
   );
 }
 
+const STALE = 10; // balls after which an answer about the whole match is worth asking again
+
 export function AskPanel({ match }: { match: MatchDetail }) {
   const entries = useAsk((s) => s.entries);
+  const balls = useLiveMatch((s) => s.balls);
   const history = useOverHistory(match);
   const chosen = history && !history.following ? history.over : null; // the over being reviewed, if there is one
   const [wholeMatch, setWholeMatch] = useState(false);
@@ -143,85 +133,78 @@ export function AskPanel({ match }: { match: MatchDetail }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [count, ask.isPending]);
 
+  const over = about ? `over ${about.over + 1}` : 'this match';
   return (
-    <section aria-label="Ask the match" className="grid gap-x-14 gap-y-6 pt-6 pb-10 desk:grid-cols-[1.25fr_1fr]">
-      <div>
-        <h2 className="headline text-[26px] tab:text-[33px]">Ask about {chosen && !wholeMatch ? `over ${chosen.over + 1}` : 'this match'}</h2>
-        <p className="mt-1 text-quiet">Answers come only from the recorded balls. If it isn&apos;t recorded, the answer says so.</p>
-
-        {chosen && (
-          <div role="group" aria-label="What to ask about" className="mt-3 flex flex-wrap gap-x-6">
-            {[false, true].map((whole) => (
-              <button
-                key={String(whole)}
-                type="button"
-                aria-pressed={wholeMatch === whole}
-                onClick={() => setWholeMatch(whole)}
-                className={`tap text-sm ${wholeMatch === whole ? 'font-bold text-red underline decoration-2 underline-offset-[6px]' : 'text-quiet hover:text-ink'}`}
-              >
-                {whole ? 'The whole match' : `Over ${chosen.over + 1}, ${ordinal(match.is_demo ? inningsInMatch(chosen.innings) : chosen.innings)} innings`}
-              </button>
-            ))}
+    <section aria-label="Ask the match" className="talk main">
+      <h2 className="h1">Ask about {over}</h2>
+      <p className="soft mt-1">Answers come only from the recorded balls. If it isn&apos;t recorded, the answer says so.</p>
+      {chosen && (
+        <div className="mt-3">
+          <Segments
+            label="What to ask about"
+            options={[
+              { id: 'match', label: 'This match' },
+              { id: 'over', label: `Over ${chosen.over + 1}` },
+            ]}
+            value={wholeMatch ? 'match' : 'over'}
+            onChange={(id) => setWholeMatch(id === 'match')}
+          />
+        </div>
+      )}
+      <div ref={listRef} role="log" aria-label="Questions and answers" tabIndex={0} className="mt-4 min-h-0 flex-1 basis-0 overflow-y-auto p-0.5">
+        <ol className="stack">
+          {entries.map((e) => (
+            <Entry
+              key={e.id}
+              entry={e}
+              legal={balls.find((b) => b.seq === e.as_of_seq)?.score.legal_balls}
+              onAgain={!busy && !e.about && e.as_of_seq > 0 && (balls.at(-1)?.seq ?? 0) - e.as_of_seq >= STALE ? () => send(e.question) : undefined}
+            />
+          ))}
+          {ask.isPending && (
+            <li aria-busy="true" className="card">
+              <p className="soft break-words">{ask.variables.question}</p>
+              <p className="soft mt-2 flex items-center gap-3">
+                <span aria-hidden="true" className="holes">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                Checking the match data
+              </p>
+            </li>
+          )}
+        </ol>
+      </div>
+      <div className="dock-low">
+        {problem && (
+          <div className="mb-2">
+            <Banner kind={problem.kind}>{problem.text}</Banner>
           </div>
         )}
-
-        <div ref={listRef} role="log" aria-label="Questions and answers" tabIndex={0} className={`mt-3 max-h-[46vh] overflow-y-auto border-t border-rule pt-4 ${count === 0 && !ask.isPending ? 'sr-only' : ''}`}>
-          <ol>
-            {entries.map((e) => (
-              <Entry key={e.id} entry={e} />
-            ))}
-            {ask.isPending && (
-              <li aria-busy="true" className="py-4">
-                <Question text={ask.variables.question} about={ask.variables.over} />
-                <p className="mt-2 animate-wait text-quiet">Checking the match data…</p>
-              </li>
-            )}
-          </ol>
-        </div>
-
-        <ul aria-label="Suggested questions" className="mt-4 flex flex-wrap gap-2">
+        <ul aria-label="Suggested questions" className="chips mb-2">
           {(about ? ABOUT_OVER : ABOUT_MATCH).map((s) => (
-            <li key={s.label}>
-              <button type="button" disabled={busy} onClick={() => send(s.question)} className="btn btn-line px-3.5 text-sm font-normal">
+            <li key={s.label} className="contents">
+              <button type="button" disabled={busy} onClick={() => send(s.question)} className="btn">
                 {s.label}
               </button>
             </li>
           ))}
         </ul>
-        {problem && (
-          <div className="mt-4">
-            <Banner kind={problem.kind}>{problem.text}</Banner>
-          </div>
-        )}
-        <div className="mt-4">
-          <Composer
-            id="ask-text"
-            label="Your question"
-            placeholder={about ? `Ask about over ${about.over + 1}` : 'Ask about this match'}
-            value={text}
-            onChange={setText}
-            onSubmit={() => send(text)}
-            max={MAX}
-            wait={wait}
-            pending={ask.isPending}
-            action={{ idle: 'Ask', busy: 'Asking…', waiting: 'You can ask again' }}
-            voice={speech}
-          />
-        </div>
+        <Composer
+          id="ask-text"
+          label="Your question"
+          placeholder={`Ask about ${over}`}
+          value={text}
+          onChange={setText}
+          onSubmit={() => send(text)}
+          max={MAX}
+          wait={wait}
+          pending={ask.isPending}
+          action={{ idle: 'Ask', busy: 'Asking', waiting: 'You can ask again' }}
+          voice={speech}
+        />
       </div>
-
-      {history && (
-        <aside aria-label={`Over ${history.over.over + 1} at a glance`} className="desk:pt-14">
-          <p className="kicker text-red">
-            Over {history.over.over + 1}, {overTally(history.over)}
-          </p>
-          <p className="headline mt-1.5 mb-4 text-2xl italic">{headline(history.over)}</p>
-          <DeliveryStrip balls={history.over.balls} toCome={history.over.complete ? 0 : 6 - history.over.balls.filter((b) => b.legal).length} />
-          <Link to={`?over=${overParam(history.over)}`} replace className="link tap mt-1 text-sm">
-            Open the over chart
-          </Link>
-        </aside>
-      )}
     </section>
   );
 }

@@ -24,7 +24,7 @@ function api() {
   });
 }
 const box = () => screen.getByLabelText('Message') as HTMLInputElement;
-const sendButton = () => screen.getByRole('button', { name: /^(Send|Sending…|Wait \d+s)$/ }) as HTMLButtonElement;
+const sendButton = () => screen.getByRole('button', { name: /^(Send|Sending|Wait \d+s)$/ }) as HTMLButtonElement;
 const log = () => screen.getByRole('log', { name: 'Chat messages' });
 const texts = () => within(log()).queryAllByRole('listitem').map((li) => `${li.querySelector('strong')?.textContent} | ${li.querySelector('p:last-child')?.textContent}`);
 const pushChat = (m: ChatMessage) => send({ type: 'chat', match_id: 'demo', message: m });
@@ -119,14 +119,14 @@ describe('Chat tab (S5)', () => {
       expect(screen.getByText('5/280')).toBeTruthy();
     });
 
-    it('shows Sending… while the request is in flight and cannot be double-sent', async () => {
+    it('shows Sending while the request is in flight and cannot be double-sent', async () => {
       let release!: () => void;
       let calls = 0;
       onPost = () => new Promise((r) => { calls++; release = () => r({ message: msg(11, 'slow') }); });
       await open();
       await userEvent.type(box(), 'slow');
       await userEvent.click(sendButton());
-      expect(sendButton().textContent).toBe('Sending…');
+      expect(sendButton().textContent).toBe('Sending');
       expect(sendButton().disabled).toBe(true);
       fireEvent.submit(box().closest('form') as HTMLFormElement); // Enter while pending
       expect(calls).toBe(1);
@@ -330,11 +330,11 @@ describe('Chat tab (S5)', () => {
       fireEvent.scroll(log());
       await pushChat(msg(2, 'two'));
       expect(log().scrollTop).toBe(0); // left alone
-      const pill = await screen.findByRole('button', { name: 'New messages ↓' });
+      const pill = await screen.findByRole('button', { name: 'New messages' });
 
       await userEvent.click(pill);
       expect(log().scrollTop).toBe(log().scrollHeight);
-      expect(screen.queryByRole('button', { name: 'New messages ↓' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'New messages' })).toBeNull();
     });
 
     it('opens at the newest message, also when some arrived before the history did', async () => {

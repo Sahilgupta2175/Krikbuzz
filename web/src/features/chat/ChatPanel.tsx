@@ -2,10 +2,12 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Banner, RetryButton } from '../../components/Banner';
+import { BallMark, OverMarks } from '../../components/BallMark';
 import { Composer } from '../../components/Composer';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
 import { ApiError, apiPost } from '../../lib/api';
+import { withMatch } from '../../lib/chat-lines';
 import { formatWhen } from '../../lib/format';
 import { oversOf, wholeInnings } from '../../lib/innings';
 import { overParam, readChatOver, withOver, type OverRef } from '../../lib/over-ref';
@@ -17,7 +19,6 @@ import { useAuth } from '../../stores/auth';
 import { useChat } from '../../stores/chat';
 import { useLiveMatch } from '../../stores/live-match';
 import type { ChatMessage, MatchDetail } from '../../types/api';
-import { Feed } from '../live/Feed';
 
 const MAX = 280;
 const NEAR_BOTTOM_PX = 48;
@@ -47,7 +48,7 @@ function useOverLabel(match: MatchDetail) {
   const balls = useLiveMatch((s) => s.balls);
   return (ref: OverRef) => {
     const over = wholeInnings(balls).includes(ref.innings) ? oversOf(balls, ref.innings, match.overs_per_innings).find((o) => o.over === ref.over) : undefined;
-    return { text: `Over ${ref.over + 1}${over ? `: ${overTally(over)}` : ''}`, open: over !== undefined };
+    return { text: `Over ${ref.over + 1}${over ? `: ${overTally(over)}` : ''}`, balls: over?.balls };
   };
 }
 
@@ -55,23 +56,24 @@ function Message({ message, mine, label }: { message: ChatMessage; mine: boolean
   const { ref, text } = readChatOver(message.text);
   const over = ref && label(ref);
   return (
-    <li className={`border-l-[3px] pl-3 ${mine ? 'border-ink' : 'border-rule'}`}>
-      <p className="flex items-baseline gap-2 text-sm">
+    <li className={`msg fresh ${mine ? 'you' : ''}`}>
+      <p className="flex items-baseline gap-2">
         <strong className="truncate">{message.user.name}</strong>
-        {mine && <span className="text-quiet">(you)</span>}
-        <time dateTime={message.created_at} className="shrink-0 text-xs text-quiet tabular-nums">
+        {mine && <span className="sr-only">(you)</span>}
+        <time dateTime={message.created_at} className="label soft num shrink-0">
           {formatWhen(Date.parse(message.created_at))}
         </time>
       </p>
       {over &&
-        (over.open ? (
-          <Link to={`?over=${overParam(ref)}`} replace className="link tap text-sm tabular-nums">
-            {over.text}
+        (over.balls ? (
+          <Link to={`?over=${overParam(ref)}`} className="my-1 block">
+            <b className="num block py-1 underline underline-offset-4">{over.text}</b>
+            <OverMarks balls={over.balls} />
           </Link>
         ) : (
-          <p className="text-sm text-quiet">{over.text}</p>
+          <p className="soft">{over.text}</p>
         ))}
-      {text && <p className="break-words">{text}</p>}
+      {text && <p>{text}</p>}
     </li>
   );
 }
@@ -84,6 +86,7 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
   const about = useChat((s) => s.about);
   const { setDraft, attach } = useChat.getState();
   const label = useOverLabel(match);
+  const balls = useLiveMatch((s) => s.balls);
   const history = useChatHistory(matchId);
   const { pathname, search } = useLocation();
 
@@ -147,57 +150,54 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
 
   if (history.isError && messages.length === 0) {
     return (
-      <div className="pt-6">
-        <Banner kind="error" action={<RetryButton onClick={() => void history.refetch()} />}>
-          We couldn&apos;t load the chat.
-        </Banner>
-      </div>
+      <Banner kind="error" action={<RetryButton onClick={() => void history.refetch()} />}>
+        We couldn&apos;t load the chat.
+      </Banner>
     );
   }
 
   return (
-    <div className="grid gap-x-14 gap-y-6 pt-6 pb-10 desk:grid-cols-[1.25fr_1fr]">
-      <section aria-label="Fan chat">
-        <h2 className="headline text-[26px] tab:text-[33px]">Fan chat</h2>
-        <div className="relative mt-3 border-y border-rule">
-          <div ref={listRef} onScroll={onScroll} role="log" aria-live="off" aria-label="Chat messages" tabIndex={0} className="h-[42vh] min-h-56 overflow-y-auto py-4">
-            {messages.length > 0 ? (
-              <ol className="space-y-4">
-                {messages.map((m) => (
-                  <Message key={m.id} message={m} mine={m.user.id === user?.id} label={label} />
-                ))}
-              </ol>
-            ) : history.isPending ? (
-              <div role="group" aria-busy="true" aria-label="Loading the chat" className="space-y-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : (
-              <EmptyState title="No one has said a word yet." hint="Start with the last over." />
+    <section aria-label="Fan chat" className="talk main">
+      <h2 className="sr-only">Fan chat</h2>
+      <div ref={listRef} onScroll={onScroll} role="log" aria-live="off" aria-label="Chat messages" tabIndex={0} className="min-h-0 flex-1 basis-0 overflow-y-auto">
+        {messages.length > 0 ? (
+          <ol className="chatlist">
+            {withMatch(messages, balls, match.overs_per_innings).map((l) =>
+              l.kind === 'message' ? (
+                <Message key={l.id} message={l.message} mine={l.message.user.id === user?.id} label={label} />
+              ) : (
+                <li key={l.id} className="divider num">
+                  {l.ball ? <BallMark ball={l.ball} /> : <span className="w-1.5" />}
+                  {l.text}
+                </li>
+              ),
             )}
-          </div>
-          {unseen > 0 && (
-            <button type="button" onClick={scrollToBottom} className="btn absolute bottom-3 left-1/2 -translate-x-1/2 text-sm">
-              New messages ↓
-            </button>
-          )}
-        </div>
-
+          </ol>
+        ) : history.isPending ? (
+          <Skeleton lines={4} label="Loading the chat" />
+        ) : (
+          <EmptyState title="No one has said a word yet." hint="Start with the last over." />
+        )}
+      </div>
+      <div className="dock-low">
+        {unseen > 0 && (
+          <button type="button" onClick={scrollToBottom} className="btn solid absolute -top-14 left-1/2 -translate-x-1/2">
+            New messages
+          </button>
+        )}
         {problem && (
-          <div className="mt-3">
+          <div className="mb-2">
             <Banner kind={problem.kind}>{problem.text}</Banner>
           </div>
         )}
-
         {user ? (
-          <div className="mt-3">
+          <>
             {about && (
-              <p className="flex items-center justify-between gap-3 bg-sage px-3 text-sm tabular-nums">
+              <p className="num mb-2 flex items-center justify-between gap-3 rounded-key bg-tint px-4">
                 <span>
                   Sharing <strong>{label(about).text}</strong>
                 </span>
-                <button type="button" className="link tap" onClick={() => attach(null)}>
+                <button type="button" className="text" onClick={() => attach(null)}>
                   Remove
                 </button>
               </p>
@@ -212,20 +212,15 @@ export function ChatPanel({ match }: { match: MatchDetail }) {
               max={about ? MAX - withOver(about, 'x').length + 1 : MAX}
               wait={wait}
               pending={send.isPending}
-              action={{ idle: 'Send', busy: 'Sending…', waiting: 'You can send again' }}
+              action={{ idle: 'Send', busy: 'Sending', waiting: 'You can send again' }}
             />
-          </div>
+          </>
         ) : (
-          <p className="mt-2">
-            <Link to={loginUrl(pathname + search)} className="link tap">
-              Log in to chat
-            </Link>
-          </p>
+          <Link to={loginUrl(pathname + search)} className="btn solid w-full">
+            Log in to chat
+          </Link>
         )}
-      </section>
-      <div className="hidden desk:block">
-        <Feed />
       </div>
-    </div>
+    </section>
   );
 }
