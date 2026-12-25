@@ -113,6 +113,14 @@ describe('runs each over', () => {
     expect(chart().querySelectorAll('.o')).toHaveLength(3);
   });
 
+  it('never offers the last match as the other side of this one', async () => {
+    const last = bowl('1 1 1 1 1 1', { innings: 2, target: 9 });
+    const now = bowl('4 4 1 0 0 1', { innings: 3, firstSeq: 7 });
+    await open('/match/demo', [...last, ...now], detail({ last_seq: 12, innings: [item(2, 'Delhi Dynamos', 'Mumbai Monsoons', last), item(3, 'Mumbai Monsoons', 'Delhi Dynamos', now)] }));
+    expect(chosen()).toBe('Mumbai, over 1, 10 runs, no wicket. Latest.');
+    expect(within(story()).queryByRole('button', { name: /^Show/ })).toBeNull();
+  });
+
   it.each(['2.9', '7.1', 'nonsense'])('a link to an over that is not here (%s) follows play instead', async (over) => {
     await open(`/match/demo?over=${over}`);
     expect(chosen()).toContain('Latest.');

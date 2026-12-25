@@ -103,6 +103,12 @@ describe('Match centre (S2)', () => {
     expect(strip.textContent).toContain('Scoring at 8.57 an over, need 7.20');
   });
 
+  it('names both sides of a match that has not started', async () => {
+    routes({ match: detail({ last_seq: 0, score: null, current_innings: 0, innings: [], status: 'scheduled' }) });
+    renderAt('/match/demo');
+    expect(await screen.findByRole('button', { name: /^Mumbai v Delhi/ })).toBeTruthy(); // short, so that both fit a phone
+  });
+
   it('announces only key moments to screen readers', async () => {
     routes();
     renderAt('/match/demo');

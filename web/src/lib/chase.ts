@@ -18,7 +18,8 @@ export function equation(s: Situation): string {
     return runs >= target ? 'Target reached' : `${plural(target - 1 - runs, 'run')} short`;
   }
   if (target !== null) return `Need ${target - runs} from ${plural(s.oversPerInnings * 6 - legal_balls, 'ball')}`;
-  return s.lastOver ? `Last over: ${overTally(s.lastOver)}` : `${plural(legal_balls, 'ball')} bowled`;
+  if (s.lastOver) return `Last over: ${overTally(s.lastOver)}`;
+  return legal_balls < 6 ? `${plural(legal_balls, 'ball')} bowled` : `${shortTeam(s.bowling)} bat next`;
 }
 
 /** Who was just out, until the next ball. `innings`: that innings from its first ball. */

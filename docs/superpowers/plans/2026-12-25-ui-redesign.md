@@ -624,17 +624,22 @@ Then open the browser console on `/` and on a match: no red line.
 - The 3D ball works under the site's real security headers, without a violation.
 - A six, a wicket and the whole landing story, looked at in simulated play.
 
-**Not checked:** the real server (the browser checks used simulated match data), a real phone, Safari and Firefox, a screen reader, a slow network, a long match, and real people. That is what Task 11 is for. It is not a formality.
+**Not checked while planning:** the real server (since then watched read only, see above; logging in, predicting, chat and Ask against it are still open), a real phone, Safari and Firefox, a screen reader, a slow network, a long match, and real people. That is what Task 11 is for. It is not a formality.
 
 ## What building it showed
 
-Tasks 0 to 8 were built on 25 December 2026 on `feat/ui-redesign`. Every step passed as planned. Looking at each page found four faults that no test had caught. They are fixed in two commits of their own, so the patches in the folder are the code **before** these fixes:
+Tasks 0 to 8 were built on 25 December 2026 on `feat/ui-redesign`. Every step passed as planned. Looking at each page, and watching the real live match through a read-only copy of the page, found faults that no test had caught. They are fixed in commits of their own, so the patches in the folder are the code **before** these fixes:
 
 | Fault | Fix |
 |---|---|
 | The chat area was 78 px too tall, and the composer covered the newest message | Chat and Ask fill exactly the space between the two bars |
 | The chat list lost the newest message when a phone keyboard opened or a wicket was put between the messages | It follows its own size, with a test |
 | On the "not found" page words ran over the ball | The ball lies under the words |
+| **With real data the page jumped.** An over with a wide has seven deliveries; they wrapped and pushed the page down by 38 px. Layout shift 1.6 in four minutes | An over always fits one line, lines keep their place when the strike changes, placeholders are as tall as what replaces them. Now 0.003 on a phone and 0.02 on a wide screen, as browsers count it |
+| "Out: D. Chatterjee, 138 from 60 balls" wrapped on small phones and made the panel taller | One line at any width: a long sentence gets smaller letters |
+| A box around "Connecting": the style name `ring` is also one of Tailwind's | Renamed. All 119 names were checked against Tailwind's |
+| In the first innings of a new match the chart offered to show the **previous** match as the other side | Only the same match is offered |
+| The landing page said "48 balls bowled" after eight overs, and an upcoming match cut off the second team | "Mumbai bat next", and short names |
 | In Match control the text touched the edge of the card, and the header had two heights | The card stands around the table; one height everywhere |
 
 Tasks 9 and 10 do not touch the same lines, so their patches still apply.

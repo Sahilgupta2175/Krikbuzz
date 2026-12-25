@@ -15,6 +15,7 @@ describe('the words of the score panel', () => {
     ['before a ball', of(undefined, { score: null }), 'Waiting for the first ball'],
     ['in the first over', of(bowl('1 0 4')), '3 balls bowled'],
     ['in a first innings', of(bowl('1 0 4 W 2 0 1')), 'Last over: 7 runs, 1 wicket'],
+    ['in a first innings, on the matches list, which does not know the last over', of(bowl('1 0 4 W 2 0 1'), { lastOver: undefined }), 'Delhi bat next'],
     ['in a chase', of(bowl('1 0 4', { target: 41 })), 'Need 36 from 117 balls'],
     ['between innings', of(bowl('1 W W W W W W W W W W')), 'Delhi need 2 to win'],
     ['short of the target', of(bowl('1 W W W W W W W W W W', { target: 41 })), '39 runs short'],
