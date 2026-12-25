@@ -30,6 +30,8 @@
 /* The score panel: the 30%. The ball rests in it and rolls on with every delivery. */
 .panel { position: relative; background: var(--sec); border-radius: 26px; padding: 14px 18px 18px; overflow: hidden; backface-visibility: hidden; } .panel.dark { background: var(--night); color: var(--on-night); } .panel.dark .chase, .panel.dark .sayer, .panel.dark .soft { opacity: 0; }
 .score { font-weight: 600; font-size: var(--score); line-height: .9; letter-spacing: -.035em; white-space: nowrap; margin: 10px 0 2px -.03em; position: relative; z-index: 2; } .score i { font-style: normal; display: inline-block; } .score .roll { animation: digit .22s var(--ease) both; } @keyframes digit { from { opacity: 0; transform: translateY(.14em); } }
+/* The picture, until the 3D ball lies in the same place */
+.rest > * { position: absolute; inset: 0; width: 100%; height: 100%; } .rest:not(.drawn) > canvas { visibility: hidden; }
 /* One line at any width: a long name makes the letters smaller, never the panel taller. A letter is less than half its size wide. */
 .live { container-type: inline-size; } .one-line { white-space: nowrap; font-size: min(1.375rem, 100cqi / (var(--n) * .48)); }
 .panel > :not(.rest) { position: relative; z-index: 2; } .rest { --size: calc(var(--score) * 1.34); position: absolute; z-index: 1; top: 46px; right: -22px; width: var(--size); height: var(--size); pointer-events: none; }
