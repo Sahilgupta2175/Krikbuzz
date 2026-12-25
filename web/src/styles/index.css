@@ -142,39 +142,4 @@
   :root[data-motion='less'] *, :root[data-motion='less'] *::before, :root[data-motion='less'] *::after, :root[data-motion='less'] *::backdrop { animation: none !important; transition: none !important; }
 }
 
-/* ---- Old names, so screens that are not rebuilt yet keep working in the new colours. Task 8 deletes this block. ---- */
-@theme inline {
-  --color-paper: var(--page);
-  --color-leaf: var(--card);
-  --color-ink-deep: var(--ink);
-  --color-quiet: var(--soft);
-  --color-rule: var(--line);
-  --color-red: var(--accent);
-  --color-orange: var(--accent);
-  --color-sunset: var(--accent);
-  --color-butter: var(--four);
-  --color-sage: var(--tint);
-  --color-mist: color-mix(in srgb, var(--page) 80%, var(--ink));
-  --color-focus: var(--accent);
-}
-@theme {
-  --font-display: 'Anek Latin Variable', system-ui, sans-serif;
-  --breakpoint-tab: 768px;
-  --breakpoint-desk: 1024px;
-}
-@layer components {
-  .wrap { width: calc(100% - 2 * var(--g)); max-width: 1180px; margin-inline: auto; }
-  .headline { font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
-  .kicker { font-size: 0.8125rem; font-weight: 600; }
-  .btn-line { background: transparent; }
-  .link { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  .tap { display: inline-flex; min-height: 44px; align-items: center; }
-  .field { min-height: 50px; width: 100%; min-width: 0; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--card); padding-inline: 16px; }
-  .hatch { background: var(--line); }
-}
-@keyframes wait { 50% { opacity: 0.45; } }
 @utility animate-fade { animation: fade 180ms ease-out; }
-@utility animate-land { animation: land 240ms var(--ease); }
-@utility animate-grow { animation: up 260ms var(--ease); }
-@utility animate-stamp { animation: fade 180ms ease-out; }
-@utility animate-wait { animation: wait 1.6s ease-in-out infinite; }

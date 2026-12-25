@@ -101,7 +101,7 @@ Building it showed ten places where the specification was wrong, impossible or w
 
 **Files:** none
 
-- [ ] **Step 1: Start a branch**
+- [x] **Step 1: Start a branch**
 
 ```powershell
 git switch -c feat/ui-redesign main
@@ -109,7 +109,7 @@ git switch -c feat/ui-redesign main
 
 If something else works in this folder too, give the branch a folder of its own instead: `git worktree add -b feat/ui-redesign .claude/worktrees/ui-redesign main`.
 
-- [ ] **Step 2: Know that it was green before you touched it**
+- [x] **Step 2: Know that it was green before you touched it**
 
 ```powershell
 npm test --prefix web
@@ -117,7 +117,7 @@ npm test --prefix web
 
 Expected: `Tests  424 passed (424)`. If something fails here, it is not the redesign. If the first test of `a11y` and of `auth` fail with a time limit, the computer is busy: with sixteen test files at once the first test of a large file can miss its limit. Run `npm test --prefix web -- --maxWorkers=4`. It takes as long and passed three times out of three where the plain command failed three times. This is true for every step below.
 
-- [ ] **Step 3: Commit the design and this plan**
+- [x] **Step 3: Commit the design and this plan**
 
 ```powershell
 git add docs/KRIKBUZZ-UI-UX-DESIGN-SPECIFICATION.md docs/KRIKBUZZ-COLOR-PALETTES.md docs/ui-prototype docs/ui-spec-assets docs/superpowers
@@ -140,14 +140,14 @@ git commit -m "docs: redesign specification, colours, preview and implementation
 
 **Why it is built like this:** `theme.js` is a file of its own, loaded before the first paint, because the site allows no inline script. The old colour names (`paper`, `quiet`, `red` …) still exist for now and point to the new colours. So every old screen goes on working, already in the new palette, until it is replaced. Task 8 removes them.
 
-- [ ] **Step 1: The new font, and the old ones out**
+- [x] **Step 1: The new font, and the old ones out**
 
 ```powershell
 npm install @fontsource-variable/anek-latin@5.3.1 --prefix web
 npm uninstall @fontsource/dm-sans @fontsource/fraunces --prefix web
 ```
 
-- [ ] **Step 2: The failing test**
+- [x] **Step 2: The failing test**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/01-colours-and-lettering.patch
@@ -156,13 +156,13 @@ npm test --prefix web -- settings
 
 Expected: FAIL, `Failed to resolve import "../src/stores/settings"`.
 
-- [ ] **Step 3: The code**
+- [x] **Step 3: The code**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/01-colours-and-lettering.patch
 ```
 
-- [ ] **Step 4: Everything passes**
+- [x] **Step 4: Everything passes**
 
 ```powershell
 npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web; npm run build --prefix web
@@ -170,9 +170,9 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: no type or lint output, `Tests  427 passed`, a build.
 
-- [ ] **Step 5: Look at it.** Open the app. The old layout stands there in almond and oxblood, in the new lettering. Change your device to dark: the page follows at once, and a reload does not flash white.
+- [x] **Step 5: Look at it.** Open the app. The old layout stands there in almond and oxblood, in the new lettering. Change your device to dark: the page follows at once, and a reload does not flash white.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): Almond and Oxblood colours, Anek lettering, light and dark"
@@ -202,7 +202,7 @@ git add -A web; git commit -m "feat(web): Almond and Oxblood colours, Anek lette
 
 **Why it is built like this:** these are plain functions without a screen, so every rule can be tested with a short line of balls such as `bowl('4 4 0 1 1 0')`. The rates in `paceLines` are the server's own numbers, only formatted.
 
-- [ ] **Step 1: The failing tests**
+- [x] **Step 1: The failing tests**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/02-words-from-the-balls.patch
@@ -211,7 +211,7 @@ npm test --prefix web -- panel-words moments standing spoken
 
 Expected: FAIL, four files cannot resolve their import.
 
-- [ ] **Step 2: The code, and everything passes**
+- [x] **Step 2: The code, and everything passes**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/02-words-from-the-balls.patch
@@ -220,7 +220,7 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  452 passed`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): key moments, chase words, standings and spoken updates"
@@ -240,7 +240,7 @@ git add -A web; git commit -m "feat(web): key moments, chase words, standings an
 
 **Why it is built like this:** `Sheet` is the browser's own `<dialog>`. It keeps the focus inside, closes with Escape and gives the focus back, without a library. jsdom has no `showModal`, so `test/setup.ts` adds a small one. A skeleton waits 200 ms before it shows, so fast answers never flash grey.
 
-- [ ] **Step 1: The patch, and everything still passes.** These parts have no screen of their own yet; the tests of the next tasks use them.
+- [x] **Step 1: The patch, and everything still passes.** These parts have no screen of their own yet; the tests of the next tasks use them.
 
 ```powershell
 git apply docs/superpowers/plans/2026-12-25-ui-redesign/03-shared-parts.patch
@@ -249,7 +249,7 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  452 passed`.
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): icons, ball marks, segments, sheets and loading bars"
@@ -271,7 +271,7 @@ git add -A web; git commit -m "feat(web): icons, ball marks, segments, sheets an
 
 **This is the most delicate new behaviour.** A choice waits in the browser for three seconds and is then sent. It is sent **at once** when one ball or less is left, when the last ball of the over lands, when the fan opens another section, when the page is closed or put in the background. Each of these has its own test. In review, look first at the two effects in `use-prediction.ts`.
 
-- [ ] **Step 1: The failing tests**
+- [x] **Step 1: The failing tests**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/04-predict.patch
@@ -280,7 +280,7 @@ npm test --prefix web -- predict
 
 Expected: FAIL, among others `Unable to find role "radio"`.
 
-- [ ] **Step 2: The code, and everything passes**
+- [x] **Step 2: The code, and everything passes**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/04-predict.patch
@@ -289,9 +289,9 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  461 passed`.
 
-- [ ] **Step 3: Look at it.** Log in and open Predict. Press a range: it goes down, "Locking in", a line runs out. Undo it. Press again and change to Chat at once: back in Predict it says "Locked in".
+- [x] **Step 3: Look at it.** Log in and open Predict. Press a range: it goes down, "Locking in", a line runs out. Undo it. Press again and change to Chat at once: back in Predict it says "Locked in".
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): prediction keys, with three seconds to undo"
@@ -312,7 +312,7 @@ git add -A web; git commit -m "feat(web): prediction keys, with three seconds to
 
 **In review:** user text is still rendered as plain text only. The ball marks beside a shared over come from the recorded balls on this device, never from the message, so nobody can post a made-up score that looks official. A test covers both.
 
-- [ ] **Step 1: The failing tests**
+- [x] **Step 1: The failing tests**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/05-chat-and-ask.patch
@@ -321,7 +321,7 @@ npm test --prefix web -- chat-panel ask-panel over-history
 
 Expected: FAIL.
 
-- [ ] **Step 2: The code, and everything passes**
+- [x] **Step 2: The code, and everything passes**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/05-chat-and-ask.patch
@@ -330,7 +330,7 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  461 passed`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): chat bubbles with match dividers, answers with their facts"
@@ -360,7 +360,7 @@ The largest step, because the frame and what stands in it only make sense togeth
 - When the network goes, the notice says when the numbers were saved; when it returns, it says so once.
 - The chart is one stop for the Tab key. A finger that scrolls the page opens nothing.
 
-- [ ] **Step 1: The failing tests**
+- [x] **Step 1: The failing tests**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/06-match-page.patch
@@ -369,7 +369,7 @@ npm test --prefix web -- match-centre over-history tabs board-panel
 
 Expected: FAIL in all four files.
 
-- [ ] **Step 2: The code, and everything passes**
+- [x] **Step 2: The code, and everything passes**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/06-match-page.patch
@@ -378,11 +378,11 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  462 passed`.
 
-- [ ] **Step 3: Look at it, beside the [preview](../../ui-prototype/index.html).** At 390 × 844: everything from the status to the bars is visible without scrolling. At 1440 × 900: the score panel stands at the left and stays there in all five destinations. Slide along the chart. Wait for a wicket: the panel turns over, names the batter, and turns back.
+- [x] **Step 3: Look at it, beside the [preview](../../ui-prototype/index.html).** At 390 × 844: everything from the status to the bars is visible without scrolling. At 1440 × 900: the score panel stands at the left and stays there in all five destinations. Slide along the chart. Wait for a wicket: the panel turns over, names the batter, and turns back.
 
 Between this step and the next, the name in the top bar leads to a page that does not exist yet. That is expected on the branch.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): the match page: score panel, runs each over, five destinations"
@@ -405,7 +405,7 @@ git add -A web; git commit -m "feat(web): the match page: score panel, runs each
 
 **In review:** the landing page still lists every match the old first page listed, in the same groups, with the same offline behaviour. Log out moved from the header to `/me`. An app opened from the Home Screen goes to the match watched last; the wordmark leads back here.
 
-- [ ] **Step 1: The failing tests**
+- [x] **Step 1: The failing tests**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/07-other-pages.patch
@@ -414,7 +414,7 @@ npm test --prefix web -- landing matches-page auth
 
 Expected: FAIL.
 
-- [ ] **Step 2: The code, and everything passes**
+- [x] **Step 2: The code, and everything passes**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/07-other-pages.patch
@@ -423,9 +423,9 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  464 passed`.
 
-- [ ] **Step 3: Look at it.** `/`, `/login`, `/signup`, `/me` as a fan and as a guest, `/admin`, and an address that does not exist, each in light and dark.
+- [x] **Step 3: Look at it.** `/`, `/login`, `/signup`, `/me` as a fan and as a guest, `/admin`, and an address that does not exist, each in light and dark.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): landing page, log in, your page and settings, match control"
@@ -440,7 +440,7 @@ git add -A web; git commit -m "feat(web): landing page, log in, your page and se
 - Delete: `web/src/components/Delivery.tsx`, `Stadium.tsx`, and the old names in `web/src/styles/index.css`
 - Modify: `docs/03-ui-ux-design.md`, `docs/16-ui-build-spec.md`, `README.md`
 
-- [ ] **Step 1: The patch, and everything still passes**
+- [x] **Step 1: The patch, and everything still passes**
 
 ```powershell
 git apply docs/superpowers/plans/2026-12-25-ui-redesign/08-clear-out.patch
@@ -449,13 +449,13 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  464 passed`.
 
-- [ ] **Step 2: Nothing uses an old name.** Expected: no output.
+- [x] **Step 2: Nothing uses an old name.** Expected: no output.
 
 ```powershell
 git grep -nE "(text|bg|border)-(paper|leaf|quiet|rule|sage|butter|mist)|font-display|btn-line|max-tab:" -- web/src
 ```
 
-- [ ] **Step 3: The two old design documents.** Put this line under the title of [03-ui-ux-design.md](../../03-ui-ux-design.md) and [16-ui-build-spec.md](../../16-ui-build-spec.md), and change nothing else in them: they are history now.
+- [x] **Step 3: The two old design documents.** Put this line under the title of [03-ui-ux-design.md](../../03-ui-ux-design.md) and [16-ui-build-spec.md](../../16-ui-build-spec.md), and change nothing else in them: they are history now.
 
 ```markdown
 > **Replaced on 25 December 2026** by the [design specification](KRIKBUZZ-UI-UX-DESIGN-SPECIFICATION.md). Kept to show how the first design was thought out.
@@ -463,7 +463,7 @@ git grep -nE "(text|bg|border)-(paper|leaf|quiet|rule|sage|butter|mist)|font-dis
 
 In `README.md`, change the description of document 03 in the table (line 39: "The scorebook design as built …") to `The first design, replaced on 25 December`, and add a row for the specification. In `docs/04-tech-stack.md`, line 43, change the fonts to `Anek Latin` and add a row for `three`: "the 3D ball, loaded on demand; plain CSS cannot bend a row of stitches off a ball". `docs/08-project-structure-coding-standards.md`, line 69: add `components.css` and `landing.css`. The entry in the README's log about the scorebook stays: it is history, and it says who built what.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git add -A web docs README.md; git commit -m "chore(web): remove the old design"
@@ -625,6 +625,19 @@ Then open the browser console on `/` and on a match: no red line.
 - A six, a wicket and the whole landing story, looked at in simulated play.
 
 **Not checked:** the real server (the browser checks used simulated match data), a real phone, Safari and Firefox, a screen reader, a slow network, a long match, and real people. That is what Task 11 is for. It is not a formality.
+
+## What building it showed
+
+Tasks 0 to 8 were built on 25 December 2026 on `feat/ui-redesign`. Every step passed as planned. Looking at each page found four faults that no test had caught. They are fixed in two commits of their own, so the patches in the folder are the code **before** these fixes:
+
+| Fault | Fix |
+|---|---|
+| The chat area was 78 px too tall, and the composer covered the newest message | Chat and Ask fill exactly the space between the two bars |
+| The chat list lost the newest message when a phone keyboard opened or a wicket was put between the messages | It follows its own size, with a test |
+| On the "not found" page words ran over the ball | The ball lies under the words |
+| In Match control the text touched the edge of the card, and the header had two heights | The card stands around the table; one height everywhere |
+
+Tasks 9 and 10 do not touch the same lines, so their patches still apply.
 
 ## Where each part of the specification is built
 
