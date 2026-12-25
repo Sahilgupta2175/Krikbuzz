@@ -97,6 +97,8 @@ Legend: ⬜ not built · 🟨 built, not fully checked on the link · ✅ checke
 
 These are intentional public demo accounts [PDF]. The admin account can only start, stop or step simulations ([security notes](docs/07-security-privacy.md#5-api-and-websocket-security)).
 
+**Your own account:** `POST /api/auth/signup` with `email`, `name` and a `password` of 8 to 72 characters, for example `s3cure-pass`. **Very common passwords such as `password123` are refused on purpose**, with `400 VALIDATION_ERROR` and "This password is too common". If a test script signs up, give it a less common one.
+
 ## Repository layout
 
 ```

@@ -83,7 +83,7 @@ Request:
 ```json
 { "email": "priya@example.com", "password": "s3cure-pass", "name": "Priya" }
 ```
-Validation: email RFC-ish, ≤ 254, lower-cased · password 8–72 chars (bcrypt limit) · name 1–40 trimmed. **Any `role` field is ignored.**
+Validation: email RFC-ish, ≤ 254, lower-cased · password 8–72 chars (bcrypt limit), and not one of about 50 very common ones ([list](../api/src/modules/auth/common-passwords.ts)), so `password123` is a 400 · name 1–40 trimmed. **Any `role` field is ignored.**
 
 `201` [ASM: 200 vs 201]
 ```json
