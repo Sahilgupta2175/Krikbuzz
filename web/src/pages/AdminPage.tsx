@@ -89,43 +89,45 @@ function Desk() {
       )}
       {matches.isPending && <Skeleton lines={4} label="Loading the matches" />}
       {matches.data && (
-        <table className="card mt-6 w-full text-left text-[15px] tabular-nums max-md:block">
-          <thead className="border-b border-line text-[13px] soft max-md:sr-only">
-            <tr>
-              {['Match', 'Score', 'Simulation', 'Controls'].map((h) => (
-                <th key={h} scope="col" className="py-2 pr-4 font-normal">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="max-md:block">
-            {matches.data.map((m) => {
-              const sim = s?.simulator[m.id];
-              const running = sim?.running ?? false;
-              return (
-                <tr key={m.id} className="border-b border-line align-middle max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-1 max-md:py-4">
-                  <th scope="row" className="py-3 pr-4 font-normal max-md:col-span-2 max-md:py-0">
-                    <Link to={`/match/${m.id}`} className="text">
-                      {nameOf(m)}
-                    </Link>
-                    <span className="block text-[13px] soft">
-                      {m.title}, {m.status}
-                    </span>
+        <div className="card mt-6">
+          <table className="w-full text-left text-[15px] tabular-nums max-md:block">
+            <thead className="border-b border-line text-[13px] soft max-md:sr-only">
+              <tr>
+                {['Match', 'Score', 'Simulation', 'Controls'].map((h) => (
+                  <th key={h} scope="col" className="py-2 pr-4 font-normal">
+                    {h}
                   </th>
-                  <td className="py-3 pr-4 max-md:py-0">{m.score ? `${m.score.runs}/${m.score.wickets} (${m.score.overs})` : 'No score yet'}</td>
-                  <td className="py-3 pr-4 max-md:py-0">
-                    {m.status === 'completed' ? 'Ended' : running ? 'Running' : 'Paused'}
-                    {running && sim?.last_ball_age_ms != null && <span className="soft">, ball {Math.round(sim.last_ball_age_ms / 1000)}s ago</span>}
-                  </td>
-                  <td className="py-2 max-md:col-span-2">
-                    <Controls match={m} running={running} busy={command.isPending} run={command.mutate} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="max-md:block">
+              {matches.data.map((m) => {
+                const sim = s?.simulator[m.id];
+                const running = sim?.running ?? false;
+                return (
+                  <tr key={m.id} className="border-b border-line last:border-b-0 align-middle max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-1 max-md:py-4">
+                    <th scope="row" className="py-3 pr-4 font-normal max-md:col-span-2 max-md:py-0">
+                      <Link to={`/match/${m.id}`} className="text">
+                        {nameOf(m)}
+                      </Link>
+                      <span className="block text-[13px] soft">
+                        {m.title}, {m.status}
+                      </span>
+                    </th>
+                    <td className="py-3 pr-4 max-md:py-0">{m.score ? `${m.score.runs}/${m.score.wickets} (${m.score.overs})` : 'No score yet'}</td>
+                    <td className="py-3 pr-4 max-md:py-0">
+                      {m.status === 'completed' ? 'Ended' : running ? 'Running' : 'Paused'}
+                      {running && sim?.last_ball_age_ms != null && <span className="soft">, ball {Math.round(sim.last_ball_age_ms / 1000)}s ago</span>}
+                    </td>
+                    <td className="py-2 max-md:col-span-2">
+                      <Controls match={m} running={running} busy={command.isPending} run={command.mutate} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <section aria-labelledby="log-title" className="mt-10 pb-10">
