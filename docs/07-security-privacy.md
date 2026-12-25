@@ -179,6 +179,7 @@ Variables (full table in [14](14-deployment-operations.md#3-environment-variable
 | Predictions | Game and leaderboard | Until deletion / end of season | Aggregated on leaderboard |
 | Chat messages | Realtime chat | **48 h** | Other fans. **Text is sent to the LLM provider for moderation** (no identity attached). |
 | Ask questions | Answering | Not stored (logged only as length/intent/latency) | Text sent to the LLM provider (no identity) |
+| Voice for Ask | Turning speech into the question | We never receive audio | The browser may send it to its maker's speech service. The button says so |
 | IP addresses | Rate limiting, security | In-memory windows. Host logs per provider retention. | Hosting providers |
 | Push subscription (B1) | Wicket alerts | Until unsubscribed | Browser push service |
 

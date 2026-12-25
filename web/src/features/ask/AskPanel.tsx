@@ -10,6 +10,7 @@ import { overParam, type OverRef } from '../../lib/over-ref';
 import { headline, overTally } from '../../lib/story';
 import { ordinal } from '../../lib/words';
 import { useCooldown } from '../../lib/use-cooldown';
+import { useSpeech } from '../../lib/use-speech';
 import { useAsk, type AskEntry } from '../../stores/ask';
 import type { AskAnswer, MatchDetail } from '../../types/api';
 import { useOverHistory } from '../live/use-over-history';
@@ -113,6 +114,8 @@ export function AskPanel({ match }: { match: MatchDetail }) {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
   const [wait, cooldown] = useCooldown();
+  // Fills the box and never sends: a question that was misheard can be corrected first
+  const speech = useSpeech((heard) => setText(heard.slice(0, MAX)));
 
   const ask = useMutation({
     mutationFn: (q: { question: string; over?: OverRef }) => apiPost<AskAnswer>(`/api/matches/${encodeURIComponent(match.id)}/ask`, q),
@@ -127,7 +130,10 @@ export function AskPanel({ match }: { match: MatchDetail }) {
     },
   });
   const busy = ask.isPending || wait > 0;
-  const send = (question: string) => ask.mutate({ question: question.trim(), over: about });
+  const send = (question: string) => {
+    speech.cancel(); // late words must not land in the box for the next question
+    ask.mutate({ question: question.trim(), over: about });
+  };
 
   // New answers scroll into view
   const listRef = useRef<HTMLDivElement>(null);
@@ -199,6 +205,7 @@ export function AskPanel({ match }: { match: MatchDetail }) {
             wait={wait}
             pending={ask.isPending}
             action={{ idle: 'Ask', busy: 'Asking…', waiting: 'You can ask again' }}
+            voice={speech}
           />
         </div>
       </div>
