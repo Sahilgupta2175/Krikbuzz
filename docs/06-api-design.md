@@ -228,7 +228,7 @@ An empty body is treated as `{ "action": "step", "balls": 1 }`. `balls` is 1–1
 ```
 `status` is `running` (timer is producing balls), `paused` (stopped, can still be stepped) or `completed`. `balls_added` is how many balls a `step` actually recorded (fewer if the match ended mid-step).
 
-Actions: `start` begins one ball every 2–2.8 s (idempotent) · `stop` pauses · `step` records `balls` deliveries immediately. At most 3 non-demo simulations run at once.
+Actions: `start` begins one ball every 2–2.8 s (idempotent) · `stop` pauses · `step` records `balls` deliveries immediately. At most 3 non-demo simulations run at once. A started match goes on after a restart of the server, until it is stopped or finished. Its `status` in C4 stays `live` while it is paused; `simulator` in `/api/status` says whether it is running.
 
 Errors: 400 `VALIDATION_ERROR` · **401** (no token) · **403** (fan) [PDF] · 404 `MATCH_NOT_FOUND` · 409 `DEMO_ALWAYS_LIVE` (`stop` on demo) · 409 `MATCH_COMPLETED` (`start` or `step` on a finished match) · 409 `TOO_MANY_SIMULATIONS` · 429 `RATE_LIMITED` (30/min per admin).
 

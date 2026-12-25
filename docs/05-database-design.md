@@ -239,7 +239,7 @@ create table push_subscriptions (
 | Table | Rows (steady state) | Key decisions |
 |---|---|---|
 | `users` | tens to hundreds | `uuid` ids (non-enumerable). Email normalised to lower-case in code and enforced by `check`. `role` is a check-constrained text (simpler than an enum to migrate). |
-| `matches` | < 10 | **`text` id** because the contract requires the id `demo` [PDF]. `last_seq` is the **seq allocator**. `current_innings`/`current_over` are denormalised for O(1) lock checks. `sim_state` stores the simulator cursor (striker, bowler rotation, RNG state) so restarts resume seamlessly. |
+| `matches` | < 10 | **`text` id** because the contract requires the id `demo` [PDF]. `last_seq` is the **seq allocator**. `current_innings`/`current_over` are denormalised for O(1) lock checks. `sim_state` stores the simulator cursor (striker, bowler rotation, RNG state) so restarts resume seamlessly. `sim_running` (migration 007) remembers that an admin started the match, so a restarted server goes on with it. |
 | `innings` | grows ~6/hour for demo | Composite PK `(match_id, number)`. `number` is **monotonic forever** for `demo` (D5). `summary` jsonb holds G2 output. |
 | `balls` | ≤ ~600 for demo (retention) + other matches | **PK `(match_id, seq)`** gives uniqueness per match **and** the replay index. Check constraints encode cricket legality so bad rows can't exist. |
 | `predictions` | grows slowly | **Unique `(user_id, match_id, innings, over_no)`** = "one per fan per over" [PDF], enforced by the DB. Partial index for scoring open predictions. |

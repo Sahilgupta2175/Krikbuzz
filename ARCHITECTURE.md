@@ -149,6 +149,7 @@ erDiagram
     bool is_demo
     bigint last_seq "seq allocator"
     jsonb sim_state "resume point"
+    bool sim_running "an admin wants it to run"
   }
   innings {
     text match_id PK
@@ -201,7 +202,7 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | Failure | What happens |
 |---|---|
 | Fan's network drops | Reconnect and replay from `since` |
-| API restarts or deploys | The old process hands the match over, closes sockets with `1001`, clients reconnect and replay |
+| API restarts or deploys | The old process hands the match over, closes sockets with `1001`, clients reconnect and replay. The new one goes on with the demo and with every match an admin started and did not stop (`sim_running`) |
 | Two processes on one database | Only one bowls; the other passes its balls on (below) |
 | The bowling process is killed | Another takes over once the 8 s lease runs out |
 | Database write fails | Nothing is stored, the same ball is retried on the next tick |

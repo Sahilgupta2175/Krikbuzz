@@ -8,6 +8,8 @@ Nothing in the application source was changed during this audit.
 >
 > **Second update, same day.** KB-13, KB-14, KB-16 and KB-17 are fixed too, and live since 09:08 UTC (commit `8694a87`). KB-14 was worse than these reports first said: 100 fans who all predict stopped the balls for 19.5 s. Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p1-fixes).
 >
+> **Third update, same day.** KB-18 and KB-20 are fixed and live since 10:27 UTC (commit `c426259`). For KB-19 you decided to keep the check on common passwords, and the README explains it. Results are in [11](11-PERFORMANCE-TESTING.md#after-the-signup-and-restart-fixes).
+>
 > **Correction, same day.** I had taken the hosting facts from `render.yaml`. The live service does not follow that file: it runs in **Oregon**, on the **free** plan, and deploys on every commit without waiting for CI. That is a new P0 finding, [KB-45](15-IMPLEMENTATION-ROADMAP.md#kb-45--the-live-service-does-not-follow-renderyaml). The statements about it in these reports are corrected. Since then you have set Render to wait for CI.
 
 ## The short answer

@@ -1,6 +1,6 @@
 # 15 · Implementation roadmap
 
-**State on 25 December.** The P0 code fixes are live since 07:28 UTC, commit `e6b244e`, and four P1 fixes since 09:08 UTC, commit `8694a87`.
+**State on 25 December.** The P0 code fixes are live since 07:28 UTC, commit `e6b244e`, four P1 fixes since 09:08 UTC, commit `8694a87`, and three more since 10:27 UTC, commit `c426259`.
 
 | P0 | State |
 |---|---|
@@ -10,7 +10,9 @@
 | KB-45 (new) | Auto-Deploy now waits for CI (you changed it). **Still waiting for you:** plan, `NODE_ENV`, `TRUST_PROXY` |
 | KB-02 | Depends on committing in steps until the deadline |
 | KB-13, KB-14, KB-16, KB-17 | **Fixed and live.** KB-16 is checked on the live link; the others only locally |
-| KB-11, KB-12, KB-15, KB-18 to KB-22, and P2 to P4 | Not started |
+| KB-18, KB-20 | **Fixed and live.** On the live link only the new page and a match started by an admin are checked; the rest only locally |
+| KB-19 | **Decided by you:** the check stays. The README and the API document now explain it |
+| KB-11, KB-12, KB-15, KB-21, KB-22, and P2 to P4 | Not started |
 
 Measured results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes), for P1 [here](11-PERFORMANCE-TESTING.md#after-the-p1-fixes). Line numbers below refer to commit `f1ac06f`.
 
@@ -286,6 +288,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 - **Approach:** replace the import. Existing hashes stay valid. If it does not install on Render, run two hashes at a time at most.
 - **Size:** small. **Depends on:** nothing.
 - **Verify:** the signup test: ball p95 under 100 ms.
+- **Done with the native package.** It installs on Render, and existing passwords still work. 50 signups at once now delay a ball by at most 31 ms on this laptop. On a tenth of a processor the signup itself is still slow: 10 at once take about 20 s. Figures and what is not measured are in [11](11-PERFORMANCE-TESTING.md#after-the-signup-and-restart-fixes).
 
 ### KB-19 · Common passwords are refused
 
@@ -298,6 +301,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 - **Approach:** remove the check, or keep it and explain it in the README.
 - **Size:** small. **Depends on:** your choice.
 - **Verify:** sign up with `password123`.
+- **Your decision, 25 December: keep the check.** The [README](../../README.md#test-logins) and the [API document](../06-api-design.md) now say that such passwords get a 400, and the README gives one that works. The risk stays: a script that nobody adapts fails at signup.
 
 ### KB-20 · Admin matches freeze and still look live
 
@@ -310,6 +314,8 @@ Found after the P0 deploy, by reading the service's settings in Render.
 - **Approach:** store "should be running" on the match. The page uses the time of the last ball.
 - **Size:** medium. **Depends on:** nothing.
 - **Verify:** start it, restart the server, and see it continue.
+- **Done.** The match remembers that an admin started it ([007](../../api/migrations/007_sim_running.sql)), and the server goes on with it. A match that was stopped stays paused. The match page says "Paused" 20 s after the last ball; the home page asks `/api/status`.
+- **What it does not do:** a match started before this change is not remembered, so an admin has to start it once more. With two servers, a stop that reaches the one that is not bowling still does not stop the match, and the home page could call a match paused that the other server bowls. Both belong to KB-12.
 
 ### KB-21 · Logged-in flows were never checked on the live link
 
@@ -352,7 +358,7 @@ Found after the P0 deploy, by reading the service's settings in Render.
 | KB-31 | The laptop uses the production database. `api/.env` | One shared file | Changes production / local database | Could reset live passwords | You change your `.env`. I add a guard that refuses a remote database in development | Small | **KB-45: the live service runs as `development` today, so this guard would stop it** | `npm run dev` refuses |
 | KB-32 | Token, script policy, certificate. [vercel.json:42](../../web/vercel.json#L42), `DATABASE_SSL` | Convenient defaults | Broad / narrow | Second line of defence only | Exact API host in the policy; Supabase certificate | Small | None | Header check, connection test |
 | KB-33 | Balls list stops at 2,000 silently. [matches.routes.ts:38](../../api/src/modules/matches/matches.routes.ts#L38) | Safety limit | Silent / announced | Not reached today: about 600 kept | Add `has_more` | Small | None | Contract test |
-| KB-46 | A deploy pauses the feed. [server.ts:37](../../api/src/server.ts#L37) | The old server does not hand the match over, so the new one waits for the 8.4 s lease. Its log has no "shutting down" line. Perhaps the stop signal does not get through `npm start`; not proven | 9.8 s and 9.9 s without a ball at the two deploys on 25 December / under 3 s. At the second, a connected fan saw nothing for 14.6 s, because the old connection was dropped late | Breaks "a ball every 3 s" once per deploy | Start with `node dist/server.js` directly, then read the log at the next deploy | Small | None | No gap over 3 s across a deploy |
+| KB-46 | A deploy pauses the feed. [server.ts:37](../../api/src/server.ts#L37) | The old server does not hand the match over, so the new one waits for the 8.4 s lease. Its log has no "shutting down" line. Perhaps the stop signal does not get through `npm start`; not proven | 9.8 s, 9.9 s and 9.6 s without a ball at the three deploys on 25 December / under 3 s. At the second, a connected fan saw nothing for 14.6 s, because the old connection was dropped late | Breaks "a ball every 3 s" once per deploy | Start with `node dist/server.js` directly, then read the log at the next deploy | Small | None | No gap over 3 s across a deploy |
 | KB-47 | The heartbeat checks Render's proxy, not the fan. See [07](07-REALTIME-ARCHITECTURE.md#kb-47--the-heartbeat-checks-renders-proxy-not-the-fan) | The proxy seems to answer pings | Some dead connections stay counted / dropped | Uses up the shared limit of 200 (KB-15) | Set `TRUST_PROXY` first; then let the browser send a small sign of life | Small | KB-15 | Killed clients disappear within a minute |
 
 ## P3

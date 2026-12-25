@@ -177,6 +177,8 @@ flowchart TD
 
 **Losing the network.** "Reconnecting…", then "Catching up…", then live, with nothing skipped (§S9 for a page opened offline).
 
+**Nobody is bowling.** A match other than the demo says "Paused" instead of "Live" once its last ball is 20 seconds old, and stands under "Paused" on the matches page.
+
 ---
 
 ## 9. Screens

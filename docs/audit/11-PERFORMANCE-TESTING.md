@@ -150,6 +150,37 @@ Part of the "after" time is a deliberate random delay of up to 2 s, so that all 
 - **No real model was tested.** How many of its good lines the guard refuses is unknown. A refused line costs nothing but variety, because the template or computed answer is shown.
 - If the message with the standings is lost, a fan sees the result up to 30 s late. A prediction made on another device shows up when the page is opened again.
 
+### After the signup and restart fixes
+
+LOCAL, 25 December, database on the same laptop. The small processor is a Linux container limited to a tenth of one, like the live free plan.
+
+**Many signups at the same moment (KB-18).** One run each.
+
+| | Before | After |
+|---|---|---|
+| Laptop, 10 signups: latest ball | 934 ms | **19 ms** |
+| Laptop, 50 signups: latest ball | 4,978 ms | **31 ms** |
+| Laptop, 50 signups: slowest health check | 4,950 ms | 10 ms |
+| Laptop, 50 signups: all done after | 11.2 s | 2.8 s |
+| Tenth of a processor, 10 signups: latest ball | 1,196 ms | **103 ms** |
+| Tenth of a processor, 10 signups: all done after | 23.7 s | 20.8 s |
+| Tenth of a processor, 50 signups: latest ball | **97.8 s** | **Not measured** |
+
+**The signup itself stays slow on the free plan.** With 10 at once, half of the fans waited 16.7 s or longer, because the hashing needs the same processor time as before. It only no longer holds up the balls. A larger plan (KB-45) is the remedy.
+
+**A match an admin started, across a restart (KB-20).** Real servers, stopped by killing the process.
+
+| Check | Before | After |
+|---|---|---|
+| Server killed, new one started | Frozen at ball 4 | Goes on after 8.6 s |
+| Two servers at once, the older one killed | Not tested | Goes on |
+| Stopped by the admin, then a new server | Not tested | Stays paused |
+| Ball numbers | No gap, none twice | No gap, none twice |
+
+The 8.6 s are the lease: a killed server cannot hand its match over.
+
+**Tests.** API 933 of 933. Web 396 of 396, but **not in every run on this laptop**: in 3 of 15 complete runs, 2 or 3 tests went over a time limit. The same tests take as long with the old code, which passed all of its 10 runs. I could not provoke the failure, so the cause is not proven. The checks on GitHub passed.
+
 ### On the live link after the deploy
 
 LIVE, 25 December, 07:28 to 07:37 UTC, commit `e6b244e`, from a laptop in India, without login.
@@ -184,6 +215,19 @@ LIVE, 25 December, 09:05 to 09:12 UTC, commit `8694a87`, from a laptop in India,
 | Warnings or errors in the server log, first 2.5 minutes | None |
 
 **Not checked live:** KB-14 needs many logins, KB-13 a frozen database, and KB-17 a connected model. Balls bowled before the deploy keep their old line until their innings is deleted.
+
+### On the live link after the signup and restart fixes
+
+LIVE, 25 December, 10:27 to 10:42 UTC, commit `c426259`, without login.
+
+| Check | Result |
+|---|---|
+| Balls across the deploy, read from the API | 494 balls, none missing, none twice |
+| Pause caused by the deploy | **9.6 s without a ball** (KB-46) |
+| Native `bcrypt` on Render | The server starts with it. No signup was made |
+| `final-2026`, still since 22 December | Started by an admin at 10:40 UTC. The balls come in order, and both pages say "Live" |
+
+**Not checked live:** many signups at once, the word "Paused", and an admin match across a restart. The next deploy with a change in the API shows the last one, if `final-2026` is running then.
 
 ### Correctness under pressure
 
