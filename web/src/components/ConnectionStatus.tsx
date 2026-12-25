@@ -10,9 +10,11 @@ const TEXT: Record<ConnState, string> = {
 };
 
 // A dot and a word, so the state is never colour alone. The dot is solid only while the numbers really are live.
-export function ConnectionStatus({ state, onInk = false }: { state: ConnState; onInk?: boolean }) {
-  const live = state === 'live';
-  const waiting = !live && state !== 'offline' && state !== 'failed';
+// `paused`: the connection is fine, but nobody is bowling, so "Live" would not be true.
+export function ConnectionStatus({ state, paused = false, onInk = false }: { state: ConnState; paused?: boolean; onInk?: boolean }) {
+  const connected = state === 'live';
+  const live = connected && !paused;
+  const waiting = !connected && state !== 'offline' && state !== 'failed';
   const tone = onInk ? (live ? 'text-paper' : 'text-mist') : live || state === 'failed' ? 'text-red' : 'text-quiet';
   return (
     <p role="status" className={`kicker flex shrink-0 items-center gap-1.5 ${tone}`}>
@@ -20,7 +22,7 @@ export function ConnectionStatus({ state, onInk = false }: { state: ConnState; o
         aria-hidden="true"
         className={`size-2 rounded-full ${live ? (onInk ? 'bg-butter' : 'bg-current') : 'border-2 border-current'} ${waiting ? 'animate-wait' : ''}`}
       />
-      <span>{TEXT[state]}</span>
+      <span>{connected && paused ? 'Paused' : TEXT[state]}</span>
     </p>
   );
 }

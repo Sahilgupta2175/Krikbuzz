@@ -22,6 +22,8 @@ type LiveState = {
   failure: string | null;
   /** When the numbers on screen were last updated (ms), for "offline, as of 20:14" */
   asOf: number | null;
+  /** When the last ball was bowled (ms). For a ball that came in live this device's own clock, which may be wrong but never disagrees with itself */
+  lastBallAt: number | null;
   /** The connection went offline at some point since it was last live, so "back online" is true news */
   wasOffline: boolean;
 
@@ -60,10 +62,11 @@ export const useLiveMatch = create<LiveState>((set) => ({
   announcement: '',
   failure: null,
   asOf: null,
+  lastBallAt: null,
   wasOffline: false,
 
   reset: (matchId, since) =>
-    set({ matchId, balls: [], lastSeq: since, conn: 'connecting', ready: false, pingMs: null, notice: null, announcement: '', failure: null, asOf: null, wasOffline: false }),
+    set({ matchId, balls: [], lastSeq: since, conn: 'connecting', ready: false, pingMs: null, notice: null, announcement: '', failure: null, asOf: null, lastBallAt: null, wasOffline: false }),
 
   restore: (matchId, balls, savedAt, conn) =>
     set({ matchId, balls, lastSeq: balls.at(-1)?.seq ?? 0, conn, ready: true, pingMs: null, notice: null, announcement: '', failure: null, asOf: savedAt, wasOffline: true }),
@@ -74,7 +77,8 @@ export const useLiveMatch = create<LiveState>((set) => ({
       const last = fresh.at(-1);
       if (!last) return s;
       const balls = [...s.balls, ...fresh].slice(-MAX_BALLS);
-      return { balls, lastSeq: last.seq, announcement: announce(balls.at(-2), last) ?? s.announcement, asOf: Date.now() };
+      const lastBallAt = s.conn === 'live' ? Date.now() : Date.parse(last.created_at);
+      return { balls, lastSeq: last.seq, announcement: announce(balls.at(-2), last) ?? s.announcement, asOf: Date.now(), lastBallAt };
     }),
 
   applyCommentary: (seq, text, source) =>

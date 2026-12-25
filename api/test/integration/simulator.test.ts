@@ -6,6 +6,7 @@ import { scoreSnapshot, sumBalls } from '../../src/modules/matches/scoreboard.js
 import { hub } from '../../src/modules/realtime/hub.js';
 import { pruneDemoMatches } from '../../src/modules/maintenance/retention.js';
 import { newMatchState, nextDelivery } from '../../src/modules/simulator/engine.js';
+import { SimulatorManager } from '../../src/modules/simulator/manager.js';
 import { MatchRunner } from '../../src/modules/simulator/runner.js';
 import { cleanupTestMatches, createTestMatch, sleep } from '../helpers/matches.js';
 
@@ -215,5 +216,67 @@ describe('runner timing and control', () => {
     await r.shutdown();
     const { rows } = await pool.query('select seq from balls where match_id = $1 order by seq', [id]);
     expect(rows.map((x) => Number(x.seq))).toEqual(Array.from({ length: rows.length }, (_, i) => i + 1));
+  });
+});
+
+describe('matches an admin started, across a restart (KB-20)', () => {
+  const boot = async () => {
+    const m = new SimulatorManager();
+    await m.resume();
+    return m;
+  };
+  const running = (m: SimulatorManager, id: string) => (m.status() as Record<string, { running: boolean }>)[id]?.running ?? false;
+  const until = async (ok: () => Promise<boolean>) => {
+    for (let i = 0; i < 100 && !(await ok()); i++) await sleep(20);
+    expect(await ok()).toBe(true);
+  };
+
+  it('go on where they stopped, with no gap in the ball numbers', async () => {
+    const id = await createTestMatch();
+    const before = new SimulatorManager();
+    await before.command(id, 'start');
+    await until(async () => (await lastSeq(id)) >= 1);
+    await before.stopAll(); // what SIGTERM does
+    const stoppedAt = await lastSeq(id);
+
+    const after = await boot();
+    expect(running(after, id)).toBe(true);
+    await until(async () => (await lastSeq(id)) > stoppedAt);
+    await after.stopAll();
+    const { rows } = await pool.query('select seq from balls where match_id = $1 order by seq', [id]);
+    expect(rows.map((r) => Number(r.seq))).toEqual(rows.map((_, i) => i + 1));
+  });
+
+  it('stay paused when the admin had stopped them, or only stepped them', async () => {
+    const [stopped, stepped] = [await createTestMatch(), await createTestMatch()];
+    const before = new SimulatorManager();
+    await before.command(stopped, 'start');
+    await before.command(stopped, 'stop');
+    await before.command(stepped, 'step', 2);
+    await before.stopAll();
+
+    const after = await boot();
+    expect([running(after, stopped), running(after, stepped)]).toEqual([false, false]);
+    await after.stopAll();
+  });
+
+  it('are left alone once they are finished', async () => {
+    const id = await createTestMatch({ overs: 1 });
+    const before = new SimulatorManager();
+    await before.command(id, 'start');
+    await before.stopAll();
+    await stepN(runner(id), 60);
+    expect((await pool.query('select status from matches where id = $1', [id])).rows[0].status).toBe('completed');
+
+    const after = await boot();
+    expect(running(after, id)).toBe(false);
+    await after.stopAll();
+  });
+
+  it('never brings back more than the 3 an admin may run', async () => {
+    for (let i = 0; i < 4; i++) await pool.query('update matches set sim_running = true where id = $1', [await createTestMatch()]);
+    const after = await boot();
+    expect(Object.values(after.status()).filter((s) => s.running)).toHaveLength(3);
+    await after.stopAll();
   });
 });

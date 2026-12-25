@@ -26,6 +26,7 @@ const wsServer = attachWebSocketServer(server);
 
 // The demo match runs from boot, one ball every SIM_BALL_MIN_MS..SIM_BALL_MAX_MS, and resumes from saved state
 simulator.startDemo();
+simulator.resume().catch((err: unknown) => logger.error({ err }, 'could not resume the matches an admin had started'));
 const stopRetention = startRetention(pool);
 
 server.listen(env.PORT, () => {

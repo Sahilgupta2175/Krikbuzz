@@ -1,18 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Banner, RetryButton } from '../components/Banner';
 import { EmptyState } from '../components/EmptyState';
 import { Page } from '../components/Page';
 import { Skeleton } from '../components/Skeleton';
-import { ApiError, apiGet, apiPost } from '../lib/api';
+import { ApiError, apiPost } from '../lib/api';
 import { formatClock } from '../lib/format';
-import { useMatches } from '../lib/queries';
+import { useMatches, useServerStatus } from '../lib/queries';
 import { loginUrl } from '../lib/redirect';
 import { useTitle } from '../lib/use-title';
 import { plural } from '../lib/words';
 import { useAuth } from '../stores/auth';
-import type { MatchSummary, ServerStatus, SimResult } from '../types/api';
+import type { MatchSummary, SimResult } from '../types/api';
 
 type Command = { match: MatchSummary; action: 'start' | 'stop' | 'step'; balls?: number };
 type LogLine = { id: number; at: number; text: string; failed: boolean };
@@ -51,7 +51,7 @@ function Controls({ match, running, busy, run }: { match: MatchSummary; running:
 function Desk() {
   const queryClient = useQueryClient();
   const matches = useMatches();
-  const status = useQuery({ queryKey: ['status'], queryFn: ({ signal }) => apiGet<ServerStatus>('/api/status', signal), refetchInterval: 5000 });
+  const status = useServerStatus(5000);
   const [log, setLog] = useState<LogLine[]>([]);
   const note = (text: string, failed = false) => setLog((l) => [{ id: (l[0]?.id ?? 0) + 1, at: Date.now(), text, failed }, ...l].slice(0, 50));
 

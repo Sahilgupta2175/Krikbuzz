@@ -34,6 +34,32 @@ describe('Matches page (S1)', () => {
     expect(screen.getByRole('region', { name: 'Finished' })).toBeTruthy();
   });
 
+  // The list calls a match "live" from its first ball to its last, also while nobody bowls (KB-20)
+  const second = { id: 'final-2026', is_demo: false, team_a: 'Chennai Cyclones', team_b: 'Kolkata Comets' };
+  const sim = (running: boolean) => ({ running, finished: false, last_ball_age_ms: null });
+  it.each([
+    ['one that has been stopped', { demo: sim(true), 'final-2026': sim(false) }, 'Paused', 'Also live'],
+    ['one that nobody started since the server did', { demo: sim(true) }, 'Paused', 'Also live'],
+    ['one that is being bowled', { demo: sim(true), 'final-2026': sim(true) }, 'Also live', 'Paused'],
+  ])('says whether a second match is really live: %s', async (_what, simulator, heading, not) => {
+    mockApi({
+      '/api/matches': () => ({ matches: [summary(), summary(second)] }),
+      '/api/status': () => ({ status: 'ok', db: true, uptime_s: 1, ws_clients: 0, version: 'dev', simulator }),
+    });
+    renderAt('/');
+    const h = await screen.findByRole('heading', { name: heading });
+    expect(within(h.closest('section') as HTMLElement).getByRole('link', { name: /Chennai Cyclones/ }).getAttribute('href')).toBe('/match/final-2026');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: not })).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Live now' })).toBeTruthy(); // the demo is always live
+  });
+
+  it('keeps the list when the server does not say what is running', async () => {
+    mockApi({ '/api/matches': () => ({ matches: [summary(), summary(second)] }), '/api/status': () => apiError(500, 'INTERNAL') });
+    renderAt('/');
+    expect(await screen.findByRole('link', { name: /Chennai Cyclones/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Also live' })).toBeTruthy();
+  });
+
   it('shows the score line of a live match', async () => {
     mockApi({ '/api/matches': () => ({ matches: [summary()] }) });
     renderAt('/');

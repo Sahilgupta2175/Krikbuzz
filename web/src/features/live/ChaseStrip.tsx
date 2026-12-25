@@ -36,7 +36,7 @@ export function ChaseStrip({ current, withScore = false }: { current: Current; w
             </p>
           </div>
           <div className="tab:hidden">
-            <ConnectionStatus state={conn} onInk />
+            <ConnectionStatus state={conn} paused={current.paused} onInk />
           </div>
         </div>
       )}
