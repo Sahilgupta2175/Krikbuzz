@@ -90,7 +90,7 @@ Building it showed ten places where the specification was wrong, impossible or w
 | `features/live` | `ScorePanel`, `Crease`, `CompactBar`, `RunsEachOver`, `use-panel-turn.ts` | `LiveView`, `LiveSection`, `OverChart`, `Feed`, `InningsReport`, `SinceYouLeft`, `CopyScore`, `WicketAlerts`, `OfflineScorecard`, `use-over-history.ts` | `ScoreHero`, `ChaseStrip`, `AtTheCrease`, `OverByOver` |
 | `features/predict` | `use-prediction.ts`, `PredictKeys`, `PredictCard`, `Results` | `PredictPanel` | |
 | `features/scorecard`, `board` | `Compare`, `Leaderboard` | `Scorecard` | `Comparison`, `BoardPanel` |
-| `features/matches`, `landing`, `ball` | `MatchList`, `MatchesSheet`; `Hero`, `LiveCard`, `Sections`, `use-innings.ts`, `star.ts`, `story-stage.ts`; `RestingBall`, `load.ts`, `ball-scene.js` | | `LeadMatch`, `MatchRow` |
+| `features/matches`, `landing`, `ball` | `MatchList`, `MatchesSheet`; `Hero`, `LiveCard`, `Sections`, `use-innings.ts`, `star.ts`, `story-stage.ts`; `RestingBall`, `load.ts`, `ball-worker.js`, `ball-scene.js`, `seam.ts` | | `LeadMatch`, `MatchRow` |
 | `web/src/pages` | `LandingPage`, `MePage` | `AuthPage`, `AdminPage`, `MatchCentrePage`, `NotFoundPage` | `MatchesPage` |
 
 **Not touched, on purpose:** `live-client.ts`, `use-live-feed.ts`, `use-current.ts`, `use-snapshot-saver.ts`, `innings.ts`, `ball.ts`, `story.ts`, `situation.ts`, `predict.ts`, `over-ref.ts`, `queries.ts`, `chat.ts`, `ask.ts`, `auth.ts`, `sw/sw.js`. If one of their tests fails, behaviour is broken: stop and find out why.
@@ -469,7 +469,7 @@ In `README.md`, change the description of document 03 in the table (line 39: "Th
 git add -A web docs README.md; git commit -m "chore(web): remove the old design"
 ```
 
-- [ ] **Step 5: A decision for the owner.** From here on the redesign is complete without 3D: every feature is there and the ball is a still picture. It can go live now, with Tasks 9 and 10 as a second release, or wait for them. Do the checks of Task 11 before either release.
+- [x] **Step 5: A decision for the owner.** The owner chose to add Tasks 9 and 10 first. From here on the redesign is complete without 3D: every feature is there and the ball is a still picture. It can go live now, with Tasks 9 and 10 as a second release, or wait for them. Do the checks of Task 11 before either release.
 
 ---
 
@@ -486,13 +486,15 @@ git add -A web docs README.md; git commit -m "chore(web): remove the old design"
 
 **Why it is built like this:** `ball-scene.js` is the file from the approved preview, moved. It is plain JavaScript with a small type file, because it was tuned by eye and a rewrite would only add risk. `load.ts` is the only door to it: the page must be idle, data saver off, the connection better than 2G, and the second frame drawn in under 50 ms. Otherwise the still picture stays, and nobody misses anything.
 
-- [ ] **Step 1: The library**
+> **Built differently, see [What building it showed](#what-building-it-showed).** The patch draws the ball on the page itself, and that froze the page for a second. In the built code it is drawn in a worker: `ball-worker.js` and `seam.ts` are new, `ball-scene.d.ts` is gone, `loadBall()` gives `{ rest, mount } | null`, and `test/ball-load.test.tsx` covers slow, failing and refusing devices. Do not apply the patch to a fresh branch without that change.
+
+- [x] **Step 1: The library**
 
 ```powershell
 npm install three@0.188.0 --prefix web
 ```
 
-- [ ] **Step 2: The failing test**
+- [x] **Step 2: The failing test**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/09-the-ball.patch
@@ -501,7 +503,7 @@ npm test --prefix web -- ball-roll
 
 Expected: FAIL, `rollOf is not a function`.
 
-- [ ] **Step 3: The code, and everything passes**
+- [x] **Step 3: The code, and everything passes**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/09-the-ball.patch
@@ -510,9 +512,9 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  465 passed`. In the build output `ball-scene-….js` is a file of its own, about 141 kB compressed, and the first `index-….js` has not grown by more than 2 kB.
 
-- [ ] **Step 4: Look at it.** The ball rolls a little with each delivery, longer on a four, and jumps on a six. In `/me` switch Celebrations off: it only rolls. Switch Movement to Less: it stands still and turns to its new place.
+- [x] **Step 4: Look at it.** The ball rolls a little with each delivery, longer on a four, and jumps on a six. In `/me` switch Celebrations off: it only rolls. Switch Movement to Less: it stands still and turns to its new place.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): the ball rolls with every delivery"
@@ -534,7 +536,9 @@ git add -A web; git commit -m "feat(web): the ball rolls with every delivery"
 
 **Why it is built like this:** the first screen is ordinary HTML and is complete without 3D. The story switches on only when the 3D code has arrived and the fan has not started to scroll, so the page never jumps under a reading eye. `dispose()` gives the 3D context back, because browsers allow only a few.
 
-- [ ] **Step 1: The failing test**
+> **Built differently.** The scene lives in the worker of Task 9, so `Story` receives a `Scene` that passes messages on. The plain screen and the story now share one layout, and the picture lies exactly where the 3D ball first appears. `test/landing-hero.test.tsx` covers starting, not starting and losing 3D.
+
+- [x] **Step 1: The failing test**
 
 ```powershell
 git apply --include="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/10-landing-story.patch
@@ -543,7 +547,7 @@ npm test --prefix web -- landing-story
 
 Expected: FAIL, the import cannot be resolved.
 
-- [ ] **Step 2: The code, and everything passes**
+- [x] **Step 2: The code, and everything passes**
 
 ```powershell
 git apply --exclude="web/test/*" docs/superpowers/plans/2026-12-25-ui-redesign/10-landing-story.patch
@@ -552,9 +556,9 @@ npm run typecheck --prefix web; npm run lint --prefix web; npm test --prefix web
 
 Expected: `Tests  467 passed`.
 
-- [ ] **Step 3: Look at it.** Scroll the landing page slowly down and back up, on a wide window and at 390 × 844, in light and dark. Turn the ball with the mouse and with the arrow keys. With Movement on Less only the first and the last picture are there.
+- [x] **Step 3: Look at it.** Scroll the landing page slowly down and back up, on a wide window and at 390 × 844, in light and dark. Turn the ball with the mouse and with the arrow keys. With Movement on Less only the first and the last picture are there.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git add -A web; git commit -m "feat(web): every stitch is one ball"
@@ -628,7 +632,7 @@ Then open the browser console on `/` and on a match: no red line.
 
 ## What building it showed
 
-Tasks 0 to 8 were built on 25 December 2026 on `feat/ui-redesign`. Every step passed as planned. Looking at each page, and watching the real live match through a read-only copy of the page, found faults that no test had caught. They are fixed in commits of their own, so the patches in the folder are the code **before** these fixes:
+Tasks 0 to 10 were built on 25 December 2026 on `feat/ui-redesign`. Every step passed as planned. Looking at each page, and watching the real live match through a read-only copy of the page, found faults that no test had caught. They are fixed in commits of their own, so the patches in the folder are the code **before** these fixes:
 
 | Fault | Fix |
 |---|---|
@@ -641,8 +645,12 @@ Tasks 0 to 8 were built on 25 December 2026 on `feat/ui-redesign`. Every step pa
 | In the first innings of a new match the chart offered to show the **previous** match as the other side | Only the same match is offered |
 | The landing page said "48 balls bowled" after eight overs, and an upcoming match cut off the second team | "Mumbai bat next", and short names |
 | In Match control the text touched the edge of the card, and the header had two heights | The card stands around the table; one height everywhere |
+| **Building the 3D ball froze the page for 1.2 s** on a fast laptop and 2.3 s on one slowed six times, just when a fan starts to tap. A third of it is the light in the leather, the rest is compiling | The ball is built and drawn in a worker. The page itself has no long task any more on the laptop, and none above 200 ms when slowed six times. A browser that cannot draw in a worker keeps the picture |
+| When the landing story began, the page shifted by 0.07 on a phone and 0.09 on a wide screen, and the ball changed its size and turn | The next section no longer reaches into the first screen; picture and 3D ball have one size, place and pose. Now 0.00 |
+| The focus ring and the touch area of the ball were larger than the ball and lay over the score | They follow the ball as it is seen, under the card |
+| With real data the score card on the landing page grew when it arrived, 0.045 | Its height is reserved while it loads: 0.02 on a phone, 0.00 on a wide screen |
 
-Tasks 9 and 10 do not touch the same lines, so their patches still apply.
+**Measured at the end of Task 10:** 484 tests. First JavaScript 129.9 kB, styles 10.9 kB, the 3D ball in its worker 140.3 kB, compressed. axe: 60 of 60 scans of the pages clean, and 16 of 16 along the landing story. Scrolling the story draws 85 to 122 pictures a second, also slowed four times. **The first download now has 0.1 kB left of its 130.**
 
 ## Where each part of the specification is built
 
