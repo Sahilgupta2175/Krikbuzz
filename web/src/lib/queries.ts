@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiError, apiGet } from './api';
 import { saveMatchesSnapshot } from './offline-snapshot';
 import { useAuth } from '../stores/auth';
-import type { ChatMessage, LeaderboardResponse, MatchDetail, MatchSummary, Prediction } from '../types/api';
+import type { ChatMessage, LeaderboardResponse, MatchDetail, MatchSummary, MyPredictions } from '../types/api';
 
 /** While the server is not answering, ask again this often, so a saved scorecard turns live by itself */
 export const RETRY_WHILE_DOWN_MS = 10_000;
@@ -36,13 +36,14 @@ export const useMatch = (id: string) =>
     retry: retryOnce,
   });
 
-// The leaderboard is public. It is also refetched whenever the server pushes a new one (see use-live-feed).
+// The leaderboard is public. The server pushes a new one after every scored over (see use-live-feed), so asking again
+// only matters if a push got lost, or for the rank of a fan below the pushed rows.
 export const useLeaderboard = (matchId: string) => {
   const userId = useAuth((s) => s.user?.id ?? null); // "me" differs per fan
   return useQuery({
     queryKey: ['leaderboard', matchId, userId],
     queryFn: ({ signal }) => apiGet<LeaderboardResponse>(`/api/matches/${encodeURIComponent(matchId)}/leaderboard?limit=20`, signal),
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
 };
 
@@ -52,8 +53,9 @@ export const useMyPredictions = (matchId: string) => {
     queryKey: ['mine', matchId, userId],
     enabled: userId !== null,
     queryFn: ({ signal }) =>
-      apiGet<{ predictions: Prediction[]; total_points: number }>(`/api/matches/${encodeURIComponent(matchId)}/predictions/me`, signal),
-    refetchInterval: 5000, // an over is only about 15 seconds long, so keep the "scored" state close behind it
+      apiGet<MyPredictions>(`/api/matches/${encodeURIComponent(matchId)}/predictions/me`, signal),
+    // use-live-feed asks again when an over I predicted is scored. This is for when that message got lost.
+    refetchInterval: (query) => (query.state.data?.predictions.some((p) => p.status === 'open') ? 30_000 : false),
   });
 };
 

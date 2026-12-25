@@ -78,17 +78,15 @@ describe('Board tab', () => {
     expect(screen.getByRole('tab', { name: 'Predict' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  it('refreshes at once when the server pushes new standings', async () => {
+  it('shows new standings the server pushes, without asking for them', async () => {
     const fetchMock = api();
     renderAt('/match/demo?tab=board');
     await goLive();
     await screen.findByText('No points yet.');
 
-    board = () => ({ match_id: 'demo', leaderboard: [row(1, 'a', 'Asha', 10, 1)] });
-    await send({ type: 'leaderboard', match_id: 'demo', innings: 1, over: 4, actual_runs: 7, leaderboard: [] });
+    await send({ type: 'leaderboard', match_id: 'demo', innings: 1, over: 4, actual_runs: 7, leaderboard: [row(1, 'a', 'Asha', 10, 1)] });
     expect(await screen.findByText('Asha')).toBeTruthy();
-    const loads = fetchMock.mock.calls.filter(([u]) => String(u).includes('/leaderboard')).length;
-    expect(loads).toBeGreaterThanOrEqual(2);
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('/leaderboard'))).toHaveLength(1);
   });
 
   it('shows an error with a retry that works', async () => {
