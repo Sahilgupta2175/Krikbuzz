@@ -147,7 +147,7 @@ describe('taking an over to another section', () => {
     expect(asked[0]?.body).toEqual({ question: 'What happened in this over?', over: { innings: 2, over: 0 } });
     expect(screen.getByRole('link', { name: 'See over 1' })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole('button', { name: 'The whole match' }));
+    await userEvent.click(screen.getByRole('button', { name: 'This match' }));
     await userEvent.click(screen.getByRole('button', { name: 'Run rate?' }));
     await waitFor(() => expect(asked).toHaveLength(2));
     expect(asked[1]?.body).toEqual({ question: "What's the run rate?" });
@@ -163,7 +163,7 @@ describe('taking an over to another section', () => {
     await waitFor(() => expect(posted[0]?.body).toEqual({ text: '[Over 1, innings 2] Steady start' }));
     const log = screen.getByRole('log', { name: 'Chat messages' });
     expect(await within(log).findByText('Steady start')).toBeTruthy();
-    expect(within(log).getByRole('link', { name: 'Over 1: 6 runs' }).getAttribute('href')).toContain('over=2.1');
+    expect(within(log).getByRole('link', { name: /^Over 1: 6 runs/ }).getAttribute('href')).toContain('over=2.1');
     expect(screen.queryByText(/^Sharing/)).toBeNull(); // sent, so no longer attached
   });
 
