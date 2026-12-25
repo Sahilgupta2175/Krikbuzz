@@ -28,11 +28,12 @@ export function Crease({ current }: { current: Current }) {
 
   return (
     <ul aria-label="At the crease">
+      {/* Keyed by place, not by name: when the strike changes the words change, and no line moves */}
       {pair.map((name, i) => {
-        if (last.wicket && name === last.batter) return <Line key={name} who="New batter next" />;
+        if (last.wicket && name === last.batter) return <Line key={i} who="New batter next" />;
         const b = card?.batters.find((x) => x.name === name);
         return (
-          <Line key={name} who={name} does={i === 0 ? 'on strike' : undefined} strong={i === 0}>
+          <Line key={i} who={name} does={i === 0 ? 'on strike' : undefined} strong={i === 0}>
             {b && <b>{b.runs}</b>} {b && <span className="soft">({b.balls})</span>}
           </Line>
         );
@@ -50,7 +51,7 @@ export function ThisOver({ current }: { current: Current }) {
   if (!over) return null;
   return (
     <section aria-label={`Over ${over.over + 1}`} className="flex items-center justify-between gap-3">
-      <h2 className="h3">{over.complete ? `Over ${over.over + 1}` : 'This over'}</h2>
+      <h2 className="h3 shrink-0 whitespace-nowrap">{over.complete ? `Over ${over.over + 1}` : 'This over'}</h2>
       <OverMarks balls={over.balls} toCome={over.complete ? 0 : 6 - over.balls.filter((b) => b.legal).length} fresh={newest} />
     </section>
   );

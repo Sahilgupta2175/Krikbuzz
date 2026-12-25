@@ -14,7 +14,7 @@ export const STATE_WORDS: Record<ConnState, string> = {
 export function ConnectionStatus({ state, paused = false }: { state: ConnState; paused?: boolean }) {
   const idle = state === 'live' && paused;
   return (
-    <p role="status" className={`status shrink-0 ${idle ? 'bars' : state === 'live' ? '' : 'ring'}`}>
+    <p role="status" className={`status shrink-0 ${idle ? 'bars' : state === 'live' ? '' : 'waiting'}`}>
       <i aria-hidden="true" />
       <span>{idle ? 'Paused' : STATE_WORDS[state]}</span>
     </p>

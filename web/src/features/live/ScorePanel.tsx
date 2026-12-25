@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { ConnectionStatus } from '../../components/ConnectionStatus';
 import { Icon } from '../../components/Icon';
 import { atThisStage, equation, outWords, paceLines, progress } from '../../lib/chase';
@@ -55,6 +55,7 @@ export function ScorePanel({ match, current, onTeam }: { match: MatchDetail; cur
   const [pace, rate] = paceLines(situation, first, useTheirs(current));
   const marked = pace?.endsWith('at this stage');
   const out = balls.at(-1)?.wicket && wholeInnings(balls).includes(current.innings) ? outWords(balls.filter((b) => b.innings === current.innings), match.overs_per_innings) : null;
+  const words = out ?? equation(situation);
   const running = match.status === 'live' || conn !== 'live';
 
   return (
@@ -69,7 +70,9 @@ export function ScorePanel({ match, current, onTeam }: { match: MatchDetail; cur
       </div>
       {score && <Score runs={score.runs} wickets={score.wickets} />}
       {score && <p className="soft num">{score.overs} overs</p>}
-      <p className="h2 num mt-2.5">{out ?? equation(situation)}</p>
+      <p className="h2 num mt-2.5 one-line" style={{ '--n': words.length } as CSSProperties}>
+        {words}
+      </p>
       {score && <ChaseBar current={current} />}
       <p className="sayer small num min-h-11">
         {marked && <i aria-hidden="true" className="notch" />}
