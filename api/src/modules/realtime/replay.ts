@@ -24,6 +24,14 @@ export type ReplayChannelOptions = {
 
 const DEFAULT_MAX_BUFFER = 5000;
 
+// Fans are replayed the same ball objects (recent-balls.ts), so each is turned into text once, not once per fan
+const texts = new WeakMap<LiveMessage, string>();
+function textOf(ball: LiveMessage): string {
+  let text = texts.get(ball);
+  if (text === undefined) texts.set(ball, (text = JSON.stringify(ball)));
+  return text;
+}
+
 export class ReplayChannel {
   private buffering = true;
   private closed = false;
@@ -64,7 +72,7 @@ export class ReplayChannel {
     for (;;) {
       const page = await fetchPage(this.lastBallSeq);
       if (this.closed) return;
-      for (const ball of page) this.emitBall(ball, JSON.stringify(ball));
+      for (const ball of page) this.emitBall(ball, textOf(ball));
       if (page.length < pageSize) break;
     }
 

@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { pool } from '../../src/db/pool.js';
+import { ballsSince } from '../../src/modules/matches/balls.repo.js';
 import { hub } from '../../src/modules/realtime/hub.js';
 import { MatchRunner } from '../../src/modules/simulator/runner.js';
 import { cleanupTestMatches, createTestMatch, sleep } from '../helpers/matches.js';
@@ -120,6 +121,64 @@ describe('M3 reconnect: a fan gets every missed ball, in order, before live ones
       c.close();
     }
   }, 30_000);
+});
+
+describe('a crowd joining at once (KB-08)', () => {
+  // Every query is about 170 ms in production and the pool has 4 connections, so two queries per fan made the
+  // last of 50 fans wait 5.9 s, and held live balls back from them for as long
+  it('60 fans joining together cost a handful of queries, and each gets exactly what they missed', async () => {
+    const id = await createTestMatch();
+    await stepN(runner(id), 30);
+    const query = vi.spyOn(pool, 'query');
+    const fans = await Promise.all(Array.from({ length: 60 }, (_, i) => TestClient.connect(srv.wsUrl(`?matchId=${id}&since=${i % 30}`))));
+    await Promise.all(fans.map((c) => c.waitForReplayComplete()));
+    const queries = query.mock.calls.length;
+    query.mockRestore();
+    fans.forEach((c, i) => expect(c.ballSeqs()).toEqual(range((i % 30) + 1, 30)));
+    expect(queries).toBeLessThanOrEqual(4);
+    fans.forEach((c) => c.close());
+  });
+
+  // Sending everything to everyone in one go kept the event loop, and so the next ball, waiting for 3.3 s
+  it('one fan is replayed per turn of the event loop, and a ball is turned into text once for all of them', async () => {
+    const id = await createTestMatch();
+    await stepN(runner(id), 60);
+    let turn = 0;
+    let next = setImmediate(function count() {
+      turn++;
+      next = setImmediate(count);
+    });
+    const turns: number[] = [];
+    const send = WebSocket.prototype.send;
+    const sends = vi.spyOn(WebSocket.prototype, 'send').mockImplementation(function (this: WebSocket, ...args: unknown[]) {
+      if (String(args[0]).includes('replay_complete')) turns.push(turn);
+      return (send as (...a: unknown[]) => void).apply(this, args);
+    });
+    const stringify = vi.spyOn(JSON, 'stringify');
+    const fans = await Promise.all(Array.from({ length: 30 }, () => TestClient.connect(srv.wsUrl(`?matchId=${id}`))));
+    await Promise.all(fans.map((c) => c.waitForReplayComplete()));
+    const texts = stringify.mock.calls.filter(([m]) => (m as { type?: string } | null)?.type === 'ball').length;
+    clearImmediate(next);
+    stringify.mockRestore();
+    sends.mockRestore();
+    expect(new Set(turns).size).toBe(30);
+    expect(texts).toBe(60);
+    fans.forEach((c) => c.close());
+  });
+
+  it('a replay from memory is exactly what the database would return', async () => {
+    const id = await createTestMatch();
+    const r = runner(id);
+    await stepN(r, 5);
+    const watching = await TestClient.connect(srv.wsUrl(`?matchId=${id}`));
+    await watching.waitForReplayComplete();
+    await stepN(r, 20); // these reach memory from the hub, not from a query
+    const late = await TestClient.connect(srv.wsUrl(`?matchId=${id}&since=2`));
+    await late.waitForReplayComplete();
+    expect(late.balls()).toEqual(await ballsSince(pool, id, 2, 100));
+    watching.close();
+    late.close();
+  });
 });
 
 describe('M3 fan-out: every fan gets every ball within 1 second', () => {
