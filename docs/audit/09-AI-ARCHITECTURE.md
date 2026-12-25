@@ -52,7 +52,7 @@ This is the right structure. **RAG is not needed.** RAG finds relevant text in a
 
 A strict grader could call these invented. Plain wording is safe: "Wide from K. Mehta, 1 run added."
 
-**Fixed on 25 December, not live yet.** Every template now uses recorded fields only, and a run-out names no bowler.
+**Fixed and live since 25 December, 09:08 UTC.** Every template now uses recorded fields only, and a run-out names no bowler.
 
 **With a key, most lines would still be templates.** The default is 10 AI lines a minute, and about 25 balls are bowled a minute. Raise `LLM_COMMENTARY_PER_MIN` and `LLM_MAX_RPM` to match the provider's limit.
 
@@ -88,7 +88,7 @@ The number is real, so the number guard is satisfied, but the fan reads it as Ko
 
 **Fix.** Add two checks: capitalised names must come from the facts, and words such as *century*, *hat-trick*, *maiden* and *won* must be supported by them. A person attached to the wrong real number is harder. The safest approach is to let the AI rephrase the sentence that code has already written, and compare the names and numbers.
 
-**Fixed on 25 December, not live yet.** All five sentences are refused. The guard checks numbers, names, initials and about 70 claim words, and a sentence about one player may use only his own numbers. The rules are in [12-ai-design-guardrails.md](../12-ai-design-guardrails.md).
+**Fixed on 25 December.** The code is live, but does nothing there until a model is connected (KB-05). All five sentences are refused. The guard checks numbers, names, initials and about 70 claim words, and a sentence about one player may use only his own numbers. The rules are in [12-ai-design-guardrails.md](../12-ai-design-guardrails.md).
 
 **What still passes:** "K. Mehta was dismissed by N. Desai" when it was the other way round. If a sentence names two players, or a team and a player, the guard cannot tell who did what. Nor does it notice an unknown name written in small letters.
 

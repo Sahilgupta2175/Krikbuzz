@@ -67,7 +67,7 @@ This is acceptable on mobile data. The admin page and login forms are sent to ev
 
 The server pushes the new standings, but [use-live-feed.ts](../../web/src/features/live/use-live-feed.ts) ignores them and asks again. About 50 logged-in fans are enough to fill the database pool this way.
 
-**Fixed on the P1 branch.** The page uses the pushed standings, and asks for "my points" only after an over it has a prediction in.
+**Fixed on 25 December.** The page uses the pushed standings, and asks for "my points" only after an over it has a prediction in.
 
 ## Installable app
 

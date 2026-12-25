@@ -113,7 +113,7 @@ LOCAL, 25 December, same laptop, same 170 ms database, about 800 stored balls. L
 
 ### After the P1 fixes
 
-LOCAL, 25 December, same laptop, same 170 ms database, branch `fix/p1-audit`. **Not deployed, so nothing here is measured on the live link.**
+LOCAL, 25 December, same laptop, same 170 ms database. What could be checked on the live link follows [below](#on-the-live-link-after-the-p1-deploy).
 
 **Logged-in fans who all predict every over (KB-14).** The first audit test only had fans who were logged in. This one also has them predict, which is what the game asks for. Each case ran twice; the table shows both runs where they differ.
 
@@ -169,6 +169,21 @@ LIVE, 25 December, 07:28 to 07:37 UTC, commit `e6b244e`, from a laptop in India,
 - **A ball bowled while a fan is still connecting arrives late**, up to 2.4 s in these runs. After the replay, every ball arrived within 446 ms.
 - **50 fans asking for the whole history at once is still slow:** 581 balls each, p50 8.2 s, max 15.4 s, and 2 of 50 were not finished after 20 s. That is about 14 MB through one laptop connection to a server with a tenth of a CPU. I did not find out which of the two is the limit.
 - **Not checked live:** predictions, chat, and a database disconnect. The first two need a login, and I do not provoke the third on purpose.
+
+### On the live link after the P1 deploy
+
+LIVE, 25 December, 09:05 to 09:12 UTC, commit `8694a87`, from a laptop in India, without login.
+
+| Check | Result |
+|---|---|
+| Balls across the deploy, seen by one connected fan | 134 balls, none missing, none twice |
+| Pause caused by the deploy | **9.9 s without a ball** (KB-46), 14.6 s on this fan's screen |
+| Commentary lines that break the new rule | Before the deploy 193 of 391, after it **0 of 44** |
+| 20 fans joining at once, 20 balls missed | All complete and in order, p50 1.5 s, max 2.3 s |
+| Ask: score, top scorer, "Virat Kohli", "Who will win?" | Two answered, two refused, all correct |
+| Warnings or errors in the server log, first 2.5 minutes | None |
+
+**Not checked live:** KB-14 needs many logins, KB-13 a frozen database, and KB-17 a connected model. Balls bowled before the deploy keep their old line until their innings is deleted.
 
 ### Correctness under pressure
 
