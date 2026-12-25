@@ -3,7 +3,7 @@ import { pool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { ballsSince, NotDriverError } from '../matches/balls.repo.js';
 import { recordDelivery } from '../matches/balls.service.js';
-import { getMatchForRunner, releaseMatch, type MatchRow } from '../matches/matches.repo.js';
+import { addNextMatch, getMatchForRunner, releaseMatch, type MatchRow } from '../matches/matches.repo.js';
 import type { BallMessage } from '../matches/serializers.js';
 import { newMatchState, nextDelivery, type SimState, type Step } from './engine.js';
 import { DEMO_PAIRINGS, franchiseIndexByName } from './squads.js';
@@ -108,7 +108,11 @@ export class MatchRunner {
       this.cursor = { state: step.after, seq: message.seq };
       this.seen = message.seq;
       this.lastBallAt = Date.now();
-      if (step.matchEnded && !before.isDemo) this.finished = true;
+      if (step.matchEnded && !before.isDemo) {
+        this.finished = true;
+        // The match is over either way. If this fails, the next server start adds it.
+        await addNextMatch(pool).catch((err) => logger.warn({ err, match_id: this.matchId }, 'sim.next_match_failed'));
+      }
       return { message, step };
     });
     this.queue = run.catch(() => undefined);

@@ -38,4 +38,13 @@ describe('a server start leaves an admin a match to start', () => {
     await seedMatches(db);
     expect(await finals()).toEqual([`final-2026 ${status}`]);
   });
+
+  it('stops at 20 games, because anyone may use the public admin login', async () => {
+    await setStatus('final-2026', 'completed');
+    for (let i = 0; i < 25; i++) {
+      await db.query(`update matches set status = 'completed' where not is_demo`);
+      await seedMatches(db);
+    }
+    expect(await finals()).toHaveLength(20);
+  });
 });

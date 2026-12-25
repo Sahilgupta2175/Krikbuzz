@@ -51,6 +51,24 @@ export async function matchesToResume(db: Db, limit: number): Promise<string[]> 
   return rows.map((r) => r.id);
 }
 
+const MAX_GAMES = 20; // the admin login is public, so the matches it can play out must not fill the database
+
+/**
+ * A finished match cannot be started again. So once every match but the demo is finished, this adds one, and an admin
+ * always finds a match to start. Two servers doing it at the same moment make the same id, so only one is added.
+ * shortcut: after 20 games there is no next one. Delete old games if more are ever needed.
+ */
+export async function addNextMatch(db: Db): Promise<void> {
+  await db.query(
+    `insert into matches (id, title, team_a, team_b)
+     select 'final-2026-' || n, 'Krikbuzz Final 2026, game ' || n, 'Chennai Cyclones', 'Kolkata Comets'
+       from (select count(*) + 1 as n from matches where id like 'final-2026%') as next
+      where n <= $1 and not exists (select 1 from matches where not is_demo and status <> 'completed')
+     on conflict (id) do nothing`,
+    [MAX_GAMES],
+  );
+}
+
 type ListRow = MatchRow & {
   batting_team: string | null;
   target: number | null;

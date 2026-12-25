@@ -400,6 +400,6 @@ No other indexes: write volume is tiny and every query above is covered.
 | Admin user | `admin@krikbuzz.live` / password from `SEED_ADMIN_PASSWORD` env (published in README as a **test login**) |
 | Fan user | `fan@krikbuzz.live` / `SEED_FAN_PASSWORD` (published in README) |
 | Match `demo` | `is_demo=true`, `status='live'`, T20, fictional teams rotate per loop |
-| Match `final-2026` | Scheduled T20 for admin simulate demos. Once every match but the demo is finished, the next server start adds `final-2026-2`, then `final-2026-3`, because a finished match cannot be started again |
+| Match `final-2026` | Scheduled T20 for admin simulate demos. A finished match cannot be started again, so once every match but the demo is finished, `final-2026-2` is added, then `final-2026-3`, up to 20 games. This happens when a match ends and at every server start |
 
 The test logins are demo credentials and intentionally public [PDF]. They protect nothing sensitive. The admin account can only start/stop/step simulations, and stopping `demo` is refused ([07](07-security-privacy.md)).
