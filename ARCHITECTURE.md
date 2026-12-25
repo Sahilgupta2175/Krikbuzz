@@ -46,7 +46,7 @@ flowchart LR
 | WebSocket limits and heartbeat | [`api/src/modules/realtime/ws-server.ts`](api/src/modules/realtime/ws-server.ts) |
 | Cricket simulator (pure, seeded) | [`api/src/modules/simulator/engine.ts`](api/src/modules/simulator/engine.ts), [`runner.ts`](api/src/modules/simulator/runner.ts) |
 | Prediction lock and scoring | [`api/src/modules/predictions/`](api/src/modules/predictions/) |
-| AI facts, number guard, call budget | [`api/src/modules/ai/`](api/src/modules/ai/) |
+| AI facts, guard, call budget | [`api/src/modules/ai/`](api/src/modules/ai/) |
 | Chat limit and moderation | [`api/src/modules/chat/`](api/src/modules/chat/) |
 | Browser side of reconnect | [`web/src/lib/live-client.ts`](web/src/lib/live-client.ts) |
 | Scorecard and over-by-over figures (pure) | [`web/src/lib/innings.ts`](web/src/lib/innings.ts), [`story.ts`](web/src/lib/story.ts) |
@@ -109,6 +109,8 @@ The browser already holds every ball of the innings, so the over chart, the stor
 ### Predictions
 A fan picks a runs bucket (`0-5`, `6-10`, `11+`) for an over that has not started. One SQL function, [`place_prediction`](api/migrations/006_place_prediction.sql), checks and stores it in one round trip. It takes `FOR SHARE` on the match row, which storing a ball must update, so PostgreSQL orders the two: the prediction commits first, or it waits, sees the ball and is refused (`409 OVER_LOCKED`). Because no network trip happens while the row is locked, a crowd of predictions does not delay the ball. A unique constraint allows one prediction per fan per over. Scoring is 10 for the right bucket and 3 for an adjacent one. It only touches open rows, so running it twice changes nothing.
 
+After an over that had predictions, the server pushes the new standings to everyone. The page shows that list as it is, and asks for the fan's own points only if they had a prediction in that over, after a random delay of up to 2 s. Neither is polled every few seconds any more. The standings are read on the simulator's connection, so a queue of fans cannot hold up the next ball.
+
 ### Chat
 Checks run in a fixed order: match exists, rate limit (5 messages per rolling 10 seconds, `429`), moderation (`422`), store, broadcast. Moderation is a word list, then a cache, then an LLM with a 1.5 s limit. If the LLM is missing or fails, the word list decides, so chat keeps working. Blocked text is never stored or logged.
 
@@ -117,7 +119,7 @@ The model never does the cricket maths.
 
 - **Ask the match:** code computes a fact sheet from stored balls. The model only phrases it, within 4 s. Out-of-scope questions are refused without calling it. A question can be limited to one over, which gets a fact sheet of its own.
 - **Commentary:** the model sees one ball's fields. **Innings summary:** code picks three highlights and the model rewords them.
-- **Number guard:** output containing a number that is not in the facts is thrown away. It also has to pass the word list.
+- **Guard:** output with a number, a name or a claim ("century", "won", "yorker") that is not in the facts is thrown away, and so is a sentence that gives one player another's number. It also has to pass the word list. It cannot tell who did what when a sentence names two players.
 - **Fallback:** on any failure a deterministic answer or template is used (or the fixed refusal). Without a model, a question is answered only if every word in it is understood, so an unknown name ("Virat Kohli") or another moment ("after 3 overs") is refused and never gets the nearest number.
 - **Budget:** moderation and Ask are always served; commentary only gets the spare calls, and only while fans are watching. A provider that fails three times, or returns `429`, is skipped for a while.
 
@@ -203,6 +205,7 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | Two processes on one database | Only one bowls; the other passes its balls on (below) |
 | The bowling process is killed | Another takes over once the 8 s lease runs out |
 | Database write fails | Nothing is stored, the same ball is retried on the next tick |
+| Database does not answer | A request gives up after 5 s (10 s if it waits for a free connection) with `503 UNAVAILABLE`. Balls go on when the database does |
 | LLM slow, down or out of quota | Template or computed answer; the feed is unaffected |
 | Fan goes offline | Saved scorecard with its time |
 
@@ -227,7 +230,7 @@ A Render deploy keeps the old instance running until 60 seconds after traffic mo
 - the others **follow**: every half second they read the new balls and publish them to their own fans;
 - a normal shutdown releases the lease at once, a crash lets it expire.
 
-While following, fans see a ball about half a second later than the driver's fans do, and do not receive that process's live commentary or leaderboard messages. `/api/status` shows `driving` for each match.
+While following, fans see a ball about half a second later than the driver's fans do, and do not receive that process's live commentary or leaderboard messages (their page asks for their points every 30 s while a prediction is open). `/api/status` shows `driving` for each match.
 
 ## 10. Checks
 

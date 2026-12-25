@@ -111,6 +111,45 @@ LOCAL, 25 December, same laptop, same 170 ms database, about 800 stored balls. L
 - **Ask without a model is stricter.** A typo or an unusual wording is refused, where it might have been answered before.
 - **The word list is still a list.** It cannot judge context, and there is still no labelled test set.
 
+### After the P1 fixes
+
+LOCAL, 25 December, same laptop, same 170 ms database, branch `fix/p1-audit`. **Not deployed, so nothing here is measured on the live link.**
+
+**Logged-in fans who all predict every over (KB-14).** The first audit test only had fans who were logged in. This one also has them predict, which is what the game asks for. Each case ran twice; the table shows both runs where they differ.
+
+| | 50 fans, before | 50 fans, after | 100 fans, before | 100 fans, after |
+|---|---|---|---|---|
+| Longest time without a ball | **8.5 and 7.7 s** | **2.7 and 2.8 s** | **19.5 s** | **2.8 s** |
+| "My points", p50 | 14.6 and 13.2 s | 0.2 s | 28.3 and 30.7 s | 1.4 and 1.5 s |
+| Someone else's request, p50 | 10.4 and 11.4 s | 0.4 s | 33.4 and 33.3 s | 1.5 and 1.3 s |
+| Result on the fan's screen after the over, p50 and max | 18.5 s and 22.5 s | 1.5 s and 2.8 s | No result within the 75 s test | 2.5 s and 4.9 s |
+
+Part of the "after" time is a deliberate random delay of up to 2 s, so that all fans do not ask at once. An old browser tab against the new server still polls: with 100 such fans, 6 to 11% of its requests got a 503, and the longest gap between balls stayed at 2.8 s.
+
+**Database frozen for 20 s, 12 requests waiting (KB-13).**
+
+| | Before | After |
+|---|---|---|
+| Answer | None after 15 s | 503 with "The server is busy. Try again in a moment.", after 5 to 10 s |
+| First ball after the freeze | 2.2 s | 2.5 s |
+| Missing balls, process | None, alive | None, alive |
+
+200 predictions at the same moment take as long as before (10.4 s, no 503). **Many more than that would now get a 503 after 10 s** instead of waiting longer.
+
+**What the AI may say (KB-16, KB-17).**
+
+| Check | Result |
+|---|---|
+| The five false sentences of [09](09-AI-ARCHITECTURE.md), sent by a stand-in model | All five refused, the correct answer shown |
+| 78,872 true sentences written by the code itself in 150 simulated matches | 0 refused. The old guard read "1 six" as the number 6 and would have refused about 2% of them from a model |
+| Tests | API 926 of 926, web 387 of 387 |
+| The project's own `live-check`, against the new version on this laptop | 14 of 14, including login, prediction, chat and admin |
+
+**Limits.**
+
+- **No real model was tested.** How many of its good lines the guard refuses is unknown. A refused line costs nothing but variety, because the template or computed answer is shown.
+- If the message with the standings is lost, a fan sees the result up to 30 s late. A prediction made on another device shows up when the page is opened again.
+
 ### On the live link after the deploy
 
 LIVE, 25 December, 07:28 to 07:37 UTC, commit `e6b244e`, from a laptop in India, without login.
@@ -147,7 +186,7 @@ LIVE, 25 December, 07:28 to 07:37 UTC, commit `e6b244e`, from a laptop in India,
 | WebSocket and replay | Yes | |
 | Load | Script, run by hand | Add a mode where all clients join at once |
 | Concurrency, race | Yes, on a fast database | Repeat with a slow one |
-| Failure recovery | Partly. A lost connection is tested since 25 December | A frozen database (KB-13) |
+| Failure recovery | A lost connection and a database that does not answer are tested since 25 December | |
 | AI grounding | 20 questions, and since 25 December 24 about unknown names, other moments and the wrong side, with a stand-in model | A real model |
 | Moderation | Word list tests | A labelled set in three languages |
 | Accessibility | Automated checks | One pass with a screen reader |
