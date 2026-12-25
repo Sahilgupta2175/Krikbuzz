@@ -1,92 +1,97 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Over } from '../../lib/innings';
 import { overTally } from '../../lib/story';
+import { plural } from '../../lib/words';
 
 type Props = {
   overs: Over[];
+  /** The other innings, drawn as a line over each bar while the fan asked for it */
+  other?: Over[];
   total: number;
   /** Runs at the top of the scale. Shared by both innings, so their bars can be compared. */
   top: number;
   selected: number;
-  /** The innings is finished: the overs left were never bowled */
-  ended: boolean;
+  /** City of the innings on screen */
+  team: string;
+  following: boolean;
   onSelect: (over: number) => void;
 };
+const SLIDE_PX = 8; // below this a finger is tapping, or on its way to scroll the page
 
-function WicketMark({ count }: { count: number }) {
-  return (
-    <span
-      className={`absolute bottom-full left-1/2 flex -translate-x-1/2 items-center justify-center rounded-full bg-red text-[11px] leading-none text-paper tab:top-1/2 tab:bottom-auto tab:left-[calc(100%+3px)] tab:translate-x-0 tab:-translate-y-1/2 ${count > 1 ? 'size-[15px]' : 'size-1.5 tab:size-[7px]'}`}
-    >
-      {count > 1 && count}
-    </span>
-  );
-}
-
-// Runs in every over, and the way to move through the innings: one bar is one button.
-export function OverChart({ overs, total, top, selected, ended, onSelect }: Props) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+/** Runs in every over, and the way to move through the innings. One control: slide a finger, or use the arrow keys. */
+export function OverChart({ overs, other, total, top, selected, team, following, onSelect }: Props) {
+  const [at, setAt] = useState<number | null>(null); // the over under the finger
+  const from = useRef<number | null>(null);
   const last = overs.length - 1;
+  const clamp = (i: number) => Math.min(last, Math.max(0, i));
+  const under = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return clamp(Math.floor(((e.clientX - box.left) / box.width) * total));
+  };
+  const shown = at ?? selected;
+  const chosen = overs[selected] as Over;
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const to = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: last }[e.key];
+    const to = { ArrowLeft: selected - 1, ArrowDown: selected - 1, ArrowRight: selected + 1, ArrowUp: selected + 1, Home: 0, End: last, PageDown: selected - 5, PageUp: selected + 5 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    if (to < 0 || to > last) return;
-    onSelect(to);
-    refs.current[to]?.focus();
+    if (clamp(to) !== selected) onSelect(clamp(to));
   };
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    if (from.current === null) {
+      if (e.pointerType === 'mouse') setAt(under(e));
+    } else if (at !== null || Math.abs(e.clientX - from.current) > SLIDE_PX) setAt(under(e));
+  };
+  const leave = () => {
+    from.current = null;
+    setAt(null);
+  };
+  const height = (runs: number) => `max(3px, calc(${(runs / top).toFixed(3)} * var(--tall)))`;
 
   return (
     <div
-      role="group"
-      aria-label="Runs in each over. Choose an over to read its story. The left and right arrow keys move between overs."
-      className="relative isolate grid pt-1.5 before:absolute before:inset-x-0 before:bottom-[24px] before:-z-10 before:border-t before:border-rule tab:pt-0.5 tab:before:bottom-[29px]"
-      style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+      role="slider"
+      tabIndex={0}
+      aria-label="Overs"
+      aria-valuemin={1}
+      aria-valuemax={overs.length}
+      aria-valuenow={selected + 1}
+      aria-valuetext={`${team}, over ${selected + 1}, ${plural(chosen.runs, 'run')}, ${chosen.wickets > 0 ? plural(chosen.wickets, 'wicket') : 'no wicket'}${chosen.complete ? '' : ' so far'}.${following ? ' Latest.' : ''}`}
+      className="chart"
+      onKeyDown={onKeyDown}
+      onPointerDown={(e) => {
+        from.current = e.clientX;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={onPointerMove}
+      onPointerUp={(e) => {
+        onSelect(under(e));
+        leave();
+      }}
+      onPointerLeave={leave}
+      onPointerCancel={leave}
     >
       {Array.from({ length: total }, (_, i) => {
         const o = overs[i];
-        const chosen = o !== undefined && i === selected;
-        const label = o ? `Over ${i + 1}, ${overTally(o)}${o.complete ? '' : ' so far'}` : `Over ${i + 1}, ${ended ? 'not bowled' : 'yet to be bowled'}`;
-        const fill = chosen ? 'border-orange bg-orange' : 'border-ink bg-ink group-hover:scale-x-[1.12]';
-        // On a phone twenty numbers do not fit: every fifth one and the selected one stay
-        const numbered = i === 0 || (i + 1) % 5 === 0 || chosen;
+        const theirs = other?.[i];
+        const on = i === shown;
+        // Twenty numbers do not fit a phone: the first, every fifth and the open one, but never two side by side
+        const numbered = on || ((i === 0 || i % 5 === 4) && Math.abs(i - shown) > 1);
         return (
-          <button
-            key={i}
-            type="button"
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            disabled={!o}
-            aria-pressed={o ? chosen : undefined}
-            tabIndex={chosen ? 0 : -1}
-            onClick={() => onSelect(i)}
-            onKeyDown={onKeyDown}
-            className="group relative flex h-[119px] min-w-0 flex-col items-center justify-end outline-offset-0 tab:h-[148px]"
-          >
-            <span className="sr-only">{label}</span>
-            {o && (
-              <span aria-hidden="true" className={`relative mb-1 text-[11px] leading-tight font-bold tracking-[-0.05em] tabular-nums sm:text-xs tab:text-sm ${chosen ? 'text-red' : ''}`}>
-                {o.runs}
-                {o.wickets > 0 && <WicketMark count={o.wickets} />}
-              </span>
-            )}
-            <span
-              className={`w-[70%] transition-transform duration-150 tab:w-[66%] ${
-                o ? `origin-bottom animate-grow border ${o.complete ? fill : `${fill} [background-image:repeating-linear-gradient(0deg,var(--color-paper)_0_2px,transparent_2px_5px)]`}` : 'hatch'
-              } [height:calc(var(--share)*62px)] tab:[height:calc(var(--share)*88px)]`}
-              style={{ '--share': o ? Math.max(o.runs / top, 0) : 0.7 } as React.CSSProperties}
-            />
-            <span
-              aria-hidden="true"
-              className={`text-xs leading-6 tabular-nums tab:leading-[29px] ${chosen ? 'font-bold text-red underline decoration-2 underline-offset-3' : 'text-quiet'} ${numbered ? '' : 'max-tab:invisible'}`}
-            >
-              {i + 1}
-            </span>
-          </button>
+          <span key={i} aria-hidden="true" className={`c ${on ? 'on' : ''}`}>
+            {on && o && <span className="v">{o.runs}</span>}
+            {o && Array.from({ length: Math.min(3, o.wickets) }, (_w, n) => <i key={n} className="w" />)}
+            <i key={o ? 'bar' : 'none'} className={o ? 'b up' : 'b no'} style={o && { height: height(o.runs) }} />
+            {theirs && <i className="o" style={{ bottom: `calc(22px + ${height(theirs.runs)})` }} />}
+            {numbered && <span className="t">{i + 1}</span>}
+          </span>
         );
       })}
+      {at !== null && at !== selected && overs[at] && (
+        <span aria-hidden="true" className="tip" style={{ bottom: '100%', left: `clamp(56px, ${((at + 0.5) / total) * 100}%, calc(100% - 56px))`, translate: '-50% 0' }}>
+          Over {at + 1}, {overTally(overs[at])}
+        </span>
+      )}
     </div>
   );
 }
