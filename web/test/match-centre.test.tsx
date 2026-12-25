@@ -47,7 +47,7 @@ describe('Match centre (S2)', () => {
     renderAt('/match/demo');
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     expect(within(hero()).getByText('3 for 0')).toBeTruthy(); // from the match summary
-    expect(within(hero()).getByRole('heading', { level: 1, name: 'Mumbai Monsoons' })).toBeTruthy();
+    expect(within(hero()).getByRole('button', { name: /^Mumbai Monsoons/ })).toBeTruthy();
     expect(screen.getByLabelText('Loading the ball-by-ball feed')).toBeTruthy();
 
     await open();
@@ -56,8 +56,8 @@ describe('Match centre (S2)', () => {
     await send(makeBall(4, { score: { ...makeBall(4).score, runs: 9, wickets: 1, overs: '0.4', run_rate: 13.5 } }));
 
     expect(await within(hero()).findByText('9 for 1')).toBeTruthy();
-    expect(within(hero()).getByText('0.4')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'The innings so far' }).textContent).toContain('Run rate13.50');
+    expect(within(hero()).getByText('0.4 overs')).toBeTruthy();
+    expect(hero().textContent).toContain('Scoring at 13.50 an over');
     expect(within(connection()).getByText('Live')).toBeTruthy();
   });
 
@@ -98,9 +98,15 @@ describe('Match centre (S2)', () => {
     await open();
     await send(makeBall(1, { innings: 2, score: { innings: 2, runs: 150, wickets: 4, overs: '17.3', legal_balls: 105, run_rate: 8.57, target: 168, required_run_rate: 7.2 } }));
     await replayComplete(1);
-    const strip = await screen.findByRole('region', { name: 'The chase' });
-    expect(strip.textContent).toContain('Delhi need 18 from 15 balls.');
-    expect(strip.textContent).toContain('Required7.20');
+    const strip = hero();
+    expect(strip.textContent).toContain('Need 18 from 15 balls');
+    expect(strip.textContent).toContain('Scoring at 8.57 an over, need 7.20');
+  });
+
+  it('names both sides of a match that has not started', async () => {
+    routes({ match: detail({ last_seq: 0, score: null, current_innings: 0, innings: [], status: 'scheduled' }) });
+    renderAt('/match/demo');
+    expect(await screen.findByRole('button', { name: /^Mumbai v Delhi/ })).toBeTruthy(); // short, so that both fit a phone
   });
 
   it('announces only key moments to screen readers', async () => {
@@ -131,14 +137,14 @@ describe('Match centre (S2)', () => {
     const regions = screen.getAllByRole('status');
 
     await act(async () => FakeSocket.last.drop());
-    expect(within(connection()).getByText('Reconnecting…')).toBeTruthy();
+    expect(within(connection()).getByText('Reconnecting')).toBeTruthy();
     // the last score stays on screen while we wait
     expect(within(hero()).getByText('3 for 0')).toBeTruthy();
 
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2), { timeout: 3000 });
     expect(FakeSocket.last.url).toContain('since=3'); // asks only for what it missed
     await open();
-    expect(within(connection()).getByText('Catching up…')).toBeTruthy();
+    expect(within(connection()).getByText('Catching up')).toBeTruthy();
     for (const s of [4, 5]) await send(makeBall(s));
     await replayComplete(5);
 
@@ -172,8 +178,8 @@ describe('Match centre (S2)', () => {
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     await open();
     await replayComplete(0);
-    expect(await screen.findByText('Every delivery appears here the moment it is bowled.')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'The innings so far' }).textContent).toBe('Waiting for the first ball.'); // the strip says it too
+    expect(await screen.findByText('Waiting for the first ball.')).toBeTruthy();
+    expect(hero().textContent).toContain('Waiting for the first ball'); // the panel says it too
   });
 
   it('says "Match not found" for an unknown match and offers a way back', async () => {
@@ -224,7 +230,7 @@ describe('AI commentary in the feed', () => {
     await send({ type: 'commentary', match_id: 'demo', seq: 2, text: 'Cracked through the covers.', source: 'llm' });
     const line = within(feed()).getByText(/Cracked through the covers\./);
     expect(line.textContent).toContain('AI');
-    expect(line.querySelector('.sr-only')?.textContent).toBe(' (AI-written)');
+    expect(line.textContent).toContain('AI-written');
     expect(within(feed()).queryByText('FOUR')).toBeNull();
   });
 
@@ -286,7 +292,7 @@ describe('a match nobody is bowling (KB-20)', () => {
 
   it('says it above the other sections too', async () => {
     await show(60 * 60_000);
-    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('tab', { name: 'Board' }));
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('tab', { name: 'Predict' }));
     expect(connection().textContent).toBe('Paused');
   });
 
@@ -299,7 +305,7 @@ describe('a match nobody is bowling (KB-20)', () => {
 
   it('never calls a finished match paused', async () => {
     await show(60 * 60_000, { status: 'completed' });
-    expect(within(hero()).getByText('Result')).toBeTruthy();
+    expect(within(hero()).getByText('Finished')).toBeTruthy();
     expect(screen.queryByText('Paused')).toBeNull();
   });
 });

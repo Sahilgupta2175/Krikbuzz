@@ -33,40 +33,43 @@ function useLeft(matchId: string): [Left | null, () => void] {
   return [left, () => setLeft(null)];
 }
 
-// A returning fan's first question is "what did I miss?". One line answers it, and opens the over they left in.
+const GONE_AFTER = 30; // balls watched since coming back
+
+// A returning fan's first question is "what did I miss?". One sentence answers it, and opens the over they left in.
 export function SinceYouLeft({ match, onOpen }: { match: MatchDetail; onOpen: (ref: OverRef) => void }) {
   const [left, dismiss] = useLeft(match.id);
   const last = useLiveMatch((s) => s.balls.at(-1));
   const ready = useLiveMatch((s) => s.ready);
-  if (!left || !last || !ready || last.seq - left.ball.seq < WORTH_SAYING) return null;
+  const [backAt, setBackAt] = useState<number | null>(null);
+  if (left && last && ready && backAt === null) setBackAt(last.seq);
+  if (!left || !last || !ready || last.seq - left.ball.seq < WORTH_SAYING || (backAt !== null && last.seq - backAt >= GONE_AFTER)) return null;
 
   const { ball } = left;
   const team = match.innings.find((i) => i.number === ball.innings)?.batting_team;
-  const then = `${team ? `${shortTeam(team)} were ` : ''}${ball.score.runs}/${ball.score.wickets}`;
-  const runs = last.score.runs - ball.score.runs;
   const wickets = last.score.wickets - ball.score.wickets;
-  const news = last.innings === ball.innings ? `${plural(runs, 'run')}${wickets > 0 ? ` and ${plural(wickets, 'wicket')}` : ''} since then.` : 'A new innings has started since then.';
+  const news = last.innings === ball.innings ? `${plural(last.score.runs - ball.score.runs, 'run')}${wickets > 0 ? ` and ${plural(wickets, 'wicket')}` : ''} since you left` : 'A new innings has started since you left';
 
   return (
-    <aside aria-label="Since you left" className="flex animate-fade flex-wrap items-center justify-between gap-x-6 border-b border-rule py-2 text-[15px]">
-      <p className="tabular-nums">
-        <span className="font-display italic">When you left at {formatWhen(left.at)}</span>, {then}. <strong>{news}</strong>
+    <aside aria-label="Since you left" className="card num" style={{ background: 'var(--tint)' }}>
+      <p className="h2">{news}</p>
+      <p className="mt-0.5">
+        You left at {formatWhen(left.at)}, when {team ? shortTeam(team) : 'the score'} {team ? 'were' : 'was'} {`${ball.score.runs}/${ball.score.wickets}`}.
       </p>
-      <span className="flex gap-5 text-sm">
+      <div className="mt-3.5 flex flex-wrap gap-2">
         <button
           type="button"
-          className="link tap"
+          className="btn solid"
           onClick={() => {
             onOpen({ innings: ball.innings, over: ball.over });
             dismiss();
           }}
         >
-          Pick up from over {ball.over + 1}
+          Catch up from over {ball.over + 1}
         </button>
-        <button type="button" className="link tap" onClick={dismiss}>
+        <button type="button" className="btn" onClick={dismiss}>
           Dismiss
         </button>
-      </span>
+      </div>
     </aside>
   );
 }

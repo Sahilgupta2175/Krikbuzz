@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import type { InningsOption } from '../../components/InningsChoice';
 import { matchNumber } from '../../lib/format';
 import { oversOf, wholeInnings, type Over } from '../../lib/innings';
 import type { OverRef } from '../../lib/over-ref';
@@ -7,6 +6,8 @@ import { shortTeam } from '../../lib/words';
 import { useLiveMatch } from '../../stores/live-match';
 import type { MatchDetail } from '../../types/api';
 import { useOverChoice } from './use-current';
+
+export type InningsOption = { innings: number; label: string; /** From the match before this one, in the demo that never ends */ lastMatch: boolean };
 
 /** The innings that can be opened: both of this match, and in the demo the last match's chase while a new one begins */
 export function useInningsChoices(match: MatchDetail): InningsOption[] {
@@ -18,10 +19,9 @@ export function useInningsChoices(match: MatchDetail): InningsOption[] {
     const here = whole.filter((n) => !match.is_demo || matchNumber(n) === matchNumber(now));
     const shown = here.length === 1 && whole.length > 1 ? whole.slice(-2) : here;
     return shown.map((innings) => {
-      const last = balls.findLast((b) => b.innings === innings);
       const team = match.innings.find((i) => i.number === innings)?.batting_team;
-      const score = last ? `${last.score.runs}/${last.score.wickets}` : '';
-      return { innings, label: `${team ? shortTeam(team) : 'Innings'} ${score}${here.includes(innings) ? '' : ' (last match)'}` };
+      const lastMatch = !here.includes(innings);
+      return { innings, lastMatch, label: `${team ? shortTeam(team) : 'Innings'}${lastMatch ? ', last match' : ''}` };
     });
   }, [balls, match]);
 }

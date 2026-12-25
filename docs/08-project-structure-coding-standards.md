@@ -66,7 +66,7 @@ krikbuzz-live/
     ├── public/                  # icons, manifest assets
     ├── src/
     │   ├── main.tsx, App.tsx    # routes, page-level error boundary
-    │   ├── styles/index.css     # design tokens (Tailwind @theme) + base styles
+    │   ├── styles/              # index.css: design tokens + base; components.css: what each part looks like; landing.css
     │   ├── types/api.ts         # wire types (mirror of docs/06)
     │   ├── lib/
     │   │   ├── api.ts           # fetch wrapper: base URL, bearer, error envelope → ApiError
@@ -75,11 +75,11 @@ krikbuzz-live/
     │   │   ├── story.ts, situation.ts  # the words: an over's headline, where the match stands
     │   │   ├── over-ref.ts      # one over in the address bar and in chat
     │   │   └── offline-snapshot.ts
-    │   ├── stores/              # live-match, chat, ask, auth (zustand)
-    │   ├── components/          # Banner, EmptyState, Skeleton, Delivery, Tabs, Composer, Stadium…
+    │   ├── stores/              # live-match, chat, ask, auth, settings (zustand)
+    │   ├── components/          # Banner, EmptyState, Skeleton, BallMark, Segments, Sheet, Composer…
     │   ├── features/
     │   │   ├── matches/  live/  scorecard/  predict/  board/  chat/  ask/
-    │   └── pages/               # MatchesPage, MatchCentrePage, AuthPage, AdminPage, NotFoundPage
+    │   └── pages/               # LandingPage, MatchCentrePage, AuthPage, MePage, AdminPage, NotFoundPage
     └── test/                    # Vitest + Testing Library + axe
 ```
 

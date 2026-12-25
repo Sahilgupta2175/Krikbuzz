@@ -1,25 +1,26 @@
 import type { ReactNode } from 'react';
+import { Icon } from './Icon';
 
 type Props = { kind: 'error' | 'warning' | 'info'; children: ReactNode; action?: ReactNode };
+const TONE = { error: 'text-err', warning: 'text-warn', info: 'text-info' };
 
-// A scorer's margin note: a rule down the left edge, thicker and red when something went wrong.
-// Errors are announced at once (role=alert); information and warnings wait politely (role=status).
+// Errors are announced at once (role=alert); information and warnings wait politely (role=status)
 export function Banner({ kind, children, action }: Props) {
   return (
-    <div
-      role={kind === 'error' ? 'alert' : 'status'}
-      className={`flex animate-fade flex-wrap items-center justify-between gap-x-6 gap-y-2 py-1 pl-4 ${kind === 'error' ? 'border-l-4 border-red font-bold text-red' : 'border-l-4 border-ink'}`}
-    >
-      <p>{children}</p>
+    <div role={kind === 'error' ? 'alert' : 'status'} className="card flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+      <p className="flex gap-2.5">
+        <span className={TONE[kind]}>
+          <Icon name="alert" />
+        </span>
+        <span>{children}</span>
+      </p>
       {action}
     </div>
   );
 }
 
-export function RetryButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="btn btn-line">
-      Try again
-    </button>
-  );
-}
+export const RetryButton = ({ onClick, label = 'Try again' }: { onClick: () => void; label?: string }) => (
+  <button type="button" onClick={onClick} className="btn">
+    {label}
+  </button>
+);

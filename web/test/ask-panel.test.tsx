@@ -42,7 +42,7 @@ async function open(loggedIn = false) {
   await goLive();
 }
 const box = () => screen.getByLabelText('Your question') as HTMLInputElement;
-const askButton = () => screen.getByRole('button', { name: /^(Ask|Asking…|Wait \d+s)$/ }) as HTMLButtonElement;
+const askButton = () => screen.getByRole('button', { name: /^(Ask|Asking|Wait \d+s)$/ }) as HTMLButtonElement;
 const log = () => screen.getByRole('log', { name: 'Questions and answers' });
 
 describe('Ask tab (S6)', () => {
@@ -60,10 +60,10 @@ describe('Ask tab (S6)', () => {
     await userEvent.click(askButton());
     expect(await within(log()).findByText('Mumbai Monsoons are scoring at 8.76 an over.')).toBeTruthy();
     expect(asked).toEqual([{ question: "What's the run rate?" }]);
-    const items = within(log()).getAllByRole('listitem').map((li) => li.textContent);
-    expect(items.some((t) => t?.includes('Run rate') && t.includes('8.76'))).toBe(true);
-    expect(items.some((t) => t?.includes('Overs') && t.includes('16.2'))).toBe(true);
-    expect(within(log()).getByText('As of ball 98')).toBeTruthy();
+    const facts = within(log()).getAllByRole('definition').map((d) => `${d.previousElementSibling?.textContent} ${d.textContent}`);
+    expect(facts).toContain('Run rate 8.76');
+    expect(facts).toContain('Overs 16.2');
+    expect(within(log()).getByText(/From the recorded balls/)).toBeTruthy();
     expect(box().value).toBe(''); // cleared for the next question
   });
 
@@ -80,7 +80,7 @@ describe('Ask tab (S6)', () => {
     await userEvent.type(box(), 'Who will win?');
     await userEvent.click(askButton());
     expect(await within(log()).findByText("I don't have that in this match's data.")).toBeTruthy();
-    expect(within(log()).getByText("Not in this match's data")).toBeTruthy();
+    expect(within(log()).queryByText(/From the recorded balls/)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(within(log()).queryByText('Facts used')).toBeNull();
   });
@@ -91,8 +91,8 @@ describe('Ask tab (S6)', () => {
     await open();
     await userEvent.type(box(), 'run rate?');
     await userEvent.click(askButton());
-    expect(await within(log()).findByText('Checking the match data…')).toBeTruthy();
-    expect(askButton().textContent).toBe('Asking…');
+    expect(await within(log()).findByText('Checking the match data')).toBeTruthy();
+    expect(askButton().textContent).toBe('Asking');
     expect(askButton().disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Last wicket?' }) as HTMLButtonElement).disabled).toBe(true);
     release(RUN_RATE);
@@ -108,11 +108,11 @@ describe('Ask tab (S6)', () => {
     await userEvent.type(box(), 'weather?');
     await userEvent.click(askButton());
     await within(log()).findByText("I don't have that in this match's data.");
-    expect(within(log()).getAllByText('You asked')).toHaveLength(2);
+    expect(within(log()).getAllByText(/You asked/)).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Board' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Predict' }));
     await userEvent.click(screen.getByRole('tab', { name: 'Ask' }));
-    expect(within(log()).getAllByText('You asked')).toHaveLength(2);
+    expect(within(log()).getAllByText(/You asked/)).toHaveLength(2);
     expect(within(log()).getAllByRole('listitem')[0]?.textContent).toContain("What's the run rate?");
   });
 

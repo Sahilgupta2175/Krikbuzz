@@ -1,11 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Outlet, Route, Routes, useLocation } from 'react-router';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AdminPage } from './pages/AdminPage';
-import { AuthPage } from './pages/AuthPage';
 import { MatchCentrePage } from './pages/MatchCentrePage';
-import { MatchesPage } from './pages/MatchesPage';
+import { LandingPage } from './pages/LandingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+
+// Seldom opened, so they are not part of the first download
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })));
+const MePage = lazy(() => import('./pages/MePage').then((m) => ({ default: m.MePage })));
 
 function Layout() {
   const { pathname } = useLocation();
@@ -20,12 +23,14 @@ function Layout() {
   }, [pathname]);
   return (
     <>
-      <a href="#main" className="btn sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-50 focus:inline-flex focus:px-5">
+      <a href="#main" className="btn solid sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-50 focus:inline-flex">
         Skip to content
       </a>
       <div ref={page} tabIndex={-1} className="outline-none">
         <ErrorBoundary resetKey={pathname}>
-          <Outlet />
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </div>
     </>
@@ -36,10 +41,11 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<MatchesPage />} />
+        <Route index element={<LandingPage />} />
         <Route path="match/:id" element={<MatchCentrePage />} />
         <Route path="login" element={<AuthPage mode="login" />} />
         <Route path="signup" element={<AuthPage mode="signup" />} />
+        <Route path="me" element={<MePage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

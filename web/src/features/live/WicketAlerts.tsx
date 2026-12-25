@@ -54,7 +54,8 @@ export function WicketAlerts({ match }: { match: MatchDetail }) {
     return () => clearTimeout(timer);
   }, [until]);
 
-  if (!supported() || match.status !== 'live') return null;
+  if (match.status !== 'live') return null;
+  if (!supported()) return /iPhone|iPad/.test(navigator.userAgent) ? <p className="small soft px-1">For wicket alerts on iPhone, add Krikbuzz to your Home Screen first.</p> : null;
 
   const attempt = async (work: () => Promise<void>, failed: string) => {
     setProblem(null);
@@ -81,30 +82,30 @@ export function WicketAlerts({ match }: { match: MatchDetail }) {
     }, 'The alerts could not be switched off. Try again, or block notifications for this site in your browser.');
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 border-b border-rule py-1.5 text-sm">
+    <div className="small flex flex-wrap items-center gap-x-4 px-1">
       {until !== null ? (
         <>
           <p role="status">Wicket alerts are on until {formatClock(until)}.</p>
-          <button type="button" disabled={busy} onClick={() => void switchOff()} className="link tap">
+          <button type="button" disabled={busy} onClick={() => void switchOff()} className="text">
             Turn off
           </button>
         </>
       ) : user ? (
         <>
-          <button type="button" disabled={busy} onClick={() => void switchOn()} className="link tap">
+          <button type="button" disabled={busy} onClick={() => void switchOn()} className="text">
             Alert me to wickets
           </button>
-          <p role="status" className="text-quiet">
+          <p role="status" className="soft">
             {busy ? 'Switching on. The first time this can take half a minute.' : 'For one hour, with this page closed too.'}
           </p>
         </>
       ) : (
-        <Link to={loginUrl(pathname + search)} className="link tap">
+        <Link to={loginUrl(pathname + search)} className="text">
           Log in for wicket alerts
         </Link>
       )}
       {problem && (
-        <p role="alert" className="w-full pb-3 text-red">
+        <p role="alert" className="w-full pb-3 text-err">
           {problem}
         </p>
       )}

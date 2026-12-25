@@ -1,5 +1,7 @@
 # 03 · UI/UX Design
 
+> **Replaced on 25 December 2026** by the [design specification](KRIKBUZZ-UI-UX-DESIGN-SPECIFICATION.md). Kept to show how the first design was thought out.
+
 Tags: **[PDF]** · **[REC]** · **[ASM]**. M7 requires: responsive mobile UI, loading/empty/error states, keyboard and screen-reader basics, skeleton loaders, error banners, focus states, labelled buttons, `aria-live` on the score [PDF]. Everything else here is [REC].
 
 This file describes the interface **as built**. It replaced the first design, a dark dashboard called "Floodlights", on Dec 22.

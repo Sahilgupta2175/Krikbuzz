@@ -37,11 +37,11 @@ describe('opening a match with no network and a saved scorecard (S9)', () => {
 
   it('shows the banner with the saved time, the saved score, the saved balls and the Offline status', async () => {
     renderAt('/match/demo');
-    expect(await screen.findByText(`You're offline — showing scorecard saved at ${AT}.`)).toBeTruthy();
+    expect(await screen.findByText(`You're offline. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Current score' })).getByText('5 for 0')).toBeTruthy(); // the last saved ball's score, not the match's older one
     expect(within(screen.getByRole('log', { name: 'Ball-by-ball feed' })).getAllByRole('listitem')).toHaveLength(5);
     expect(screen.getByText('Saved line.')).toBeTruthy();
-    expect(screen.getByText('Offline')).toBeTruthy();
+    expect(screen.getAllByText('Offline')[0]).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Innings summary' })).toBeTruthy(); // the saved recap comes along
   });
 
@@ -53,7 +53,7 @@ describe('opening a match with no network and a saved scorecard (S9)', () => {
     expect(FakeSocket.all).toHaveLength(0);
   });
 
-  it('says "Back online — catching up…" while it asks again once the network returns, then goes live by itself', async () => {
+  it('says "Back online. Catching up." while it asks again once the network returns, then goes live by itself', async () => {
     let up = false;
     mockApi({
       '/api/matches/demo': () => (up ? { match: detail() } : noNetwork()),
@@ -69,7 +69,7 @@ describe('opening a match with no network and a saved scorecard (S9)', () => {
     await act(async () => void window.dispatchEvent(new Event('online')));
     // the live page replaces the saved one: tabs appear and the offline banner is gone
     expect(await screen.findByRole('tablist')).toBeTruthy();
-    expect(screen.queryByText(/showing scorecard/)).toBeNull();
+    expect(screen.queryByText(/Showing the scorecard/)).toBeNull();
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
   });
 });
@@ -84,10 +84,10 @@ describe('the network is up but the server does not answer', () => {
       '/api/health': () => ({ status: 'ok' }),
     });
     renderAt('/match/demo');
-    expect(await screen.findByText(`We can't reach the server — showing scorecard saved at ${AT}.`)).toBeTruthy();
-    expect(screen.getByText("Can't connect")).toBeTruthy();
+    expect(await screen.findByText(`We can't reach the server. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
+    expect(screen.getAllByText("Can't connect")[0]).toBeTruthy();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try now' }));
     expect(await screen.findByRole('tablist')).toBeTruthy();
   });
 });
@@ -111,7 +111,7 @@ describe('the server comes back by itself', () => {
       up = true;
       await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
       expect(await screen.findByRole('tablist')).toBeTruthy();
-      expect(screen.queryByText(/showing scorecard/)).toBeNull();
+      expect(screen.queryByText(/Showing the scorecard/)).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -172,28 +172,28 @@ describe('saving the scorecard while watching', () => {
 });
 
 describe('losing the connection while the page is open', () => {
-  it('shows the offline banner with the time of the last update, then "Back online — catching up…", then neither once live', async () => {
+  it('shows the offline banner with the time of the last update, then "Back online. Catching up.", then neither once live', async () => {
     mockApi({ '/api/matches/demo': () => ({ match: detail() }), '/api/matches/demo/balls': () => ({ balls: [] }), '/api/health': () => ({ status: 'ok' }) });
     renderAt('/match/demo');
     await goLive(3);
-    expect(screen.queryByText(/showing scorecard/)).toBeNull();
+    expect(screen.queryByText(/Showing the scorecard/)).toBeNull();
 
     const lastUpdate = formatClock(Date.now());
     setOnline(false);
     await act(async () => void window.dispatchEvent(new Event('offline')));
-    expect(await screen.findByText(`You're offline — showing scorecard saved at ${lastUpdate}.`)).toBeTruthy();
-    expect(screen.getByText('Offline')).toBeTruthy();
+    expect(await screen.findByText(`You're offline. Showing the scorecard saved at ${lastUpdate}.`)).toBeTruthy();
+    expect(screen.getAllByText('Offline')[0]).toBeTruthy();
 
     // the network comes back and the page connects again, without waiting for the old socket to report a close
     setOnline(true);
     await act(async () => void window.dispatchEvent(new Event('online')));
-    expect(await screen.findByText('Back online — catching up…')).toBeTruthy();
+    expect(await screen.findByText('Back online. Catching up.')).toBeTruthy();
     expect(screen.queryByText(/You're offline/)).toBeNull();
 
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
     await act(async () => FakeSocket.last.open());
     await send({ type: 'replay_complete', match_id: 'demo', last_seq: 3 });
-    await waitFor(() => expect(screen.queryByText('Back online — catching up…')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Back online. Catching up.')).toBeNull());
     expect(screen.getByText('Live', { selector: 'p[role="status"] span' })).toBeTruthy();
   });
 
@@ -202,7 +202,7 @@ describe('losing the connection while the page is open', () => {
     renderAt('/match/demo');
     await goLive(3);
     await act(async () => FakeSocket.last.drop());
-    await screen.findByText('Reconnecting…');
+    expect((await screen.findAllByText('Reconnecting')).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Back online/)).toBeNull();
     expect(screen.queryByText(/You're offline/)).toBeNull();
   });
@@ -214,17 +214,16 @@ describe('the matches page', () => {
     setOnline(false);
     mockApi({ '/api/matches': noNetwork });
     renderAt('/');
-    expect(await screen.findByText(`You're offline — showing scorecard saved at ${AT}.`)).toBeTruthy();
-    expect(screen.getAllByText(/Mumbai Monsoons/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Pune Panthers/)).toBeTruthy();
-    expect(screen.getAllByRole('link', { name: /Open match/ })).toHaveLength(2);
+    expect(await screen.findByText(`You're offline. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the match: Mumbai Monsoons v Delhi Dynamos' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Pune v Goa/ })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('saves the list each time it loads', async () => {
     mockApi({ '/api/matches': () => ({ matches: [summary()] }) });
     renderAt('/');
-    await screen.findByRole('link', { name: /Open match/ });
+    await screen.findByRole('link', { name: /Open the match/ });
     expect(loadMatchesSnapshot()?.matches).toEqual([summary()]);
   });
 
@@ -239,6 +238,6 @@ describe('the matches page', () => {
     saveMatchesSnapshot([summary()], SAVED_AT);
     mockApi({ '/api/matches': () => apiError(500, 'INTERNAL') });
     renderAt('/');
-    expect(await screen.findByText(`We can't reach the server — showing scorecard saved at ${AT}.`)).toBeTruthy();
+    expect(await screen.findByText(`We can't reach the server. Showing the scorecard saved at ${AT}.`)).toBeTruthy();
   });
 });

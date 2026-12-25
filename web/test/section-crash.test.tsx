@@ -28,7 +28,7 @@ async function openLive(more: Parameters<typeof mockApi>[0] = {}) {
   await send(makeBall(1));
   await send({ type: 'replay_complete', match_id: 'demo', last_seq: 1 });
 }
-const strip = () => screen.getByRole('region', { name: 'The innings so far' });
+const strip = () => screen.getByRole('region', { name: 'Current score' });
 
 beforeEach(() => {
   Object.assign(broken, { chat: false, since: false });
@@ -59,11 +59,11 @@ it('a crash in one section leaves the score live and the other sections working'
   expect(screen.getByText('Chat is back')).toBeTruthy(); // coming back tries again
 });
 
-it('a crash in the "when you left" line leaves the big score up', async () => {
+it('a crash in the "since you left" card takes nothing else with it', async () => {
   broken.since = true;
   await openLive();
-  expect(screen.getByRole('alert').textContent).toContain('This section stopped working.');
   expect(screen.getByRole('region', { name: 'Current score' })).toBeTruthy();
+  expect(screen.getByRole('log', { name: 'Ball-by-ball feed' })).toBeTruthy(); // nobody misses that line: nothing else goes with it
 });
 
 // Found in a real browser: the watcher behind "You scored +10" reads the predictions on every section

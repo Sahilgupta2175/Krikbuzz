@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loginUrl, safeNext } from '../src/lib/redirect';
-import { nextOpenOver } from '../src/lib/predict';
+import { ballsBefore, nextOpenOver } from '../src/lib/predict';
 import { makeBall } from './helpers';
 
 describe('safeNext: only paths inside this site are accepted after login', () => {
@@ -37,5 +37,31 @@ describe('nextOpenOver: the over a fan can still predict', () => {
   });
   it('works for short matches', () => {
     expect(nextOpenOver(makeBall(1, { innings: 1, over: 1 }), { current_innings: 1, overs_per_innings: 2 })).toEqual({ innings: 2, over: 0 });
+  });
+  it('is in the next innings when all are out or the target is reached: this one has no more overs', () => {
+    const ball = makeBall(93);
+    expect(nextOpenOver({ ...ball, score: { ...ball.score, wickets: 10 } }, match)).toEqual({ innings: 2, over: 0 });
+    expect(nextOpenOver({ ...ball, score: { ...ball.score, runs: 151, target: 150 } }, match)).toEqual({ innings: 2, over: 0 });
+  });
+});
+
+describe('ballsBefore: how many balls are left to predict that over', () => {
+  const match = { status: 'live', overs_per_innings: 20 } as const;
+  it('counts down and reaches 0 when the next ball starts it', () => {
+    expect(ballsBefore(makeBall(2), match)).toBe(4);
+    expect(ballsBefore(makeBall(6), match)).toBe(0);
+  });
+  it('is six after a wide as the first ball of an over', () => {
+    expect(ballsBefore(makeBall(7, { over: 1, ball_in_over: 1, legal: false, score: makeBall(6).score }), match)).toBe(6);
+  });
+  it('counts to the end of the innings in its last over, and is 0 once it has ended, also early', () => {
+    expect(ballsBefore(makeBall(117), match)).toBe(3);
+    expect(ballsBefore(makeBall(120), match)).toBe(0);
+    const ball = makeBall(93);
+    expect(ballsBefore({ ...ball, score: { ...ball.score, wickets: 10 } }, match)).toBe(0);
+  });
+  it('before the first ball: the next one starts it, or nobody knows when', () => {
+    expect(ballsBefore(undefined, match)).toBe(0);
+    expect(ballsBefore(undefined, { ...match, status: 'scheduled' })).toBeNull();
   });
 });

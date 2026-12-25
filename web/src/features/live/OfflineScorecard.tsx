@@ -1,14 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RetryButton } from '../../components/Banner';
 import { OfflineBanner } from '../../components/OfflineBanner';
-import { Page } from '../../components/Page';
+import { Fineprint } from '../../components/Fineprint';
+import { Segments } from '../../components/Segments';
+import { TopBar } from '../../components/TopBar';
 import { useOnline } from '../../lib/use-online';
 import type { MatchSnapshot } from '../../lib/offline-snapshot';
 import { useLiveMatch } from '../../stores/live-match';
-import { ChaseStrip } from './ChaseStrip';
+import { Scorecard } from '../scorecard/Scorecard';
 import { LiveSection } from './LiveSection';
-import { ScoreHero } from './ScoreHero';
-import { useCurrent } from './use-current';
+import { ScorePanel } from './ScorePanel';
+import { useCurrent, useOverChoice } from './use-current';
+import { useOverHistory } from './use-over-history';
 
 type Props = { snapshot: MatchSnapshot; fetching: boolean; onRetry: () => void };
 
@@ -38,17 +41,25 @@ export function OfflineScorecard({ snapshot, fetching, onRetry }: Props) {
     return () => window.removeEventListener('online', again);
   }, []);
 
+  const history = useOverHistory(match);
+  const [, chooseOver] = useOverChoice();
+  const [view, setView] = useState<'live' | 'scorecard'>('live');
   const state = !online ? 'offline' : fetching ? 'back' : 'unreachable';
   return (
-    <Page meta={`${match.title} / ${current.matchName}`}>
-      <main id="main" tabIndex={-1} className="outline-none">
-        <div className="pt-4">
-          <OfflineBanner state={state} savedAt={snapshot.saved_at} action={state === 'back' ? undefined : <RetryButton onClick={onRetry} />} />
+    <div className="match">
+      <TopBar />
+      <main id="main" tabIndex={-1} className="page outline-none">
+        <h1 className="sr-only">{`${match.team_a} v ${match.team_b}`}</h1>
+        <ScorePanel match={match} current={current} />
+        <div className="stack mt-3">
+          <OfflineBanner state={state} savedAt={snapshot.saved_at} action={state === 'back' ? undefined : <RetryButton onClick={onRetry} label="Try now" />} />
+          <div>
+            <Segments label="Saved match" options={[{ id: 'live', label: 'Live' }, { id: 'scorecard', label: 'Scorecard' }]} value={view} onChange={setView} />
+          </div>
+          {view === 'live' ? <LiveSection match={match} current={current} history={history} onOpen={chooseOver} /> : <Scorecard match={match} current={current} />}
         </div>
-        <ScoreHero match={match} current={current} />
-        <ChaseStrip current={current} />
-        <LiveSection match={match} current={current} />
+        <Fineprint />
       </main>
-    </Page>
+    </div>
   );
 }

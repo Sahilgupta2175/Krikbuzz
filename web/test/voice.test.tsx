@@ -133,7 +133,7 @@ describe('voice for Ask (B3)', () => {
     it('leaving the tab switches the microphone off', async () => {
       await open();
       const heard = await listen();
-      await userEvent.click(screen.getByRole('tab', { name: 'Board' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Predict' }));
       expect(heard.calls).toEqual(['start', 'abort']);
     });
 

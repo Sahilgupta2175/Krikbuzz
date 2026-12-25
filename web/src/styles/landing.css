@@ -1,0 +1,74 @@
+/* The landing page. Sizes: specification, sections 8.2, 12.4 and 15.4. */
+@layer components {
+  .hero h1 { font-weight: 600; font-size: 2.75rem; line-height: 2.75rem; letter-spacing: -0.035em; @media (width < 360px) { font-size: 2.375rem; line-height: 2.375rem; } }
+  .hero h1 + p { margin-top: 14px; max-width: 34ch; @media (width < 1024px) and (height < 720px) { display: none; } }
+  .canvas, .slate, .told, .labels, .spin { display: none; }
+
+  /* A very low window, such as a phone on its side: one thing under the other */
+  @media (height < 560px) {
+    .pin { display: grid; gap: 20px; max-width: 520px; padding: 8px var(--g) 0; }
+    .hero-ball { display: none; }
+  }
+
+  /* One screen. With `on` the page below it gets longer and the picture stays in place while it scrolls: the story.
+     Nothing on the first screen moves when that happens. story-stage.ts uses the same numbers for --r, --x and --y. */
+  @media (height >= 560px) {
+    .stage { --r: min(34vw, 16.5dvh); --x: 56vw; --y: 47.5dvh; --size: 1.97; --at: 55.6vw; height: 100dvh; margin-top: -58px; }
+    .pin { position: sticky; top: 0; height: 100dvh; overflow: hidden; }
+    .pin > * { position: absolute; z-index: 2; }
+    .pin > .shape { z-index: 0; inset: var(--y) 0 0; border-radius: 36px 36px 0 0; background: var(--sec); }
+    .pin > .hero { inset-inline: var(--g); top: 68px; }
+    .pin > .hero-card { inset-inline: var(--g); bottom: 14px; }
+    /* The size and place at which the 3D ball is seen: it lies a little behind the glass, so smaller than --r and nearer the middle */
+    .pin > .hero-ball { z-index: 1; left: var(--at); top: var(--y); width: calc(var(--size) * var(--r)); max-width: none; translate: -50% -50%; }
+    .canvas { display: block; inset: 0; z-index: 1; } .canvas > canvas { width: 100%; height: 100%; }
+
+    .stage.on { height: 380dvh;
+      .slate { display: block; z-index: 0; inset-inline: 8px; border-radius: 26px; background: var(--card); box-shadow: var(--lift); }
+      .told { display: block; inset-inline: var(--g); top: 76px; }
+      .labels { display: block; inset: 0; pointer-events: none; }
+      .spin { display: block; z-index: 1; border-radius: 50%; cursor: grab; touch-action: pan-y; } .spin:active { cursor: grabbing; }
+    }
+    .canvas { transition: opacity 0.3s; } .stage:not(.drawn) .canvas { opacity: 0; }
+    .stage.drawn .hero-ball { visibility: hidden; transition: visibility 0s 0.3s; }
+  }
+  .cap { position: absolute; }
+  .call { position: absolute; translate: -50% 0; text-align: center; white-space: nowrap; font-weight: 600; }
+  .call small { display: block; font-size: 0.875rem; line-height: 1.125rem; font-weight: 400; color: var(--soft); }
+  .call::before { content: ''; position: absolute; left: 50%; width: 1.5px; height: var(--leg, 20px); background: var(--edge); }
+  .call.up::before { top: calc(100% + 4px); }
+  .call.dn::before { bottom: calc(100% + 4px); }
+
+  .section { display: grid; gap: 28px; padding: 64px var(--g); }
+  .section > * { min-width: 0; }
+  .sh { max-width: 15ch; font-weight: 600; font-size: 2.25rem; line-height: 2.375rem; letter-spacing: -0.03em; }
+  .intro { max-width: 40ch; margin-top: 12px; }
+  .slab { margin: 0 10px; border-radius: 32px; background: var(--sec); }
+
+  @media (width >= 768px) {
+    .hero h1 { font-size: 3.75rem; line-height: 3.625rem; }
+    .pin > .hero-card { width: 420px; }
+    .section { padding-block: 96px; }
+    .sh { font-size: 3rem; line-height: 3rem; }
+  }
+  @media (width >= 1024px) {
+    .hero h1 { font-size: clamp(4rem, 6vw, 7rem); line-height: 0.96; }
+    .hero h1 + p { font-size: 1.1875rem; line-height: 1.75rem; }
+    .section { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; padding: 120px max(var(--g), 50vw - 660px); align-items: center; }
+    .sh { font-size: 4rem; line-height: 3.875rem; }
+    .intro { font-size: 1.125rem; line-height: 1.75rem; }
+    .slab { margin: 0 16px; padding-inline: max(48px, 50vw - 676px); border-radius: 44px; }
+  }
+  @media (width >= 1024px) and (height >= 560px) {
+    .stage { --m: max(var(--g), 50vw - 660px); --r: min(32dvh, 19vw); --x: 61.5vw; --y: 50dvh; --size: 1.86; --at: 60.1vw; margin-top: -84px; }
+    .pin > .shape { inset: 16px 16px 16px var(--x); border-radius: 44px; }
+    .pin > .hero { inset: 20dvh auto auto var(--m); width: min(620px, var(--x) - var(--r) - var(--m) - 24px); }
+    .pin > .hero-card { inset: auto calc(var(--m) + 24px) 64px auto; width: 320px; }
+    .stage.on {
+      .slate { inset-inline: 16px; border-radius: 40px; }
+      .told { inset: 36dvh auto auto var(--m); width: min(420px, var(--x) - var(--r) - var(--m) - 24px); }
+      .told.last { top: 14dvh; width: 560px; }
+      .told .h1 { font-size: 3.25rem; line-height: 3.25rem; letter-spacing: -0.03em; }
+    }
+  }
+}

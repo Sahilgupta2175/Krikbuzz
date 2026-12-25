@@ -24,7 +24,7 @@ describe('accessibility (M7)', () => {
   it('the matches page has no axe violations', async () => {
     mockApi({ '/api/matches': () => ({ matches: [summary(), summary({ id: 'x', status: 'scheduled', score: null })] }) });
     const { container } = renderAt('/');
-    await screen.findAllByRole('link', { name: /Open match/ });
+    await screen.findAllByRole('link', { name: /Open the match/ });
     expect(await violationsIn(container)).toEqual([]);
   });
 
@@ -63,7 +63,7 @@ describe('accessibility (M7)', () => {
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     mockApi({ '/api/matches/demo': () => Promise.reject(new TypeError('Failed to fetch')) });
     const { container } = renderAt('/match/demo');
-    await screen.findByText(/You're offline — showing scorecard saved at 20:14/);
+    await screen.findByText(/You're offline. Showing the scorecard saved at 20:14/);
     expect(await violationsIn(container)).toEqual([]);
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -125,7 +125,7 @@ describe('accessibility (M7)', () => {
       const { container, unmount } = renderAt(`/match/demo?tab=${tab}`);
       await goLive();
       await screen.findByRole('tabpanel');
-      await screen.findByRole('heading', { name: /How many runs in over|Leaderboard|Fan chat|Ask about this match/ });
+      await screen.findByRole('heading', { name: /How many runs in over|leads with|You lead|Fan chat|Ask about this match/ });
       expect(await violationsIn(container)).toEqual([]);
       unmount();
     }
@@ -134,11 +134,12 @@ describe('accessibility (M7)', () => {
   it.each(['/login', '/signup'])('the %s page has no axe violations, including with errors showing', async (path) => {
     mockApi({ '/api/auth/login': () => new Response('{"error":{"code":"INVALID_CREDENTIALS","message":"x"}}', { status: 401 }), '/api/auth/signup': () => new Response('{"error":{"code":"EMAIL_TAKEN","message":"x"}}', { status: 409 }) });
     const { container } = renderAt(path);
+    await screen.findByLabelText('Email');
     expect(await violationsIn(container)).toEqual([]);
     for (const [label, value] of [['Email', 'a@b.co'], ['Password', 'a-long-passphrase'], ...(path === '/signup' ? [['Name', 'Priya']] : [])] as const) {
       await userEvent.type(screen.getByLabelText(label, { selector: 'input' }), value);
     }
-    await userEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Sign up' }));
+    await userEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Create account' }));
     await screen.findByRole('alert');
     expect(await violationsIn(container)).toEqual([]);
   });
