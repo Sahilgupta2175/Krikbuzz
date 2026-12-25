@@ -7,7 +7,7 @@ export function NotFoundPage() {
   useTitle('Page not found');
   return (
     <Page>
-      <section className="panel mt-4 min-h-[300px]">
+      <section className="panel duck mt-4">
         <p aria-hidden="true" className="score">
           0/1
         </p>
