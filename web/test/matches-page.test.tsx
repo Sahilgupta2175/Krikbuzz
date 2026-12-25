@@ -83,6 +83,7 @@ describe('Matches page (S1)', () => {
     await screen.findByText(/No matches yet/);
     expect(document.activeElement).toBe(document.body);
     await userEvent.click(screen.getByRole('link', { name: 'Log in' }));
+    await screen.findByLabelText('Email'); // the next page is there
     expect(document.activeElement?.contains(screen.getByRole('main'))).toBe(true);
     expect(document.activeElement).not.toBe(document.body);
   });

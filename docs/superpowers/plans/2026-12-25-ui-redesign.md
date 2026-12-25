@@ -650,7 +650,7 @@ Tasks 0 to 10 were built on 25 December 2026 on `feat/ui-redesign`. Every step p
 | The focus ring and the touch area of the ball were larger than the ball and lay over the score | They follow the ball as it is seen, under the card |
 | With real data the score card on the landing page grew when it arrived, 0.045 | Its height is reserved while it loads: 0.02 on a phone, 0.00 on a wide screen |
 
-**Measured at the end of Task 10:** 484 tests. First JavaScript 129.9 kB, styles 10.9 kB, the 3D ball in its worker 140.3 kB, compressed. axe: 60 of 60 scans of the pages clean, and 16 of 16 along the landing story. Scrolling the story draws 85 to 122 pictures a second, also slowed four times. **The first download now has 0.1 kB left of its 130.**
+**Measured at the end of Task 10:** 484 tests. First JavaScript 129.9 kB, styles 10.9 kB, the 3D ball in its worker 140.3 kB, compressed. axe: 60 of 60 scans of the pages clean, and 16 of 16 along the landing story. Scrolling the story draws 85 to 122 pictures a second, also slowed four times. The first download then had 0.1 kB left of its 130, and merging the reconnect of a silent feed from `main` went over it. So the log-in and sign-up page now loads on demand, like `/me` and `/admin`: 129.2 kB, 491 tests.
 
 ## Where each part of the specification is built
 

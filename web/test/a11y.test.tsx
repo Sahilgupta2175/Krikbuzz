@@ -134,6 +134,7 @@ describe('accessibility (M7)', () => {
   it.each(['/login', '/signup'])('the %s page has no axe violations, including with errors showing', async (path) => {
     mockApi({ '/api/auth/login': () => new Response('{"error":{"code":"INVALID_CREDENTIALS","message":"x"}}', { status: 401 }), '/api/auth/signup': () => new Response('{"error":{"code":"EMAIL_TAKEN","message":"x"}}', { status: 409 }) });
     const { container } = renderAt(path);
+    await screen.findByLabelText('Email');
     expect(await violationsIn(container)).toEqual([]);
     for (const [label, value] of [['Email', 'a@b.co'], ['Password', 'a-long-passphrase'], ...(path === '/signup' ? [['Name', 'Priya']] : [])] as const) {
       await userEvent.type(screen.getByLabelText(label, { selector: 'input' }), value);

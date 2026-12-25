@@ -5,7 +5,7 @@ import { useAuth } from '../src/stores/auth';
 import { aUser, apiError, mockApi, renderAt } from './render';
 
 const fill = async (labels: Record<string, string>) => {
-  for (const [label, value] of Object.entries(labels)) await userEvent.type(screen.getByLabelText(label), value);
+  for (const [label, value] of Object.entries(labels)) await userEvent.type(await screen.findByLabelText(label), value); // the page loads on demand
 };
 
 describe('Login and signup pages', () => {
@@ -78,7 +78,7 @@ describe('Login and signup pages', () => {
   it('can show and hide the password', async () => {
     mockApi({});
     renderAt('/login');
-    const input = screen.getByLabelText('Password', { selector: 'input' });
+    const input = await screen.findByLabelText('Password', { selector: 'input' });
     expect(input.getAttribute('type')).toBe('password');
     await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(input.getAttribute('type')).toBe('text');
@@ -87,7 +87,7 @@ describe('Login and signup pages', () => {
   it('links between the two forms and keeps the return path', async () => {
     mockApi({});
     renderAt('/login?next=%2Fmatch%2Fdemo');
-    expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe('/signup?next=%2Fmatch%2Fdemo');
+    expect((await screen.findByRole('link', { name: 'Create an account' })).getAttribute('href')).toBe('/signup?next=%2Fmatch%2Fdemo');
   });
 });
 
@@ -110,6 +110,7 @@ describe('Header', () => {
   it('hides the Log in link on the login page itself', async () => {
     mockApi({});
     renderAt('/login');
+    await screen.findByRole('button', { name: 'Log in' });
     expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull();
   });
 
