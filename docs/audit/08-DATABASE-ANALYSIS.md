@@ -82,7 +82,7 @@ Also, scoring runs inside the ball's transaction. With 100,000 predictions it ad
 
 ### KB-31 · The laptop is connected to production
 
-`api/.env` holds the production connection string. `npm run dev` would run migrations there, reset both demo passwords, and take part in the lease. Use the local database from `docker-compose.yml` for development.
+`api/.env` holds the production connection string. `npm run dev` would run migrations there, reset both demo passwords, and take part in the lease. It never takes the match from the live server (only a server on Render does that, KB-46), but it does take over if the live one stops for 8.4 s. Use the local database from `docker-compose.yml` for development.
 
 ### KB-32 · The certificate is not checked
 

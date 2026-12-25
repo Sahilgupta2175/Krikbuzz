@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ballPool, pool } from '../../src/db/pool.js';
-import { ballsSince } from '../../src/modules/matches/balls.repo.js';
+import { ballsSince, writeBall } from '../../src/modules/matches/balls.repo.js';
+import { takeMatch } from '../../src/modules/matches/matches.repo.js';
 import { hub } from '../../src/modules/realtime/hub.js';
+import { newMatchState, nextDelivery } from '../../src/modules/simulator/engine.js';
 import { MatchRunner } from '../../src/modules/simulator/runner.js';
 import { cleanupTestMatches, createTestMatch, sleep } from '../helpers/matches.js';
 import { cleanupTestUsers, createTestUser } from '../helpers/users.js';
@@ -95,6 +97,82 @@ describe('only one process drives a match', () => {
     await stepN(runner(id, 5_000), 3);
     expect(await slow.stepOnce()).toBeNull();
     expect(await count(id)).toBe(6);
+  });
+});
+
+describe('a server that starts takes the match over from the one it replaces (KB-46)', () => {
+  const timed = (id: string) => new MatchRunner(id, { minMs: 200, maxMs: 250, seed: () => 4242, leaseMs: 5_000 });
+  const pauses = async (id: string) => {
+    const { rows: balls } = await pool.query<{ created_at: Date }>('select created_at from balls where match_id = $1 order by seq', [id]);
+    return balls.slice(1).map((b, i) => +b.created_at - +(balls[i] as { created_at: Date }).created_at);
+  };
+
+  it('without a pause, an extra ball or a changed match, even if the old one is killed later', async () => {
+    const id = await createTestMatch();
+    const [old, next] = [timed(id), timed(id)];
+    old.start();
+    await sleep(700);
+    next.start({ takeOver: true });
+    await sleep(900);
+    expect([old.status().driving, next.status().driving]).toEqual([false, true]);
+    old.stop(); // killed: it releases nothing
+    await sleep(500);
+    await next.shutdown();
+
+    const played = await rows(id);
+    const straight = await createTestMatch();
+    await stepN(runner(straight), played.length);
+    expect(played).toEqual(await rows(straight));
+    const gaps = await pauses(id);
+    expect(Math.max(...gaps)).toBeLessThan(1_000); // the lease is 5 s
+    expect(Math.min(...gaps)).toBeGreaterThan(150); // and the first ball does not come early either
+  });
+
+  it('keeps the rhythm when the old one is storing a ball at that very moment', async () => {
+    const id = await createTestMatch();
+    const state = newMatchState({ seed: 1, innings: 1, matchNumber: 1, teams: [0, 1], oversPerInnings: 20, isDemo: false });
+    const old = await pool.connect();
+    try {
+      await old.query('begin');
+      await writeBall(old, id, nextDelivery(state), state, { owner: 'old', expectedSeq: 0, leaseMs: 5_000 });
+      const lastBallMs = takeMatch(pool, id, 'new');
+      await sleep(50); // it waits for the ball
+      await old.query('commit');
+      expect(await lastBallMs).toBe(0);
+    } finally {
+      old.release();
+    }
+  });
+
+  it('the old one passes the new balls on to the fans it still has', async () => {
+    const id = await createTestMatch();
+    const [old, next] = [runner(id, 5_000), runner(id, 5_000)];
+    await stepN(old, 3);
+    next.start({ takeOver: true });
+    await sleep(100);
+    next.stop(); // so that only the old one publishes from here on
+    await sleep(50);
+    expect(await old.stepOnce()).toBeNull(); // refused
+    const feed = published(id);
+    await old.stepOnce();
+    feed.unsubscribe();
+    const total = await count(id);
+    expect(total).toBeGreaterThan(3);
+    expect(feed.seqs).toEqual(Array.from({ length: total - 3 }, (_, i) => i + 4));
+  });
+
+  it('takes it back if the new one dies at once', async () => {
+    const id = await createTestMatch();
+    const [old, next] = [runner(id, 300), runner(id, 300)];
+    old.start();
+    await sleep(100);
+    next.start({ takeOver: true });
+    await sleep(100);
+    next.stop(); // killed
+    const n = await count(id);
+    await sleep(700);
+    await old.shutdown();
+    expect(await count(id)).toBeGreaterThan(n);
   });
 });
 
