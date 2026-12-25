@@ -5,6 +5,13 @@ import { useLiveMatch } from '../src/stores/live-match';
 
 // jsdom has no layout, so it does not implement scrolling the page
 window.scrollTo = () => undefined;
+// jsdom has the dialog element but not its methods
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+};
 
 afterEach(() => {
   cleanup();

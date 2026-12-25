@@ -26,11 +26,12 @@ type ErrorBody = { error?: { code?: string; message?: string; details?: { field:
 // Every API error uses one envelope (docs/06 section 3): { error: { code, message } }.
 // The login token, when there is one, is attached to every request. A 401 on such a request means the
 // token has expired or been rejected, so the fan is logged out instead of being stuck with a dead session.
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal, keepalive?: boolean): Promise<T> {
   const token = useAuth.getState().token;
   const res = await fetch(`${API_URL}${path}`, {
     method,
     signal,
+    keepalive,
     headers: {
       Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -48,7 +49,8 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, 
 }
 
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal);
-export const apiPost = <T>(path: string, body: unknown) => request<T>('POST', path, body);
+/** `keepalive`: the request survives the page being closed or put in the background */
+export const apiPost = <T>(path: string, body: unknown, keepalive?: boolean) => request<T>('POST', path, body, undefined, keepalive);
 
 /** Round-trip time to the API in milliseconds, measured with the cheap liveness endpoint (no database call) */
 export async function measurePing(): Promise<number> {
