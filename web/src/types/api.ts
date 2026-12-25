@@ -89,6 +89,9 @@ export type Prediction = {
   created_at: string;
 };
 
+/** GET /api/matches/:id/predictions/me: the last 50, and the points of all */
+export type MyPredictions = { predictions: Prediction[]; total_points: number };
+
 export type LeaderboardRow = { rank: number; user_id: string; name: string; points: number; predictions: number; exact: number };
 export type LeaderboardResponse = { match_id: string; leaderboard: LeaderboardRow[]; me?: { rank: number; points: number } };
 

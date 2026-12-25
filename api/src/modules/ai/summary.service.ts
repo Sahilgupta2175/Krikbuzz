@@ -1,6 +1,6 @@
 // Writes the recap of an innings when it ends (G2, docs/12 section 7). Runs after the closing ball is stored and
 // sent, so it never holds up the feed. The LLM phrases facts that code picked; its JSON must have the exact shape,
-// pass the number guard on the text and on all three highlights, and the word list, or the template is used.
+// pass the guard on the text and on all three highlights, and the word list, or the template is used.
 import type { Pool } from 'pg';
 import { pool as defaultPool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
@@ -8,7 +8,7 @@ import { wordlistVerdict } from '../chat/wordlist.js';
 import { hub as defaultHub, type Hub } from '../realtime/hub.js';
 import { loadSummaryInput } from './facts.repo.js';
 import { llm as defaultLlm, type LlmClient } from './llm-client.js';
-import { allowedNumbers, passesNumberGuard } from './number-guard.js';
+import { passesGuard } from './number-guard.js';
 import { buildSummaryFacts, parseSummaryReply, SUMMARY_SYSTEM, templateSummary, type InningsSummary } from './summary.js';
 
 export type InningsSummaryMessage = { type: 'innings_summary'; match_id: string; innings: number; summary: InningsSummary };
@@ -33,7 +33,6 @@ export function createSummaries(deps: { llm?: Pick<LlmClient, 'configured' | 'co
       let outcome = 'no_llm';
 
       if (llm.configured) {
-        const factsJson = JSON.stringify(facts);
         const reply = await llm.complete({
           purpose: 'summary', system: SUMMARY_SYSTEM, user: JSON.stringify({ FACTS: facts, HIGHLIGHTS: template.highlights }),
           maxTokens: 220, temperature: 0, timeoutMs: LLM_TIMEOUT_MS, json: true,
@@ -44,7 +43,7 @@ export function createSummaries(deps: { llm?: Pick<LlmClient, 'configured' | 'co
         else {
           const lines = [parsed.text, ...parsed.highlights].map(stripMarkup);
           if (lines.some((l) => l === '')) outcome = 'empty';
-          else if (!lines.every((l) => passesNumberGuard(l, allowedNumbers(factsJson)))) outcome = 'guard_fail';
+          else if (!lines.every((l) => passesGuard(l, facts))) outcome = 'guard_fail';
           // the raw reply is checked too: stripping * would hide f*ck
           else if (wordlistVerdict(reply as string).blocked || lines.some((l) => wordlistVerdict(l).blocked)) outcome = 'wordlist_fail';
           else {

@@ -1,6 +1,8 @@
-// The number guard (M6, docs/12 section 4.3). The LLM may only phrase facts that code computed, so every number
-// in its output must already exist in those facts (or in the fan's own question). Any other number means the
-// model made something up, and the output is thrown away. Pure: no I/O.
+// The guard on what an LLM writes (M6, docs/12 section 4.3). It may only phrase facts that code computed, so every
+// number, name and claim in its output must already exist in those facts. Anything else means the model made
+// something up, and the output is thrown away. When in doubt it says no: there is always an answer without the LLM.
+// Pure: no I/O.
+import { VOCABULARY } from './question-words.js';
 
 const UNITS: Record<string, number> = {
   zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
@@ -55,7 +57,7 @@ function digitNumbers(text: string): number[] {
 
 /** Every number in the text, as normalised strings ("8.760" and "8.76" are the same number) */
 export function numbersIn(text: string): Set<string> {
-  return new Set([...digitNumbers(text), ...wordNumbers(text)].map(String));
+  return new Set([...digitNumbers(text), ...wordNumbers(text.replace(/(\d) (four|six)\b/gi, '$1'))].map(String)); // "1 six" is one hit, not a 6
 }
 
 /**
@@ -72,4 +74,74 @@ export function allowedNumbers(...sources: string[]): Set<string> {
 export function passesNumberGuard(output: string, allowed: Set<string>): boolean {
   for (const n of numbersIn(output)) if (!allowed.has(n)) return false;
   return true;
+}
+
+// ---- names and claims: "Virat Kohli is the top scorer with 8" contains no wrong number ----
+
+// Words that state something the stored balls may not show. They pass only if the facts use the same word, as in
+// "Mumbai Monsoons won by 6 wickets".
+const CLAIMS = new RegExp(
+  `\\b(${[
+    // milestones, records, results, predictions
+    'centur\\w+|hat[- ]?tricks?|maidens?|ducks?|records?|fastest|slowest|debut\\w*|careers?|seasons?|history|milestones?|captain\\w*',
+    'won|wins|winn\\w+|victor\\w+|beat|beaten|defeat\\w*|champion\\w*|tied|toss|will|likely|probably|favou?rites?|chances?',
+    // how a batter was out: true of one of them, invented for the others
+    'caught|catch\\w*|stump\\w*|lbw|bowled him|run out',
+    // the shot, the ball, the field, the surroundings: never recorded
+    'driv\\w+|pull\\w*|sweep\\w*|swept|hook\\w*|flick\\w*|glanc\\w+|loft\\w*|scoop\\w*|edg\\w+|nick\\w*|defend\\w*|straight|covers?|slips?|gully|midwicket',
+    'mid[- ](?:on|off|wicket)|long[- ](?:on|off)|(?:leg|off|on)[- ]side|(?:square|fine) leg|keeper|yorkers?|bouncers?|googl\\w+|full toss|dropped|stands|gaps?',
+    'pitch|weather|rain\\w*|crowd\\w*|umpires?|reviews?|injur\\w+',
+  ].join('|')})\\b`,
+  'g',
+);
+
+// Words that may start with a capital without being a name, on top of the ones a question may use. A word that is
+// missing only costs a line from the LLM. Never add one that is also a surname (Root, Head, Short, Broad, Wood).
+const ORDINARY = new Set(
+  `after also an another as bang beautiful beauty before better big boom both brilliant but clean despite dot during each easy
+   every excellent fantastic fine good great hammered here lovely massive maximum meanwhile nice nicely no nothing one only over
+   quick shot smashed solid still struck superb then there these those though tidy timed together turning until well when while
+   with wow yet two three four five six seven eight nine ten`.split(/\s+/),
+);
+
+const PLAYER = /\b[A-VX-Z]\. \p{Lu}\p{L}+/gu; // as in squads.ts: "K. Mehta". A W ends a list of balls: "1 4 W. Mumbai..."
+const spelled = (player: string, flags = '') => new RegExp(`\\b(${player.charAt(0)}\\.? ?)?${player.slice(3)}\\b`, flags); // "Mehta" too
+
+/** The numbers recorded for one player: his line among the batters or bowlers, a wicket he was part of */
+function numbersOf(player: string, facts: unknown): string[] {
+  if (typeof facts !== 'object' || facts === null) return [];
+  const f = facts as Record<string, unknown>;
+  const own = [f.name, f.batter, f.bowler].includes(player) ? Object.values(f).filter((v) => typeof v !== 'object') : [];
+  return [...allowedNumbers(own.join(' ')), ...Object.values(f).flatMap((v) => numbersOf(player, v))];
+}
+
+/**
+ * True when the output states nothing the facts do not hold.
+ * shortcut: it cannot tell who did what when a sentence names two players, or a team and a player. Upgrade to
+ * comparing the output with a sentence the code wrote if a real model ever mixes them up.
+ */
+export function passesGuard(output: string, facts: object): boolean {
+  const json = JSON.stringify(facts);
+  if (!passesNumberGuard(output, allowedNumbers(json))) return false;
+  if (/[^\p{Script=Latin}\P{L}]|[^\d\P{Nd}]/u.test(output)) return false; // names and digits of another script cannot be checked
+  const known = new Set(json.toLowerCase().match(/\p{L}+/gu));
+  for (const [claim] of output.toLowerCase().matchAll(CLAIMS)) if (!claim.split(/[- ]/).every((w) => known.has(w))) return false;
+
+  const players = [...new Set(json.match(PLAYER))];
+  if (output.match(PLAYER)?.some((p) => !players.includes(p))) return false; // "S. Naik" when only V. Naik plays
+  const rest = players.reduce((text, p) => text.replace(spelled(p, 'g'), ' '), output);
+  for (const [word] of rest.matchAll(/(?<!\p{L})\p{Lu}\p{L}*/gu)) {
+    const w = word.toLowerCase();
+    if (!known.has(w) && !VOCABULARY.has(w) && !ORDINARY.has(w)) return false;
+  }
+
+  // A sentence about one player may only use his own numbers: "A. Rao has 8" is wrong when V. Naik has 8
+  const { batting_team, bowling_team } = facts as { batting_team?: string; bowling_team?: string };
+  const teams = new Set([batting_team, bowling_team].flatMap((t) => t?.split(' ') ?? []));
+  return output.split(/(?<!\b[A-Z])[.!?]+\s+/).every((sentence) => {
+    const named = players.filter((p) => spelled(p).test(sentence));
+    if (named.length !== 1 || sentence.split(/\P{L}+/u).some((w) => teams.has(w))) return true;
+    const own = new Set(numbersOf(named[0] as string, facts));
+    return passesNumberGuard(sentence.replace(/\bover \d+\b|\b\d+(st|nd|rd|th) over\b/gi, ' '), own);
+  });
 }

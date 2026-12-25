@@ -6,10 +6,11 @@ import { fetchChat } from '../../lib/queries';
 import { useAsk } from '../../stores/ask';
 import { useChat } from '../../stores/chat';
 import { useLiveMatch } from '../../stores/live-match';
-import type { Ball, ChatMessage, MatchDetail } from '../../types/api';
+import type { Ball, ChatMessage, LeaderboardResponse, MatchDetail, MyPredictions } from '../../types/api';
 
 const PING_EVERY_MS = 20_000;
 const NOTICE_MS = 4000;
+const RESULT_WITHIN_MS = 2000; // everybody who predicted an over asks for the result when it ends: spread them out
 const HISTORY_WITHIN_MS = 5000; // a slow history request must not hold up the live connection
 
 // Keeps the store live for as long as the match page is open. The history the over chart and the scorecard need
@@ -25,6 +26,7 @@ export function useLiveFeed(matchId: string, since: number): void {
     useAsk.getState().reset(matchId);
 
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+    let resultTimer: ReturnType<typeof setTimeout> | undefined;
     const ping = () => {
       measurePing().then(store.setPing, () => store.setPing(null));
     };
@@ -88,15 +90,22 @@ export function useLiveFeed(matchId: string, since: number): void {
         }
       },
       onReady: store.markReady,
-      // The server pushed new standings after an over was scored: refresh the board and my own points
       onMessage: (msg) => {
         if (msg.type === 'commentary') return store.applyCommentary(Number(msg.seq), String(msg.text), String(msg.source));
         // The recap of an innings that just ended: re-read the match, which carries it
         if (msg.type === 'innings_summary') return void queryClient.invalidateQueries({ queryKey: ['match', matchId] });
         if (msg.type === 'chat') return useChat.getState().add(msg.message as ChatMessage);
         if (msg.type !== 'leaderboard') return;
-        void queryClient.invalidateQueries({ queryKey: ['leaderboard', matchId] });
-        void queryClient.invalidateQueries({ queryKey: ['mine', matchId] });
+        // New standings, because an over was scored. They are the same for everybody; only my own result needs asking.
+        const leaderboard = msg.leaderboard as LeaderboardResponse['leaderboard'];
+        queryClient.setQueriesData<LeaderboardResponse>({ queryKey: ['leaderboard', matchId] }, (old) => old && { ...old, leaderboard });
+        const mine = queryClient.getQueriesData<MyPredictions>({ queryKey: ['mine', matchId] }).flatMap(([, data]) => data?.predictions ?? []);
+        if (!mine.some((p) => p.status === 'open' && p.innings === msg.innings && p.over === msg.over)) return;
+        clearTimeout(resultTimer);
+        resultTimer = setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: ['mine', matchId] });
+          void queryClient.invalidateQueries({ queryKey: ['leaderboard', matchId] }); // my rank; only asked with the board open
+        }, Math.random() * RESULT_WITHIN_MS);
       },
       onCaughtUp: (count) => {
         store.setNotice(`Caught up ${count} ball${count === 1 ? '' : 's'}`);
@@ -132,6 +141,7 @@ export function useLiveFeed(matchId: string, since: number): void {
       client?.close();
       clearInterval(pingTimer);
       clearTimeout(noticeTimer);
+      clearTimeout(resultTimer);
       window.removeEventListener('online', goOnline);
       window.removeEventListener('offline', goOffline);
     };

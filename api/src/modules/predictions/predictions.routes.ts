@@ -8,7 +8,7 @@ import { optionalAuth, requireUser } from '../auth/auth.middleware.js';
 import { getMatchRow } from '../matches/matches.repo.js';
 import { matchIdParam } from '../matches/params.js';
 import { BUCKETS } from './buckets.js';
-import { leaderboard, listMine, rankOf, toPublicPrediction } from './predictions.repo.js';
+import { leaderboard, listMine, rankOf } from './predictions.repo.js';
 import { createPrediction } from './predictions.service.js';
 
 export const predictionsRouter = Router();
@@ -28,9 +28,7 @@ const perUser = rateLimit({
   handler: (_req, _res, next) => next(new AppError(429, 'RATE_LIMITED', 'Too many predictions. Try again in a minute.')),
 });
 
-async function requireMatch(id: string) {
-  if (!(await getMatchRow(pool, id))) throw new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
-}
+const noSuchMatch = () => new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
 
 // C7 POST /api/matches/:id/predictions  { innings, over, bucket } -> 201 { prediction }
 predictionsRouter.post('/:id/predictions', requireUser, perUser, async (req, res) => {
@@ -41,10 +39,9 @@ predictionsRouter.post('/:id/predictions', requireUser, perUser, async (req, res
 
 // GET /api/matches/:id/predictions/me -> { predictions, total_points }
 predictionsRouter.get('/:id/predictions/me', requireUser, async (req, res) => {
-  const matchId = matchIdParam(req);
-  await requireMatch(matchId);
-  const mine = await listMine(pool, matchId, (req.user as NonNullable<typeof req.user>).id);
-  res.json({ predictions: mine.rows.map(toPublicPrediction), total_points: mine.totalPoints });
+  const mine = await listMine(pool, matchIdParam(req), (req.user as NonNullable<typeof req.user>).id);
+  if (!mine) throw noSuchMatch();
+  res.json(mine);
 });
 
 const Limit = z.coerce.number().int().min(1).max(50);
@@ -53,7 +50,7 @@ const Limit = z.coerce.number().int().min(1).max(50);
 predictionsRouter.get('/:id/leaderboard', optionalAuth, async (req, res) => {
   const matchId = matchIdParam(req);
   const limit = req.query.limit === undefined ? 20 : parseInput(Limit, req.query.limit);
-  await requireMatch(matchId);
+  if (!(await getMatchRow(pool, matchId))) throw noSuchMatch();
   const [board, me] = await Promise.all([leaderboard(pool, matchId, limit), req.user ? rankOf(pool, matchId, req.user.id) : null]);
   res.json({ match_id: matchId, leaderboard: board, ...(me ? { me } : {}) });
 });

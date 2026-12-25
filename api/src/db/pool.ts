@@ -17,7 +17,14 @@ function sslOption(): pg.PoolConfig['ssl'] {
   }
 }
 
-const connection = { connectionString: env.DATABASE_URL, ssl: sslOption() };
+const connection = {
+  connectionString: env.DATABASE_URL,
+  ssl: sslOption(),
+  // A database that stops answering must not hold a request for ever. The wait for a connection is the longer one:
+  // when a crowd predicts together, the last of them queue for several seconds and still get through.
+  query_timeout: 5_000,
+  connectionTimeoutMillis: 10_000,
+};
 
 // Small pools on purpose: Supabase's free pooler has a low connection cap.
 export const pool = new pg.Pool({ ...connection, max: 4 });

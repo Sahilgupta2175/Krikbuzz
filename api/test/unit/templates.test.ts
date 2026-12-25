@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ballFacts } from '../../src/modules/ai/commentary.js';
-import { allowedNumbers, passesNumberGuard } from '../../src/modules/ai/number-guard.js';
+import { passesGuard } from '../../src/modules/ai/number-guard.js';
 import { templateCommentary, type CommentaryBall } from '../../src/modules/ai/templates.js';
 
 const ball = (o: Partial<CommentaryBall> = {}): CommentaryBall => ({
@@ -10,8 +10,8 @@ const ball = (o: Partial<CommentaryBall> = {}): CommentaryBall => ({
 
 describe('template commentary', () => {
   it.each([
-    ['a dot', {}, /no run|defends/],
-    ['a single', { runs_bat: 1 }, /for 1|take 1/],
+    ['a dot', {}, /no run|Dot ball/],
+    ['a single', { runs_bat: 1 }, /takes 1|1 run\b/],
     ['three', { runs_bat: 3 }, /3/],
     ['a four', { runs_bat: 4 }, /FOUR|4 runs/],
     ['a six', { runs_bat: 6 }, /SIX|6/],
@@ -35,18 +35,40 @@ describe('template commentary', () => {
     expect(new Set([0, 1].map((seq) => templateCommentary(ball({ seq, runs_bat: 1 })))).size).toBe(2);
   });
 
-  it('contains no number that is not in the ball: every template passes the number guard', () => {
+  const everyKind = [
+    ...[0, 1, 2, 3, 4, 6].map((runs_bat) => ({ runs_bat })),
+    ...[1, 5].map((extras) => ({ extra_type: 'wide' as const, extras, legal: false })),
+    ...[0, 1, 4].map((runs_bat) => ({ extra_type: 'noball' as const, extras: 1, runs_bat, legal: false })),
+    ...(['bye', 'legbye'] as const).flatMap((extra_type) => [1, 2, 4].map((extras) => ({ extra_type, extras }))),
+    ...['bowled', 'caught', 'lbw', 'stumped', 'run out', null].map((dismissal) => ({ wicket: true, dismissal })),
+  ].flatMap((o) => [0, 1].map((seq) => templateCommentary(ball({ seq, ...o }))));
+
+  // The brief allows a line "from the ball data only". The data holds who, how many runs and how a batter was out,
+  // but not the shot, where the ball pitched or went, or how it looked.
+  it('says nothing the ball data does not hold', () => {
+    const invented = /leg side|off side|\bgap|stands|\bpads|defend|\btight|works? it|push|free|scamper|launch|huge|crack|sends|straight|cover|crowd/i;
+    expect(everyKind.filter((line) => invented.test(line))).toEqual([]);
+  });
+
+  it('does not give the bowler a run out', () => {
+    const lines = [0, 1].map((seq) => templateCommentary(ball({ seq, wicket: true, dismissal: 'run out' })));
+    expect(lines.filter((l) => l.includes('K. Mehta'))).toEqual([]);
+    expect(lines.every((l) => l.includes('A. Rao') && l.includes('run out') && l.includes('143/4'))).toBe(true);
+  });
+
+  it('states nothing that is not in the ball: every template passes the guard', () => {
     for (let seq = 0; seq < 4; seq++) {
       for (const runs_bat of [0, 1, 2, 3, 4, 6]) {
         for (const extra of [null, 'wide', 'noball', 'bye', 'legbye'] as const) {
           const b = ball({ seq, runs_bat: extra === 'wide' || extra === 'bye' || extra === 'legbye' ? 0 : runs_bat, extra_type: extra, extras: extra ? 1 : 0, legal: extra === null || extra === 'bye' || extra === 'legbye' });
           const text = templateCommentary(b);
-          const allowed = allowedNumbers(JSON.stringify(ballFacts(b)));
-          expect(passesNumberGuard(text, allowed), text).toBe(true);
+          expect(passesGuard(text, ballFacts(b)), text).toBe(true);
         }
       }
-      const out = ball({ seq, wicket: true, dismissal: 'run out' });
-      expect(passesNumberGuard(templateCommentary(out), allowedNumbers(JSON.stringify(ballFacts(out)))), 'wicket').toBe(true);
+      for (const dismissal of ['bowled', 'caught', 'lbw', 'run out', 'stumped']) {
+        const out = ball({ seq, wicket: true, dismissal });
+        expect(passesGuard(templateCommentary(out), ballFacts(out)), dismissal).toBe(true);
+      }
     }
   });
 });

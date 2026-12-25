@@ -1,5 +1,5 @@
 // Per-ball commentary (M6a, docs/12 section 3). It runs AFTER a ball is stored and sent, so it can never delay
-// or block the feed. The LLM sees only that one ball's fields; its line must pass the number guard and the word
+// or block the feed. The LLM sees only that one ball's fields; its line must pass the guard and the word
 // list, otherwise a template line built from the same fields is used. Every ball ends up with a line.
 import type { Pool } from 'pg';
 import { pool as defaultPool } from '../../db/pool.js';
@@ -9,7 +9,7 @@ import type { BallMessage } from '../matches/serializers.js';
 import { hub as defaultHub, type Hub } from '../realtime/hub.js';
 import type { LlmBudget } from './budget.js';
 import { llm as defaultLlm, llmBudget as defaultBudget, type LlmClient } from './llm-client.js';
-import { allowedNumbers, passesNumberGuard } from './number-guard.js';
+import { passesGuard } from './number-guard.js';
 import { templateCommentary, type CommentaryBall } from './templates.js';
 
 export type CommentaryMessage = { type: 'commentary'; match_id: string; seq: number; text: string; source: 'llm' | 'template' };
@@ -18,7 +18,8 @@ const SYSTEM = `You are a lively cricket commentator. Write ONE line (max 25 wor
 Rules:
 - Use ONLY the facts in the JSON. Do not add statistics, records, history, or predictions.
 - Every number you write must appear in the JSON, written as digits.
-- Mention only the players named in the JSON.
+- Mention only the players named in the JSON. A run out is not the bowler's wicket.
+- Do not describe the shot, the line or length, the fielding or the crowd: the JSON does not hold them.
 - No emojis, hashtags, or quotation marks. Plain text only.`;
 
 const CONCURRENCY = 2;
@@ -34,7 +35,7 @@ export function toCommentaryBall(b: BallMessage): CommentaryBall {
   };
 }
 
-/** The facts the LLM may use for one delivery, and the only numbers its line may contain */
+/** The facts the LLM may use for one delivery, and the only numbers and names its line may contain */
 export function ballFacts(b: CommentaryBall) {
   return {
     over: b.score.overs, bowler: b.bowler, batter: b.batter, runs_bat: b.runs_bat, extras: b.extras,
@@ -67,12 +68,12 @@ export function createCommentary(deps: CommentaryDeps = {}) {
     if (!llm.configured) return fallback('no_llm');
     if (!budget.allowCommentary(hub.subscriberCount(matchId))) return fallback('no_budget');
 
-    const facts = JSON.stringify(ballFacts(ball));
-    const reply = await llm.complete({ purpose: 'commentary', system: SYSTEM, user: facts, maxTokens: 60, temperature: 0.4, timeoutMs: LLM_TIMEOUT_MS });
+    const facts = ballFacts(ball);
+    const reply = await llm.complete({ purpose: 'commentary', system: SYSTEM, user: JSON.stringify(facts), maxTokens: 60, temperature: 0.4, timeoutMs: LLM_TIMEOUT_MS });
     if (reply === null) return fallback('llm_failed');
     const text = cleanLine(reply);
     if (text === '') return fallback('empty');
-    if (!passesNumberGuard(text, allowedNumbers(facts))) return fallback('guard_fail');
+    if (!passesGuard(text, facts)) return fallback('guard_fail');
     // checked on the raw reply too: cleaning strips * and _, which would hide f*ck
     if (wordlistVerdict(text).blocked || wordlistVerdict(reply).blocked) return fallback('wordlist_fail');
     return { text, source: 'llm', outcome: 'llm_ok' };

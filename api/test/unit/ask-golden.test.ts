@@ -67,6 +67,7 @@ describe.each(GOLDEN)('golden #$n $q', (c) => {
     const complete = vi.fn().mockResolvedValue(c.llm);
     const { res } = await answerOf(c, { configured: true, complete });
     checkAnswer(c, res);
+    if (c.llmCalled) expect(res?.answer).toBe(c.llm); // the guard lets it through
     expect(complete.mock.calls.length > 0).toBe(c.llmCalled); // scope and override refusals never reach the model
   });
 

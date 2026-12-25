@@ -271,7 +271,7 @@ Every message is one JSON text frame with a `type`.
 | `replay_complete` | After replay + buffer flush | `{ "type": "replay_complete", "match_id": "demo", "last_seq": 4823 }` |
 | `commentary` | When ready (never delays a ball) [PDF] | `{ "type": "commentary", "match_id": "demo", "seq": 4821, "text": "...", "source": "llm" }` |
 | `innings_start` | New innings begins | `{ "type": "innings_start", "match_id", "innings": 38, "batting_team", "bowling_team", "target": 168 }` |
-| `leaderboard` | After an over is scored [PDF] | `{ "type": "leaderboard", "match_id", "innings": 37, "over": 16, "actual_runs": 9, "leaderboard": [top 10] }` |
+| `leaderboard` | After an over is scored [PDF] | `{ "type": "leaderboard", "match_id", "innings": 37, "over": 16, "actual_runs": 9, "leaderboard": [top 20] }` |
 | `chat` | Accepted message [PDF] | `{ "type": "chat", "match_id", "message": { …as REST… } }` |
 | `innings_summary` | G2, after innings end | `{ "type": "innings_summary", "match_id", "innings": 37, "summary": { "text", "highlights": [3], "source" } }` |
 | `error` | Bad connect params | `{ "type": "error", "code": "UNKNOWN_MATCH", "message": "..." }` |
