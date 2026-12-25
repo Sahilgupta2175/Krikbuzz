@@ -4,7 +4,9 @@ Audit date: 25 December 2026. Submission deadline: Sunday 27 December, 11:59 PM 
 Code audited: `main`. The live API runs commit `f2331b3`, and no file under `api/` has changed since that commit, so findings about the API code also apply to the live link.
 Nothing in the application source was changed during this audit.
 
-> **Update, 25 December, after your approval.** KB-04 and KB-06 to KB-10 are fixed in the working copy, each with a test that failed first. `render.yaml` now names the AI variables (part of KB-05). **Nothing is committed or deployed yet, so the live link still has every problem below.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). KB-01, KB-03 and the AI key (KB-05) are still with you. The rest of this page describes the state before the fixes.
+> **Update, 25 December, after your approval.** KB-04 and KB-06 to KB-10 are fixed, each with a test that failed first, and live since 07:28 UTC (commit `e6b244e`). Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). KB-01, KB-03 and the AI key (KB-05) are still with you. The rest of this page describes the state before the fixes.
+>
+> **Correction, same day.** I had taken the hosting facts from `render.yaml`. The live service does not follow that file: it runs in **Oregon**, on the **free** plan, and deploys on every commit without waiting for CI. That is a new P0 finding, [KB-45](15-IMPLEMENTATION-ROADMAP.md#kb-45--the-live-service-does-not-follow-renderyaml). The statements about it in these reports are corrected.
 
 ## The short answer
 
@@ -42,7 +44,7 @@ Fix these before submitting. Full detail for each is in [15-IMPLEMENTATION-ROADM
 | KB-01 | The GitHub repository is **private**. The checklist asks for a public one. | Checked on GitHub |
 | KB-02 | All 116 commits are on 21 and 22 December, none on 23 to 25. The checklist asks for commits across the 5 days. | Git history |
 | KB-03 | The README does not give the test login passwords; it still has a placeholder. | [README.md:95](../../README.md#L95) |
-| KB-04 | One web test only passes on 22 December 2026. **The next push will fail CI, and Render deploys only after CI passes, so no fix can go live until this test is fixed.** | LOCAL, proven by shifting the clock |
+| KB-04 | One web test only passes on 22 December 2026. **The next push will fail CI.** Correction: I wrote that this would stop every deploy. It would not have, because the live service does not wait for CI (KB-45). | LOCAL, proven by shifting the clock |
 | KB-05 | **No AI model is running in production.** All 617 stored balls have `commentary_source: "template"`. | LIVE |
 | KB-06 | "Ask the match" answers questions about people who are not in the match. "How many runs did Virat Kohli score?" returned "Delhi Dynamos are 149/5 after 14.3 overs." with `refused: false`. | LIVE |
 | KB-07 | If PostgreSQL drops an idle connection, the **whole API process exits**, and every fan is disconnected. | LOCAL, twice |
@@ -66,13 +68,13 @@ These are worth showing in the walkthrough.
 
 Three root causes explain most of the technical findings.
 
-1. **The API is in Singapore and the database is in Frankfurt.** Each query costs about 170 ms. The project's own plan ([docs/04-tech-stack.md:136](../04-tech-stack.md)) put both in Singapore. With 4 connections, the API can run only about 23 queries per second (ESTIMATE). KB-08, KB-09 and KB-14 all come from this.
+1. **The API is in Oregon and the database is in Frankfurt.** Each query costs about 170 ms. The project's own plan ([docs/04-tech-stack.md:136](../04-tech-stack.md)) put both in Singapore. With 4 connections, the API can run only about 23 queries per second (ESTIMATE). KB-08, KB-09 and KB-14 all come from this.
 2. **Every join reads the database**, although all fans need the same recent balls. Keeping those balls in memory removes the work completely.
 3. **The fallback path is what production runs.** The templates, word list and fact matcher were written as a safety net for the AI. With no AI key, the safety net is the product.
 
 ## What to do, in order
 
-1. Fix KB-04 first, because nothing else can deploy before it.
+1. Fix KB-04 first, so that CI is green again.
 2. Fix KB-06, KB-07, KB-08, KB-09 and KB-10. They are small changes in a few files.
 3. You add an AI key on Render (KB-05). Only you can do this.
 4. You publish the repository and the demo passwords (KB-01, KB-03).

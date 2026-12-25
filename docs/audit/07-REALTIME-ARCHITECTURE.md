@@ -1,6 +1,6 @@
 # 07 · Realtime architecture
 
-> **Update, 25 December.** KB-04 and KB-06 to KB-10 are now fixed in the working copy and tested locally. **They are not deployed, so the live link still behaves as described below.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
+> **Update, 25 December.** KB-04 and KB-06 to KB-10 are fixed and live since 07:28 UTC (commit `e6b244e`). **The text below describes the state before that.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
 
 This area carries the most marks (20). It is also the strongest part of the project, with two serious weaknesses: joining is slow, and the process can crash.
 
@@ -83,6 +83,12 @@ The live server has run 2.6 days without this happening, so it is not frequent. 
 ### KB-23 · A half-open connection looks alive
 
 If a phone changes network without the browser noticing, the socket can stay "open" with nothing arriving. The server finds out in at most 35 s, but the browser is not told. A ball comes at least every 3 s, so 10 s of silence is a reliable sign. The client should then reconnect.
+
+### KB-47 · The heartbeat checks Render's proxy, not the fan
+
+After one test, 12 of my closed connections were still counted as open more than 5 minutes later. The heartbeat should drop a dead one within 35 s. In a separate check, a client connected for 30 s saw no ping at all, although the server sends one every 25 s. So something between the server and the fan, most likely Render's proxy, answers in the fan's place (LIVE).
+
+It is rare: 6 of 6 connections were released within 12 s when I killed their process on purpose. It costs a little memory, and it uses up part of the 200 connections that all fans share today (KB-15). The heartbeat code is unchanged by the P0 fixes.
 
 ### KB-25 · A `since` from the future gives silence
 

@@ -234,6 +234,6 @@ While following, fans see a ball about half a second later than the driver's fan
 - Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. CI runs lint, type check, tests and build on every push to `main`.
 - [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
 - [The same test with a slow database](docs/reports/load-2026-12-22-slow-db.md) (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
-- [The same test against the live API](docs/reports/load-2026-12-22-live.md) (Render in Singapore, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
+- [The same test against the live API](docs/reports/load-2026-12-22-live.md) (Render in Oregon, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
 - Accessibility: axe on every screen of the production build in Chrome, contrast included, at phone and desktop width: no violations. Layout checked from 320 to 1440 px.
 - Not verified: the AI features against a real LLM key, and the app with a real screen reader.

@@ -1,6 +1,6 @@
 # 05 · Scalability analysis
 
-> **Update, 25 December.** KB-04 and KB-06 to KB-10 are now fixed in the working copy and tested locally. **They are not deployed, so the live link still behaves as described below.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
+> **Update, 25 December.** KB-04 and KB-06 to KB-10 are fixed and live since 07:28 UTC (commit `e6b244e`). **The text below describes the state before that.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
 
 **Measured** and **estimated** numbers are kept apart. Nothing above 5,000 clients was measured, and nothing above 50 was measured on the live link.
 
@@ -30,9 +30,9 @@ Assumptions (ESTIMATE): one ball every 2.4 s; about 500 bytes per ball (measured
 
 | Fans | Works today? | What limits it | What is needed | Rough monthly cost, without bandwidth |
 |---|---|---|---|---|
-| 50 | Yes, if they join gradually | Join burst (KB-08) | P0 fixes | $7 today |
+| 50 | Yes, if they join gradually | Join burst (KB-08) | P0 fixes | $0 today (free plan), $7 to be safe (KB-45) |
 | 500 | Watching yes, joining together no | 500 joins take about 1 minute; polling fills the pool | Ball ring, polling fix, database in the same region | $7 to $25 |
-| 1,000 | No | Same, plus half a CPU | 1 CPU instance | About $25 |
+| 1,000 | No | Same, plus a tenth of a CPU (half on Starter) | 1 CPU instance | About $25 |
 | 10,000 | No | The 5,000 cap per process | 3 to 4 instances and Redis Pub/Sub | $100 to $150 |
 | 50,000 | No | Prediction writes, leaderboard reads | About 10 instances, a separate worker, cached leaderboard | $300 to $900 |
 | 100,000 | No | Bandwidth, reconnect storms | About 20 instances, CDN for reads, batched predictions | $600 to $1,800 |
@@ -56,7 +56,7 @@ At a commonly quoted $0.15 per GB, which I could not confirm on Render's own pag
 
 1. **The database pool, within seconds.** Each join runs two queries through 4 connections to a database on another continent. That allows about 9 joins a second, so 100,000 fans would need about **3 hours** to get in. Meanwhile, every other request waits in the same queue.
 2. **The connection cap, at 5,000.** [ws-server.ts:29](../../api/src/modules/realtime/ws-server.ts#L29) refuses the rest with code 4429. Those browsers retry, which adds load.
-3. **Per-address limits.** Mobile networks in India put thousands of people behind one address, and the server allows 200 for each. If `TRUST_PROXY` is still 0, *all* fans may count as one address (KB-15, unverified).
+3. **Per-address limits.** Mobile networks in India put thousands of people behind one address, and the server allows 200 for each. `TRUST_PROXY` is 0 on the live service, so *all* fans count as one address (KB-15, confirmed in the server log).
 4. **Memory and CPU of one small process.** At about 25 kB per connection (LOCAL), 100,000 need about 2.5 GB. The plan has 512 MB.
 5. **The end of every over.** Fans on the Board tab all fetch the leaderboard again at the same moment, and logged-in fans fetch their own points.
 6. **Bandwidth cost.**

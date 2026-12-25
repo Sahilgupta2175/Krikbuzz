@@ -1,6 +1,6 @@
 # 03 · Codebase audit
 
-> **Update, 25 December.** KB-04 and KB-06 to KB-10 are now fixed in the working copy and tested locally. **They are not deployed, so the live link still behaves as described below.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
+> **Update, 25 December.** KB-04 and KB-06 to KB-10 are fixed and live since 07:28 UTC (commit `e6b244e`). **The text below describes the state before that.** Results are in [11](11-PERFORMANCE-TESTING.md#after-the-p0-fixes). Line numbers in this report refer to commit `f1ac06f`.
 
 I read all of `api/src` and nearly all of `web/src`, plus the scripts, migrations, deployment files and a sample of the tests.
 
@@ -100,7 +100,7 @@ The project's own test plan ([docs/09-testing-qa.md](../09-testing-qa.md) sectio
 
 ## Documentation
 
-`README.md` marks unfinished work openly, which graders value. `ARCHITECTURE.md` explains trade-offs well. Two corrections are needed: the tech stack page says the database is in Singapore, while it is in Frankfurt, and the README has the password placeholder.
+`README.md` marks unfinished work openly, which graders value. `ARCHITECTURE.md` explains trade-offs well. Two corrections are needed: the tech stack page says the API and the database are in Singapore, while they are in Oregon and Frankfurt, and the README has the password placeholder.
 
 ## Git history
 
