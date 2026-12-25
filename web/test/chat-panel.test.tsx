@@ -352,6 +352,24 @@ describe('Chat tab (S5)', () => {
       expect(log().scrollTop).toBe(900);
     });
 
+    it('stays at the newest message when the list changes size: a keyboard opens, a wicket is put in between', async () => {
+      let resized = () => {};
+      vi.stubGlobal('ResizeObserver', class { constructor(f: () => void) { resized = f; } observe() {} disconnect() { resized = () => {}; } });
+      history = [msg(1, 'one')];
+      await open();
+      await screen.findByText('one');
+      scrollMetrics(log(), { scrollTop: 400, scrollHeight: 500, clientHeight: 100 });
+      fireEvent.scroll(log());
+      scrollMetrics(log(), { scrollTop: 400, scrollHeight: 560, clientHeight: 60 });
+      act(() => resized());
+      expect(log().scrollTop).toBe(560);
+
+      scrollMetrics(log(), { scrollTop: 0, scrollHeight: 560, clientHeight: 60 }); // reading old messages
+      fireEvent.scroll(log());
+      act(() => resized());
+      expect(log().scrollTop).toBe(0);
+    });
+
     it('lets a fan scroll up after their own message', async () => {
       history = [msg(1, 'theirs'), msg(2, 'mine', { id: aUser.id, name: 'Priya' })];
       await open();
