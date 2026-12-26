@@ -212,7 +212,7 @@ Rules:
 | A sentence that names one player and no team may use only that player's numbers | "A. Rao is the top scorer with 8" when V. Naik has 8 |
 | Letters and digits of another script are refused, because nothing here can check them | An answer in Hindi script |
 
-The guard refuses when in doubt, because there is always an answer without the LLM. **What it cannot do:** tell who did what when one sentence names two players, or a team and a player. How many lines of a real model it refuses is not measured yet; the log shows it as `guard_fail`.
+The guard refuses when in doubt, because there is always an answer without the LLM. Each part of a sentence may only use the numbers of the players it names, or of the team. **What it cannot do:** tell who did what to whom, such as "Rao hit Mehta for 4" and "Mehta hit Rao for 4". How many lines of a real model it refuses is not measured yet; the log shows it as `guard_fail`.
 
 ### 4.4 Deterministic fallback (LLM down or guard failed)
 A keyword intent matcher (`run rate|rr`, `score`, `wicket`, `top scorer|most runs|highest`, `last over`, `target|need|required`, `four|boundar`, `six`, `extras`, a known player name) → template answer built from the same facts, e.g., "Run rate is 8.76 (143 in 16.2 overs)." No match → refusal.

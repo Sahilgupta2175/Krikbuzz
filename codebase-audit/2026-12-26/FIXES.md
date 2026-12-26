@@ -6,7 +6,8 @@ State of the branch `fix/audit-findings` on top of `3ce2272`, 26 December 2026. 
 |---|---|---|
 | Fixed | 44 | In the code, tests, configuration or documents |
 | Prepared | 2 | The code is ready, a setting of the live service is missing: INFRA-002, SEC-004 |
-| Only the owner can do it | 4 | DOC-001, INFRA-001, AI-001, INFRA-003 |
+| Done by the owner | 1 | AI-001 |
+| Only the owner can do it | 3 | DOC-001, INFRA-001, INFRA-003 |
 | Left as it is, on purpose | 2 | PERF-002, AUTH-002 |
 
 Every change of behavior has a test that failed first. Nothing is live before the branch is merged and deployed.
@@ -17,10 +18,13 @@ Every change of behavior has a test that failed first. Nothing is live before th
 |---|---|
 | INFRA-001 | GitHub: Settings, General, Danger Zone, Change visibility. Before that, decide whether the candid documents in `docs/audit/` and `codebase-audit/` should be public too |
 | DOC-001 | README, section on the test logins: put the two demo passwords where the placeholders are |
-| AI-001 | Render, Environment: `LLM_PRIMARY_BASE_URL`, `LLM_PRIMARY_API_KEY`, `LLM_PRIMARY_MODEL` (values for OpenAI are in `api/.env.example`). Then new balls show a model as their source. At 17:01 UTC, with the code for `gpt-6-luna` live, all 871 stored balls still had a template line. The Render log says why: search for `"msg":"llm"` |
 | INFRA-002 | Render, Environment: `TRUST_PROXY` = `3`. Check it with step 7 of section 5 in `docs/15-deploy-guide.md`. New services get it from `render.yaml` |
 | INFRA-003 | Render, Settings: the plan must be Starter or higher, and Auto-Deploy must be "After CI Checks Pass". The version `3ce2272` was running at 16:34:19 UTC (seen by another session), its checks ended at 16:36:29, so the live service did not wait for them. Events: the reason of the restarts without a new version, such as 15:07:49, 16:06:54, 16:35:56 and 16:51:51 UTC on 26 December. The last two left no pause in the balls, so they were a clean change of servers and not a sleep. The one at 16:06:54 left a pause of 30 s |
 | SEC-004 | Render, Environment: `DATABASE_CA` = the certificate from Supabase, then `DATABASE_SSL` = `verify` (section 1, step 6 of the deploy guide). Tried against a Supabase pooler: its certificate is accepted with that root |
+
+## Done by the owner
+
+**AI-001: the model works on the live service.** Checked on 26 December at 17:16 UTC with one connected viewer: 15 of 31 commentary lines in 75 seconds came from the model. An earlier version of this file said it did not, because all stored balls had a template line. That proves nothing: commentary asks the model only while somebody watches, and at most 10 times a minute. Not checked live with the model: Ask, chat moderation and the summary of an innings.
 
 ## Left as it is
 

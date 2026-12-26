@@ -242,4 +242,5 @@ While following, fans see a ball about half a second later than the driver's fan
 - [The same test with a slow database](docs/reports/load-2026-12-22-slow-db.md) (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
 - [The same test against the live API](docs/reports/load-2026-12-22-live.md) (Render in Oregon, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
 - Accessibility: axe on every screen of the production build in Chrome, contrast included, at phone and desktop width: no violations. Layout checked from 320 to 1440 px.
-- Not verified: the AI features against a real LLM key, and the app with a real screen reader.
+- Commentary by a real model runs on the live service (checked on 26 December: 15 of 31 lines while one viewer watched, the rest templates because of the limit of 10 a minute).
+- Not verified: Ask, chat moderation and the innings summary with a real model, and the app with a real screen reader.
