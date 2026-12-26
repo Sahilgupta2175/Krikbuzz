@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { pool } from '../../src/db/pool.js';
@@ -265,6 +265,7 @@ describe('C11 POST /api/matches/:id/simulate (admin only)', () => {
 // 50 visitors on the front page ask for the same list and the same balls every 5 seconds. With the database far away that
 // took 3 s for everybody (audit, SCALE-001): only four connections serve them all.
 describe('simultaneous readers share one query', () => {
+  afterEach(() => vi.restoreAllMocks());
   it.each([
     ['the match list', () => '/api/matches', 1],
     ['one match', (id: string) => `/api/matches/${id}`, 2],
@@ -275,10 +276,17 @@ describe('simultaneous readers share one query', () => {
     for (let i = 0; i < 3; i++) await r.stepOnce();
     const app = createApp();
     const server = app.listen(0);
-    const query = vi.spyOn(pool, 'query');
+    // The database answers only once all 50 have asked, so the result does not depend on how fast this computer is
+    let asked = 0;
+    const allAsked = new Promise<void>((resolve) => server.on('request', () => ++asked === 50 && setTimeout(resolve, 100)));
+    const real = pool.query.bind(pool) as (...args: unknown[]) => Promise<unknown>;
+    const query = vi.spyOn(pool, 'query').mockImplementation((async (...args: unknown[]) => {
+      await allAsked;
+      return real(...args);
+    }) as never);
     const all = await Promise.all(Array.from({ length: 50 }, () => request(server).get(path(id))));
-    expect(query.mock.calls.length).toBeLessThanOrEqual(queries * 3); // 50 readers, never 50 queries
-    query.mockRestore();
+    expect(query).toHaveBeenCalledTimes(queries);
+    vi.restoreAllMocks();
     expect(new Set(all.map((x) => JSON.stringify([x.status, x.body]))).size).toBe(1);
     expect(all[0]?.status).toBe(200);
 
