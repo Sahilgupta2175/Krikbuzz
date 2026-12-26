@@ -34,7 +34,10 @@ function explain(err: unknown, over: number): string {
   }
 }
 
-/** The next over and the fan's choice for it. It always follows play: an over opened in the chart has no effect here. */
+/**
+ * The next over and the fan's choice for it. It always follows play: an over opened in the chart has no effect here.
+ * null: no over is left to predict, because the match ends with the one being bowled.
+ */
 export function usePrediction(match: MatchDetail, current: Current) {
   const user = useAuth((s) => s.user);
   const last = useLiveMatch((s) => s.balls.at(-1));
@@ -47,8 +50,8 @@ export function usePrediction(match: MatchDetail, current: Current) {
   const waiting = useRef<Pick | null>(null);
 
   const target = nextOpenOver(last, match);
-  const existing = mine?.predictions.find((p) => p.innings === target.innings && p.over === target.over);
-  const sameInnings = target.innings === current.innings;
+  const existing = mine?.predictions.find((p) => p.innings === target?.innings && p.over === target.over);
+  const sameInnings = target?.innings === current.innings;
   const ballsLeft = ballsBefore(last, match);
   const closes = ballsLeft === null ? 'The match has not started' : ballsLeft === 0 ? 'Closes with the next ball' : `Closes in ${plural(ballsLeft, 'ball')}`;
 
@@ -90,6 +93,8 @@ export function usePrediction(match: MatchDetail, current: Current) {
     };
   }, [send]);
 
+  if (!target) return null;
+
   const choose = (bucket: Bucket) => {
     if (!user) return void navigate(loginUrl(pathname + search));
     if (existing || isPending) return;
@@ -119,4 +124,4 @@ export function usePrediction(match: MatchDetail, current: Current) {
     guest: !user,
   };
 }
-export type NextOver = ReturnType<typeof usePrediction>;
+export type NextOver = NonNullable<ReturnType<typeof usePrediction>>;

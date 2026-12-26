@@ -22,7 +22,7 @@ describe('safeNext: only paths inside this site are accepted after login', () =>
 });
 
 describe('nextOpenOver: the over a fan can still predict', () => {
-  const match = { current_innings: 5, overs_per_innings: 20 };
+  const match = { current_innings: 5, overs_per_innings: 20, is_demo: true };
   it('is the over after the one being bowled', () => {
     expect(nextOpenOver(makeBall(1, { innings: 5, over: 7 }), match)).toEqual({ innings: 5, over: 8 });
   });
@@ -33,10 +33,10 @@ describe('nextOpenOver: the over a fan can still predict', () => {
     expect(nextOpenOver(makeBall(1, { innings: 5, over: 19 }), match)).toEqual({ innings: 6, over: 0 });
   });
   it('is over 0 of the first innings before any ball', () => {
-    expect(nextOpenOver(undefined, { current_innings: 0, overs_per_innings: 20 })).toEqual({ innings: 1, over: 0 });
+    expect(nextOpenOver(undefined, { current_innings: 0, overs_per_innings: 20, is_demo: true })).toEqual({ innings: 1, over: 0 });
   });
   it('works for short matches', () => {
-    expect(nextOpenOver(makeBall(1, { innings: 1, over: 1 }), { current_innings: 1, overs_per_innings: 2 })).toEqual({ innings: 2, over: 0 });
+    expect(nextOpenOver(makeBall(1, { innings: 1, over: 1 }), { current_innings: 1, overs_per_innings: 2, is_demo: true })).toEqual({ innings: 2, over: 0 });
   });
   it('is in the next innings when all are out or the target is reached: this one has no more overs', () => {
     const ball = makeBall(93);
@@ -63,5 +63,15 @@ describe('ballsBefore: how many balls are left to predict that over', () => {
   it('before the first ball: the next one starts it, or nobody knows when', () => {
     expect(ballsBefore(undefined, match)).toBe(0);
     expect(ballsBefore(undefined, { ...match, status: 'scheduled' })).toBeNull();
+  });
+});
+
+describe('a match that ends has two innings', () => {
+  const ends = { current_innings: 2, overs_per_innings: 20, is_demo: false };
+  it('offers nothing after its last over, while the endless demo goes on', () => {
+    expect(nextOpenOver(makeBall(1, { innings: 1, over: 19 }), ends)).toEqual({ innings: 2, over: 0 });
+    expect(nextOpenOver(makeBall(1, { innings: 2, over: 18 }), ends)).toEqual({ innings: 2, over: 19 });
+    expect(nextOpenOver(makeBall(1, { innings: 2, over: 19 }), ends)).toBeNull();
+    expect(nextOpenOver(makeBall(1, { innings: 2, over: 19 }), { ...ends, is_demo: true })).toEqual({ innings: 3, over: 0 });
   });
 });

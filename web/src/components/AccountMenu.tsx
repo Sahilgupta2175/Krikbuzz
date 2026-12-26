@@ -36,7 +36,7 @@ function Menu({ user }: { user: User }) {
     <div ref={box}>
       <button ref={button} type="button" className="tool account" aria-expanded={open} aria-controls="account-menu" onClick={() => setOpen(!open)}>
         <span aria-hidden="true" className="initial">
-          {user.name.trim().charAt(0).toUpperCase()}
+          {[...user.name.trim()][0]?.toUpperCase()}
         </span>
         <span className="sr-only">Account, </span>
         <span className="word">{user.name}</span>

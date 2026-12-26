@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { Banner } from '../components/Banner';
 import { Page } from '../components/Page';
 import { ApiError, apiPost } from '../lib/api';
@@ -57,10 +57,9 @@ function Field(props: {
 }
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
-  const setSession = useAuth((s) => s.setSession);
+  const { user, setSession } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -71,11 +70,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   useTitle(signup ? 'Create your account' : 'Log in');
   const submit = useMutation({
     mutationFn: () => apiPost<AuthResponse>(`/api/auth/${mode}`, signup ? { name, email, password } : { email, password }),
-    onSuccess: (r) => {
-      setSession(r.token, r.user);
-      void navigate(next, { replace: true });
-    },
+    onSuccess: (r) => setSession(r.token, r.user),
   });
+
+  // After the form was sent, and for someone who comes here already logged in
+  if (user) return <Navigate to={next} replace />;
 
   const error = submit.error instanceof ApiError ? submit.error : null;
   const fieldError = (field: string) => error?.details.find((d) => d.field === field)?.message;
@@ -127,6 +126,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             <button type="submit" disabled={submit.isPending} aria-busy={submit.isPending} className="btn solid w-full">
               {submit.isPending ? 'One moment' : signup ? 'Create account' : 'Log in'}
             </button>
+            {signup && (
+              <p className="small">
+                <Link to="/privacy" className="text">
+                  What we keep about you
+                </Link>
+              </p>
+            )}
           </form>
           <p className="mt-3 flex flex-wrap items-center gap-x-1.5">
             {signup ? 'Already have an account?' : 'New here?'}

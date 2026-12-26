@@ -124,7 +124,7 @@ function Desk() {
                     </th>
                     <td className="py-3 pr-4 max-md:py-0">{m.score ? `${m.score.runs}/${m.score.wickets} (${m.score.overs})` : 'No score yet'}</td>
                     <td className="py-3 pr-4 max-md:py-0">
-                      {m.status === 'completed' ? 'Ended' : running ? 'Running' : 'Paused'}
+                      {m.status === 'completed' ? 'Ended' : running ? 'Running' : m.status === 'scheduled' ? 'Not started' : 'Paused'}
                       {running && sim?.last_ball_age_ms != null && <span className="soft">, ball {Math.round(sim.last_ball_age_ms / 1000)}s ago</span>}
                     </td>
                     <td className="py-2 max-md:col-span-2">

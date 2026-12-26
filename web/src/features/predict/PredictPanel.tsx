@@ -24,6 +24,7 @@ export function PredictPanel({ match, current }: { match: MatchDetail; current: 
 
   if (match.status === 'completed') return <EmptyState title="This match has finished." hint="Predictions open again for the next match." />;
   if (!ready) return <Skeleton lines={4} label="Loading the next over" />;
+  if (!next) return <EmptyState title="No over is left to predict." hint="The match ends with the one being bowled." />;
   return (
     <div className="stack">
       <section aria-labelledby="predict-title">

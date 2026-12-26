@@ -71,7 +71,8 @@ describe('Predict tab', () => {
     expect(requests).toEqual([{ bucket: '6-10', innings: 1, over: 1 }]); // the API value, over 0-based
     expect(await screen.findByText(/Locked in: 6–10/)).toBeTruthy();
     expect(bucket('6–10').getAttribute('aria-checked')).toBe('true');
-    for (const b of ['0–5', '6–10', '11+']) expect(bucket(b).disabled).toBe(true); // can't change it
+    for (const b of ['0–5', '6–10', '11+']) expect(bucket(b).getAttribute('aria-disabled')).toBe('true'); // can't change it
+    expect(document.activeElement).toBe(bucket('6–10')); // `disabled` would throw a keyboard user back to the top of the page
   });
 
   it('shows what is already predicted for the next over when the page opens', async () => {
@@ -97,7 +98,7 @@ describe('Predict tab', () => {
     await send(makeBall(7)); // first ball of over 1: it is now locked, so the card moves on
     expect(await screen.findByRole('heading', { name: 'How many runs in over 3?' })).toBeTruthy();
     expect(screen.queryByText(/Locked in/)).toBeNull();
-    expect(bucket('0–5').disabled).toBe(false);
+    expect(bucket('0–5').getAttribute('aria-disabled')).toBeNull();
   });
 
   it.each([
@@ -113,7 +114,7 @@ describe('Predict tab', () => {
     await oneBallLeft();
     await userEvent.click(bucket('0–5'));
     expect((await screen.findByText(text)).closest('[role]')).toBeTruthy();
-    expect(bucket('0–5').disabled).toBe(false); // can try again
+    expect(bucket('0–5').getAttribute('aria-disabled')).toBeNull(); // can try again
   });
 
   it('a network failure is an error, not silence', async () => {

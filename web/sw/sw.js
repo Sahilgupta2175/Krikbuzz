@@ -1,5 +1,5 @@
 // Krikbuzz service worker (B2, offline scorecard; B1, wicket alerts). Hand written, no dependency.
-// `vite build` (see vite.config.ts) replaces the two markers below with this deploy's files and a version,
+// `vite build` (see build.ts) replaces the two markers below with this deploy's files and a version,
 // and emits the result as /sw.js. The page also keeps the last scorecard in localStorage (src/lib/offline-snapshot.ts).
 // This file only makes the app itself open without a network: pages and static files from this origin.
 // Requests to the API and the WebSocket go to another origin and are never touched here.
@@ -30,23 +30,31 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return; // not ours: the browser handles it
-  event.respondWith(req.mode === 'navigate' ? page(req) : file(req));
+  event.respondWith(req.mode === 'navigate' ? page(req, event) : file(req));
 });
 
-// Pages: network first so a new deploy shows at once; with no network, the saved app shell (the SPA is one page)
-async function page(req) {
+// Pages: network first so a new deploy shows at once. With no network, or one that needs more than three seconds, the saved
+// app shell (the SPA is one page): a phone with one bar of signal would otherwise wait a minute for what it already has.
+async function page(req, event) {
   const cache = await caches.open(CACHE);
+  const fresh = fromNetwork(req, cache);
+  event.waitUntil(fresh.catch(() => undefined)); // it goes on after the saved page is shown, for the next visit
+  const saved = new Promise((resolve) => setTimeout(resolve, 3000)).then(() => cache.match('/'));
   try {
-    const res = await fetch(req);
-    if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
-      // a captive portal's login page is also a 200 text/html: keep the shell only if it is ours
-      const copy = res.clone();
-      if ((await copy.text()).includes('id="root"')) await cache.put('/', res.clone());
-    }
-    return res;
+    return (await Promise.race([fresh, saved])) ?? (await fresh);
   } catch {
     return (await cache.match('/')) ?? Response.error();
   }
+}
+
+async function fromNetwork(req, cache) {
+  const res = await fetch(req);
+  if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+    // a captive portal's login page is also a 200 text/html: keep the shell only if it is ours
+    const copy = res.clone();
+    if ((await copy.text()).includes('id="root"')) await cache.put('/', res.clone());
+  }
+  return res;
 }
 
 // Static files (hashed names, so safe to keep): the saved copy first, otherwise fetch and save

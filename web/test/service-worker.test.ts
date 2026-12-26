@@ -28,11 +28,13 @@ class FakeCache {
 }
 let stores: Map<string, FakeCache>;
 let online: boolean;
+let answer: Promise<void> | undefined; // the network answers when this is done
 let routes: Record<string, () => Response>;
 const fetched: { url: string; cache?: string }[] = [];
 
 const network = async (r: { url: string; cache?: string }): Promise<Response> => {
   fetched.push({ url: r.url, cache: r.cache });
+  await answer;
   if (!online) throw new TypeError('Failed to fetch');
   const make = routes[new URL(r.url).pathname];
   return make ? make() : new Response('missing', { status: 404 });
@@ -76,7 +78,7 @@ function load(precache = ['/', '/assets/app.js'], version = 'v1') {
 async function request(handlers: Record<string, Handler>, url: string, init: { method?: string; mode?: string } = {}) {
   let given: Promise<Response> | undefined;
   const req = { url: new URL(url, ORIGIN).href, method: init.method ?? 'GET', mode: init.mode ?? 'no-cors' };
-  (handlers.fetch as Handler)({ request: req, respondWith: (p: Promise<Response>) => (given = p) });
+  (handlers.fetch as Handler)({ request: req, respondWith: (p: Promise<Response>) => (given = p), waitUntil: () => undefined });
   return given ? await given.catch((e: unknown) => e) : 'ignored';
 }
 const nav = (h: Record<string, Handler>, path = '/') => request(h, path, { mode: 'navigate' });
@@ -84,6 +86,7 @@ const nav = (h: Record<string, Handler>, path = '/') => request(h, path, { mode:
 beforeEach(() => {
   stores = new Map();
   online = true;
+  answer = undefined;
   fetched.length = 0;
   routes = { '/': () => basic(SHELL), '/match/demo': () => basic(SHELL), '/assets/app.js': () => basic('console.log(1)', 'text/javascript') };
 });
@@ -167,6 +170,39 @@ describe('pages (navigations)', () => {
     routes['/match/demo'] = () => basic('{"a":1}', 'application/json');
     await nav(handlers, '/match/demo');
     expect(await stores.get('krikbuzz-v1')?.match('/')).toBeUndefined();
+  });
+
+  it('a network that hardly answers: the saved shell after three seconds, and the new one is still saved when it comes', async () => {
+    vi.useFakeTimers();
+    const { handlers } = load();
+    await nav(handlers, '/');
+    let arrive = () => undefined as void;
+    answer = new Promise((resolve) => (arrive = resolve));
+    const NEW = SHELL.replace('<body>', '<body><!-- v2 -->');
+    routes['/'] = () => basic(NEW);
+    let shown: Response | undefined;
+    void nav(handlers, '/').then((r) => (shown = r as Response));
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(shown).toBeUndefined(); // a new deploy still gets its chance
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await shown?.text()).toBe(SHELL);
+
+    arrive();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await stores.get('krikbuzz-v1')?.match('/')?.then((r) => r?.text())).toBe(NEW);
+    vi.useRealTimers();
+  });
+
+  it('a slow network with nothing saved: waits for the page', async () => {
+    vi.useFakeTimers();
+    const { handlers } = load();
+    let arrive = () => undefined as void;
+    answer = new Promise((resolve) => (arrive = resolve));
+    const page = nav(handlers, '/');
+    await vi.advanceTimersByTimeAsync(5000);
+    arrive();
+    expect(await ((await page) as Response).text()).toBe(SHELL);
+    vi.useRealTimers();
   });
 
   it('a new deploy shows at once: the newest shell replaces the saved one', async () => {

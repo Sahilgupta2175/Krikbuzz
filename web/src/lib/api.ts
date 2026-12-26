@@ -25,8 +25,9 @@ type ErrorBody = { error?: { code?: string; message?: string; details?: { field:
 
 // Every API error uses one envelope (docs/06 section 3): { error: { code, message } }.
 // The login token, when there is one, is attached to every request. A 401 on such a request means the
-// token has expired or been rejected, so the fan is logged out instead of being stuck with a dead session.
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal, keepalive?: boolean): Promise<T> {
+// token has expired or been rejected, so the fan is logged out instead of being stuck with a dead session. A wrong password is
+// a 401 too, and says nothing about the session.
+async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, signal?: AbortSignal, keepalive?: boolean): Promise<T> {
   const token = useAuth.getState().token;
   const res = await fetch(`${API_URL}${path}`, {
     method,
@@ -41,7 +42,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, 
   });
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as ErrorBody;
-    if (res.status === 401 && token) useAuth.getState().logout();
+    if (res.status === 401 && token && err?.error?.code !== 'INVALID_CREDENTIALS') useAuth.getState().logout();
     const wait = Number(res.headers.get('Retry-After'));
     throw new ApiError(res.status, err?.error?.code ?? 'HTTP_ERROR', err?.error?.message ?? `Request failed (${res.status})`, err?.error?.details, Number.isFinite(wait) && wait > 0 ? wait : undefined);
   }
@@ -51,6 +52,8 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, 
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal);
 /** `keepalive`: the request survives the page being closed or put in the background */
 export const apiPost = <T>(path: string, body: unknown, keepalive?: boolean) => request<T>('POST', path, body, undefined, keepalive);
+
+export const apiDelete = <T>(path: string, body: unknown) => request<T>('DELETE', path, body);
 
 /** Round-trip time to the API in milliseconds, measured with the cheap liveness endpoint (no database call) */
 export async function measurePing(): Promise<number> {
