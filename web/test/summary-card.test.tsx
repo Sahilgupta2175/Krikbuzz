@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InningsItem, InningsSummary } from '../src/types/api';
-import { FakeSocket } from './helpers';
-import { goLive, send } from './live';
-import { detail, mockApi, renderAt } from './render';
+import { FakeSocket } from './helpers/socket';
+import { goLive, send } from './helpers/live';
+import { detail, mockApi, renderAt } from './helpers/render';
 
 const S1: InningsSummary = { text: 'Mumbai Monsoons made 167/6 in 20.0 overs.', highlights: ['A. Rao top scored with 64 off 41 balls', 'K. Mehta took 3 for 28', 'Over 14 was the biggest, going for 19 runs'], source: 'template' };
 const innings = (n: number, over: Partial<InningsItem> = {}): InningsItem => ({

@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeSocket } from './helpers';
-import { goLive } from './live';
-import { detail, mockApi, renderAt } from './render';
+import { FakeSocket } from './helpers/socket';
+import { goLive } from './helpers/live';
+import { detail, mockApi, renderAt } from './helpers/render';
 
 const tab = (name: string) => screen.getByRole('tab', { name });
 

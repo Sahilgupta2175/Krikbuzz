@@ -1,5 +1,5 @@
 // The fallback moderator: used first (it is free and instant) and on its own whenever the LLM is missing,
-// slow or down, so chat always works (M5, docs/12 section 6). It catches strong profanity, threats, links, and
+// slow or down, so chat always works (M5). It catches strong profanity, threats, links, and
 // insults aimed at another fan. It is deliberately short and conservative: criticism of the play is allowed
 // ("that bowling is rubbish"), and subtler abuse is left to the LLM classifier. Known limit: it cannot understand
 // context or catch every spelling, which is why the classifier exists.

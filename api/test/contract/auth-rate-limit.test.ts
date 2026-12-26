@@ -13,7 +13,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('auth rate limits (docs/06 section 6)', () => {
+describe('auth rate limits', () => {
   it('limits login to 10 attempts per minute for the same IP and email, per email', async () => {
     const email = `rl+${randomUUID()}@test.krikbuzz.live`;
     const attempt = (e: string) => request(app).post('/api/auth/login').send({ email: e, password: 'whatever-1' });

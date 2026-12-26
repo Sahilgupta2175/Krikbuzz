@@ -1,6 +1,6 @@
 // "Ask about this over": the same rule as the match fact sheet (facts.ts). Every figure is computed here from the
 // stored balls, the LLM only phrases it, and a template answers when there is no LLM. Pure: no I/O.
-import { plural } from '../../lib/words.js';
+import { plural } from '../../lib/text.js';
 import { isOutOfScope } from './answer-from-facts.js';
 import { ballSymbol, chipsIn, type FactBall, type FactChip } from './facts.js';
 import { mentions, normalise, onlyKnownWords } from './question-words.js';

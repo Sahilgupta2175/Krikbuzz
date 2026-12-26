@@ -1,5 +1,5 @@
 // With no LLM, a question is answered only when every word in it is understood. Otherwise "How many runs did Virat
-// Kohli score?" would match on "how many runs" and get somebody else's number (KB-06). Pure.
+// Kohli score?" would match on "how many runs" and get somebody else's number. Pure.
 
 export const normalise = (q: string) => q.toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}\s.']/gu, ' ').replace(/\s+/g, ' ').trim();
 

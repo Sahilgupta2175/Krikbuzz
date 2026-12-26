@@ -31,7 +31,7 @@ async function longestPause(work: () => Promise<unknown>): Promise<number> {
   return longest;
 }
 
-describe('many signups at once (KB-18)', () => {
+describe('many signups at once', () => {
   it('leaves the process free to send balls meanwhile', async () => {
     const pause = await longestPause(() => Promise.all(Array.from({ length: 12 }, (_, i) => signup({ email: mail(i), password: 'a-long-password-1', name: 'Fan' }))));
     expect(pause).toBeLessThan(250);

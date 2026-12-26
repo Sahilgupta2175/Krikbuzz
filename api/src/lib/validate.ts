@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { AppError } from './errors.js';
 
-// Every route validates input with zod before touching a service (docs/08 section 4.2).
+// Every route validates input with zod before touching a service.
 // Unknown keys are stripped, so e.g. a "role" sent at signup never reaches the service.
 export function parseInput<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
   const result = schema.safeParse(data);

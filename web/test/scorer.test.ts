@@ -5,7 +5,7 @@ import { overParam, readChatOver, readOverParam, withOver } from '../src/lib/ove
 import { asText, scoreLine, situation, type Situation } from '../src/lib/situation';
 import { headline, movement, overTally } from '../src/lib/story';
 import { inWords, ordinal, shortTeam } from '../src/lib/words';
-import { bowl } from './innings-data';
+import { bowl } from './helpers/innings-data';
 
 const over = (codes: string, target?: number) => oversOf(bowl(codes, { target }), 1, 20)[0]!;
 

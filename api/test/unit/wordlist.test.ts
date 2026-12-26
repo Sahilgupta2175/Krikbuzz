@@ -49,7 +49,7 @@ describe('wordlist moderation: robustness', () => {
   });
 });
 
-describe('wordlist moderation: ordinary cricket chat it once blocked (KB-10)', () => {
+describe('wordlist moderation: ordinary cricket chat it once blocked', () => {
   it.each([
     // a run of symbols is excitement, not a hidden word
     'SIX !!!', 'What a shot !!!!', 'wow !!!', '*** what a ball ***', '@@@', 'come on !!!', 'Ha!!!!', 'shh!!!', 'ooh la la!!!', '*hi* all', '**it was close**',
@@ -69,7 +69,7 @@ it('lets every player and team name of the simulator through', () => {
   for (const f of FRANCHISES) for (const name of [f.name, ...f.players]) expect(wordlistVerdict(`${name} is playing well`), name).toEqual({ blocked: false });
 });
 
-describe('wordlist moderation: abuse it once let through (KB-10)', () => {
+describe('wordlist moderation: abuse it once let through', () => {
   it.each([
     'you idiot', 'you are an idiot', "you're such a moron", 'u r stupid', 'are you dumb', 'you are worthless', 'shut up loser', 'stfu', 'you ass!',
     'go back to your country', 'I hate muslims', 'death to all hindus', 'nude pics', 'porn', 'pornhub',
@@ -85,7 +85,7 @@ describe('wordlist moderation: abuse it once let through (KB-10)', () => {
     expect(wordlistVerdict(t)).toEqual({ blocked: true, reason: 'link' }));
 });
 
-describe('wordlist moderation: names and insults found by the audit (SEC-007)', () => {
+describe('wordlist moderation: names it once blocked, insults it once let through', () => {
   it.each(['Shitij is batting well', 'Shitanshu Kotak', "Shitij's six", 'that umpire is useless', 'rubbish bowling', 'the ball is trash now'])('allows %j', (t) => expect(wordlistVerdict(t).blocked).toBe(false));
   it.each(['you are trash', 'u r useless', 'you guys are garbage', 'go die', 'go and die', 'fu\u0441k this', '\u0455hit'])('blocks %j', (t) => expect(wordlistVerdict(t).blocked).toBe(true));
 });

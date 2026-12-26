@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveClient, type ConnState } from '../src/lib/live-client';
 import type { Ball } from '../src/types/api';
-import { FakeSocket, makeBall } from './helpers';
+import { FakeSocket, makeBall } from './helpers/socket';
 
 const flush = async () => {
   for (let i = 0; i < 60; i++) await Promise.resolve(); // let the client's message queue drain
@@ -289,7 +289,7 @@ describe('LiveClient', () => {
     expect(FakeSocket.all).toHaveLength(1);
   });
 
-  // Seen on the live site at a deploy: the server was gone, and the browser was told 11 s later (KB-46)
+  // Seen on the live site at a deploy: the server was gone, and the browser was told 11 s later
   describe('when the connection goes silent', () => {
     const live = async (fetchBalls: (since: number) => Promise<Ball[]>) => {
       const s = setup({ fetchBalls });

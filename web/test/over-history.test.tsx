@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveMatchSnapshot } from '../src/lib/offline-snapshot';
 import { useAuth } from '../src/stores/auth';
 import type { Ball, InningsItem } from '../src/types/api';
-import { FakeSocket, makeBall } from './helpers';
-import { bowl } from './innings-data';
-import { send } from './live';
-import { aUser, detail, mockApi, renderAt, type Req } from './render';
+import { FakeSocket, makeBall } from './helpers/socket';
+import { bowl } from './helpers/innings-data';
+import { send } from './helpers/live';
+import { aUser, detail, mockApi, renderAt, type Req } from './helpers/render';
 
 // Match 1 of the demo: Mumbai made 25 in their 3 overs, Delhi are chasing 26
 const FIRST = bowl('4 4 1 0 0 W  0 1 0 1 0 0  6 6 1 1 0 0');

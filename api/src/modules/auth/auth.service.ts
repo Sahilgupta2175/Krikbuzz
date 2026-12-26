@@ -18,7 +18,7 @@ function result(row: Parameters<typeof toPublicUser>[0]): AuthResult {
   return { token: signToken({ id: row.id, role: row.role, name: row.name }), user: toPublicUser(row) };
 }
 
-// Role is not an input: every signup is a fan. Admins only exist through the seed (docs/07 section 2.2).
+// Role is not an input: every signup is a fan. Admins only exist through the seed.
 export async function signup(input: SignupInput): Promise<AuthResult> {
   if ((await moderator.moderate(input.name)).blocked) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Some fields are invalid', [{ field: 'name', message: 'Choose another name' }]);

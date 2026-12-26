@@ -1,4 +1,4 @@
-// Load test for the live ball stream (docs/09 section 7.1): many fans on one match, measuring how late
+// Load test for the live ball stream: many fans on one match, measuring how late
 // each ball arrives and that nobody misses or repeats one. Read-only: it only listens.
 //   npm run load-test -- --url wss://<api>/ws --match demo --clients 50 --duration 120 [--chaos] [--report <file.md>]
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -153,7 +153,7 @@ export async function runLoadTest(o: LoadOptions) {
     clock,
   };
 
-  // Targets: docs/09 section 7.1
+  // One second is the limit of the brief. The 250 ms are our own target.
   const checks = [
     { name: 'Balls received live', target: '> 0', value: result.deliveries, ok: result.deliveries > 0 },
     { name: 'Latency p95', target: '<= 250 ms', value: Math.round(result.latency.p95), ok: result.latency.p95 <= 250 },

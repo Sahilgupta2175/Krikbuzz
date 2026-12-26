@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { atThisStage, equation, outWords, paceLines, progress } from '../src/lib/chase';
 import { oversOf } from '../src/lib/innings';
 import type { Situation } from '../src/lib/situation';
-import { bowl } from './innings-data';
+import { bowl } from './helpers/innings-data';
 
 const of = (balls = bowl('1'), more: Partial<Situation> = {}): Situation => {
   const last = balls.at(-1)!;

@@ -1,4 +1,4 @@
-// The reconnect guarantee (M3, docs/02 section 5.2). For one connected fan:
+// The reconnect guarantee (M3). For one connected fan:
 //
 //   1. the fan is subscribed to live messages FIRST, and they are held in a buffer
 //   2. every stored ball with seq > since is sent, in order

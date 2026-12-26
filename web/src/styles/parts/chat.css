@@ -1,0 +1,220 @@
+/* Lists, Chat and Ask. Layout inside a part uses Tailwind classes. */
+@layer components {
+  /* Lists */
+  .feed li {
+    display: flex;
+    gap: 12px;
+    padding: 7px 0;
+    align-items: flex-start;
+  }
+  .feed .no {
+    width: 34px;
+    padding-top: 7px;
+    flex: none;
+  }
+  .feed .say {
+    padding-top: 6px;
+    flex: 1;
+  }
+  .feed .end {
+    padding: 0;
+  }
+  .feed .end button {
+    width: 100%;
+    min-height: 44px;
+    margin: 4px 0;
+    padding: 2px 14px 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--sec) 55%, var(--card));
+    font-weight: 600;
+  }
+  .fresh {
+    animation: fade 0.2s both;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .rank {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 0 14px;
+  }
+  .rank + .rank {
+    border-top: 1px solid var(--line);
+  }
+  .rank .n {
+    width: 26px;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  .rank .who {
+    flex: 1;
+  }
+  .rank .p {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  .rank.me {
+    position: sticky;
+    bottom: 84px;
+    z-index: 1;
+    border-radius: 14px;
+    background: var(--tint);
+    border-color: transparent;
+    box-shadow: inset 4px 0 0 var(--accent);
+  }
+  .rank.me + .rank {
+    border-color: transparent;
+  }
+  .table td,
+  .table th {
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .table td {
+    text-align: right;
+    width: 42px;
+  }
+  .table thead th {
+    font-size: 0.8125rem;
+    color: var(--soft);
+    padding: 6px 0;
+  }
+  .table thead th:not(:first-child) {
+    text-align: right;
+  }
+  .table tr:last-child > * {
+    border-bottom: 0;
+  }
+  /* Chat and Ask fill what is left between the two bars, so only the list scrolls */
+  .talk {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 158px);
+    min-height: 300px;
+  }
+  .chatlist {
+    display: grid;
+    gap: 10px;
+    align-content: end;
+    min-height: 100%;
+    padding: 8px 0 12px;
+  }
+  .msg {
+    justify-self: start;
+    max-width: 84%;
+    padding: 8px 14px 7px;
+    border-radius: 4px 18px 18px 18px;
+    background: var(--card);
+    box-shadow: var(--lift);
+    overflow-wrap: anywhere;
+  }
+  .msg.you {
+    justify-self: end;
+    border-radius: 18px 4px 18px 18px;
+    background: var(--tint);
+    box-shadow: none;
+  }
+  .divider {
+    justify-self: center;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 14px 4px 4px;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--sec) 45%, var(--page));
+    font-weight: 600;
+    font-size: 0.9375rem;
+  }
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    min-height: 40px;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+  }
+  .facts > :last-child {
+    border: 0;
+  }
+  .chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--g));
+    padding: 3px var(--g);
+    scrollbar-width: none;
+  }
+  .chips .btn {
+    padding: 2px 16px 0;
+    min-width: 0;
+    min-height: 44px;
+    flex: none;
+  }
+  .chips .btn:not(.solid) {
+    background: var(--page);
+  }
+  .dock-low {
+    position: sticky;
+    bottom: 78px;
+    margin: 0 calc(-1 * var(--g));
+    padding: 10px var(--g);
+    background: var(--page);
+    z-index: 4;
+  }
+  .holes {
+    display: flex;
+    gap: 6px;
+  }
+  .holes i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--sec2);
+    animation: hole 1.4s infinite;
+  }
+  .holes i:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+  .holes i:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+  @keyframes hole {
+    30% {
+      background: var(--accent);
+    }
+    60% {
+      background: var(--sec2);
+    }
+  }
+  .setting {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    padding: 14px 0;
+  }
+  .game {
+    display: grid;
+    grid-template-columns: 52px 1fr auto;
+    gap: 14px;
+    align-items: center;
+    width: 100%;
+    padding: 14px;
+    border-radius: 18px;
+  }
+  .game canvas {
+    width: 52px;
+    height: 52px;
+  }
+  @media (hover: hover) {
+    .game:hover {
+      background: var(--tint);
+    }
+  }
+}

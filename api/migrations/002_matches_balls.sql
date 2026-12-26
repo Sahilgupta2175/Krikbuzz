@@ -1,4 +1,4 @@
--- 002_matches_balls: matches, innings and sequenced balls (docs/05 section 2).
+-- 002_matches_balls: matches, innings and sequenced balls.
 create table matches (
   id                text primary key check (id ~ '^[a-z0-9-]{2,40}$'),
   title             text not null,

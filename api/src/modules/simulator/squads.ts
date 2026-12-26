@@ -1,5 +1,5 @@
 // Six fictional franchises with fictional players. No real teams or athletes are used, so the
-// simulator never misrepresents official data (docs/13 section 5.4). Any resemblance is coincidental.
+// simulator never misrepresents official data. Any resemblance is coincidental.
 export type Franchise = { name: string; players: readonly string[] };
 
 export const FRANCHISES: readonly Franchise[] = [

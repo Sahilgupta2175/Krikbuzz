@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { formatClock } from '../src/lib/format';
 import { loadMatchesSnapshot, loadMatchSnapshot, saveMatchesSnapshot, saveMatchSnapshot, SNAPSHOT_BALLS } from '../src/lib/offline-snapshot';
-import { makeBall } from './helpers';
-import { detail, summary } from './render';
+import { makeBall } from './helpers/socket';
+import { detail, summary } from './helpers/render';
 
 const balls = (n: number) => Array.from({ length: n }, (_, i) => makeBall(i + 1));
 

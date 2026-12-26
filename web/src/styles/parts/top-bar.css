@@ -1,0 +1,191 @@
+/* The top bar and the account menu. Layout inside a part uses Tailwind classes. */
+@layer components {
+  /* The buttons of the top bar. The name appears where there is room beside it, so one bar fits a phone and a wide window. */
+  .tools {
+    position: relative;
+    z-index: 8;
+    flex: 1;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .tools > div {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--gap);
+    --gap: 6px;
+  }
+  .tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 22px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--edge) 60%, var(--card));
+    transition:
+      background-color 0.16s,
+      box-shadow 0.16s,
+      color 0.16s,
+      translate 0.1s;
+  }
+  .tool > .word {
+    padding-top: 2px;
+  }
+  .tool:active {
+    translate: 0 1px;
+    background: var(--sec);
+  }
+  .tool[aria-expanded='true'] {
+    background: var(--tint);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .tool.solid {
+    padding: 2px 18px 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: none;
+  }
+  .tool.solid:active {
+    background: var(--accent-press);
+  }
+  .tool.turn .icon {
+    animation: turn 0.32s var(--ease) both;
+  }
+  @keyframes turn {
+    from {
+      opacity: 0;
+      transform: rotate(-70deg) scale(0.6);
+    }
+  }
+  .tool.account {
+    padding: 0 8px 0 9px;
+    gap: 4px;
+  }
+  .tool.account .word {
+    max-width: 88px;
+    margin-left: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tool.account[aria-expanded='true'] .icon {
+    rotate: 180deg;
+  }
+  .tool.account .icon {
+    transition: rotate 0.16s;
+  }
+  .initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-left: -1px;
+    padding-top: 2px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.9375rem;
+    line-height: 1;
+  }
+  /* Hidden from the eye only: it is still part of the button's name */
+  @container (width < 260px) {
+    .tool.account .word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
+  }
+  @media (hover: hover) {
+    .tool:hover {
+      background: var(--tint);
+      box-shadow: inset 0 0 0 1.5px var(--edge);
+    }
+    .tool.solid:hover {
+      background: var(--accent-hover);
+      box-shadow: none;
+    }
+  }
+  .menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 280px;
+    padding: 8px;
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow:
+      inset 0 0 0 1px var(--line),
+      var(--lift);
+    animation: menu 0.16s var(--ease) both;
+  }
+  @keyframes menu {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  .menu > :is(a, button) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 2px 12px 0;
+    border-radius: 14px;
+    font-weight: 600;
+  }
+  .menu .icon {
+    margin-top: -2px;
+    color: var(--accent);
+  }
+  .menu > :is(a, button):active {
+    background: var(--sec);
+  }
+  @media (hover: hover) {
+    .menu > :is(a, button):hover {
+      background: var(--tint);
+    }
+  }
+  /* The alerts: on is a filled bell, a switch to the right and the time in words, so it is not told by colour alone */
+  .menu [role='switch'] {
+    padding-block: 6px;
+  }
+  .menu small {
+    display: block;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
+    color: var(--soft);
+  }
+  .menu [aria-checked='true'] .icon {
+    fill: currentColor;
+  }
+  .menu [aria-disabled='true'] {
+    cursor: default;
+  }
+  .menu [aria-disabled='true'] .switch {
+    opacity: 0.5;
+  }
+  /* From light to dark and back: one short fade of the whole page */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.28s;
+  }
+  .icon {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+}

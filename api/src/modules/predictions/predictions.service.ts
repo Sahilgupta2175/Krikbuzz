@@ -6,7 +6,7 @@ import { placePrediction, type PublicPrediction } from './predictions.repo.js';
 
 const invalid = (field: string, message: string) => new AppError(400, 'VALIDATION_ERROR', 'Some fields are invalid', [{ field, message }]);
 
-// A prediction must be in before the first ball of its over is stored (docs/05 section 5.4).
+// A prediction must be in before the first ball of its over is stored.
 // place_prediction() locks the match row FOR SHARE, and storing a ball updates that row, so Postgres itself orders
 // the two: either the prediction commits before the ball's transaction starts (valid), or it waits for the ball to
 // commit and then sees it and is refused. No application-level lock, so this also holds across several API instances.

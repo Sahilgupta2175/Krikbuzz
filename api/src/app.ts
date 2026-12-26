@@ -23,7 +23,7 @@ const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(B
 let warned = false;
 function behindUnknownProxy(req: Request): boolean {
   const unknown = env.TRUST_PROXY === 0 && req.headers['x-forwarded-for'] !== undefined;
-  if (unknown && !warned) logger.warn('TRUST_PROXY is 0 behind a proxy: all visitors share the limits per address (docs/15 section 5, step 7)');
+  if (unknown && !warned) logger.warn('TRUST_PROXY is 0 behind a proxy: all visitors share the limits per address (README, Deploy)');
   warned ||= unknown;
   return unknown;
 }
@@ -65,7 +65,7 @@ export function createApp() {
   );
   app.use(express.json({ limit: '10kb' }));
 
-  // Contract C1: must return exactly { "status": "ok" }. Liveness only, no DB call.
+  // Must return exactly { "status": "ok" }. Liveness only, no DB call.
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });

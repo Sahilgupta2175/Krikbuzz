@@ -1,4 +1,4 @@
-// The fact sheet (M6, docs/12 section 4.1). Everything the AI may say about a match is computed here, in code,
+// The fact sheet (M6). Everything the AI may say about a match is computed here, in code,
 // from the stored balls. The LLM only phrases these facts; it never reads raw rows and never calculates.
 // Pure: no I/O. Numbers are formatted exactly as the scoreboard shows them ("8.76", "16.2").
 import { formatOvers, requiredRunRate, runRate } from '../matches/scoreboard.js';

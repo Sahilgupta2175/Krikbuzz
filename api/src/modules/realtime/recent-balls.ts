@@ -1,5 +1,5 @@
 // The stored balls of one match, held in memory while somebody watches it, so a crowd that joins or reconnects
-// together costs one load and not two queries per fan (KB-08).
+// together costs one load and not two queries per fan.
 //
 // The owner subscribes to the hub BEFORE the first after(), and passes every message to take(). A ball committed
 // while a load runs is then either in the load's answer or held here, and is applied by seq: no gap, no duplicate.

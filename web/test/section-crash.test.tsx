@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { useAuth } from '../src/stores/auth';
-import { FakeSocket, makeBall } from './helpers';
-import { aUser, detail, mockApi, renderAt } from './render';
+import { FakeSocket, makeBall } from './helpers/socket';
+import { aUser, detail, mockApi, renderAt } from './helpers/render';
 
 const broken = vi.hoisted(() => ({ chat: false, since: false }));
 const Bomb = (): never => {

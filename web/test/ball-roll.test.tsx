@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { rollOf } from '../src/features/ball/RestingBall';
-import { bowl } from './innings-data';
+import { bowl } from './helpers/innings-data';
 
 it('a six jumps, a four rolls long, everything else rolls on a little', () => {
   const [six, four, one, wicket] = bowl('6 4 1 W') as [never, never, never, never];

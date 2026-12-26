@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Pose, Scene } from '../src/features/ball/load';
-import { bowl } from './innings-data';
+import { bowl } from './helpers/innings-data';
 
 const calls: string[] = [];
 let on: { mounted: () => void; drawn: () => void; lost: () => void };

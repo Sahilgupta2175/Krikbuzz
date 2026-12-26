@@ -35,7 +35,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('C10 POST /api/matches/:id/ask', () => {
+describe('POST /api/matches/:id/ask', () => {
   it('answers from the stored balls: exact run rate, the ball it is as of, and the facts it used', async () => {
     const id = await liveMatch(14);
     const last = (await ballsSince(pool, id, 0, 100)).at(-1)!;

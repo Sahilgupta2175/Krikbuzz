@@ -1,4 +1,4 @@
-// The browser half of the reconnect guarantee (docs/02 section 5.2, docs/06 section 5.5).
+// The browser half of the reconnect guarantee.
 //   - remembers the last seq it handed to the page and reconnects with `since=<lastSeq>`
 //   - backs off 0.5 s, 1 s, 2 s, then 5 s (plus or minus 20% jitter) and resets once a connection stays up 30 s
 //   - ignores any ball it already has (the server never repeats one, but a REST backfill could overlap)
@@ -120,7 +120,7 @@ export class LiveClient {
   }
 
   // A server that is gone and a match that is paused look the same from here: nothing arrives. The network may take
-  // 10 s or more to report the first (KB-46), so the question goes over REST.
+  // 10 s or more to report the first, so the question goes over REST.
   // It does not shorten a deploy on Render: for about 8 s after the switch, new requests are held up there as well.
   private async checkSilence(): Promise<void> {
     this.quietChecks++;
@@ -207,7 +207,7 @@ export class LiveClient {
       if (wasReconnect && this.replayed > 0) this.o.onCaughtUp?.(this.replayed);
       this.replayed = 0;
     }
-    // Everything else goes to the page, which ignores the types it does not know (docs/06 section 5.2)
+    // Everything else goes to the page, which ignores the types it does not know
     else this.o.onMessage?.(msg);
   }
 

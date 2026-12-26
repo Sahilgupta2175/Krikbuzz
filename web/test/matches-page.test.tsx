@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { apiError, mockApi, renderAt, summary } from './render';
+import { apiError, mockApi, renderAt, summary } from './helpers/render';
 
-describe('Matches page (S1)', () => {
+describe('Matches page', () => {
   it('shows a busy skeleton while loading', async () => {
     mockApi({ '/api/matches': () => new Promise(() => undefined) });
     renderAt('/');
@@ -33,7 +33,7 @@ describe('Matches page (S1)', () => {
     expect(screen.getByRole('region', { name: 'Finished' })).toBeTruthy();
   });
 
-  // The list calls a match "live" from its first ball to its last, also while nobody bowls (KB-20)
+  // The list calls a match "live" from its first ball to its last, also while nobody bowls
   const second = { id: 'final-2026', is_demo: false, team_a: 'Chennai Cyclones', team_b: 'Kolkata Comets' };
   const sim = (running: boolean) => ({ running, finished: false, last_ball_age_ms: null });
   it.each([

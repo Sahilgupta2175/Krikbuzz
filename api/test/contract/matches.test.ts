@@ -45,7 +45,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('C4 GET /api/matches', () => {
+describe('GET /api/matches', () => {
   it('returns { matches } with the always-live demo first', async () => {
     const res = await request(app).get('/api/matches');
     expect(res.status).toBe(200);
@@ -97,7 +97,7 @@ describe('GET /api/matches/:id', () => {
   });
 });
 
-describe('C5 GET /api/matches/:id/balls?since=', () => {
+describe('GET /api/matches/:id/balls?since=', () => {
   it('returns every ball after since, ascending, with the documented shape', async () => {
     const id = await createTestMatch();
     await stepBalls(id, 30);
@@ -176,7 +176,7 @@ describe('C5 GET /api/matches/:id/balls?since=', () => {
   });
 });
 
-describe('C11 POST /api/matches/:id/simulate (admin only)', () => {
+describe('POST /api/matches/:id/simulate (admin only)', () => {
   it('401 without a token and 403 for a fan', async () => {
     const id = await createTestMatch();
     const none = await simulate(id, null, { action: 'step' });
@@ -263,7 +263,7 @@ describe('C11 POST /api/matches/:id/simulate (admin only)', () => {
 });
 
 // 50 visitors on the front page ask for the same list and the same balls every 5 seconds. With the database far away that
-// took 3 s for everybody (audit, SCALE-001): only four connections serve them all.
+// took 3 s for everybody: only four connections serve them all.
 describe('simultaneous readers share one query', () => {
   afterEach(() => vi.restoreAllMocks());
   it.each([

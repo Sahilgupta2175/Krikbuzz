@@ -23,21 +23,21 @@ const EnvSchema = z.object({
   // A server that is not in production changes the database at every start, so a remote one has to be asked for
   ALLOW_REMOTE_DB: z.enum(['yes', 'no']).default('no'),
 
-  // docs/07: at least 32 random bytes. `openssl rand -base64 48`
+  // At least 32 random bytes: `openssl rand -base64 48`
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
   SEED_ADMIN_PASSWORD: z.string().min(8),
   SEED_FAN_PASSWORD: z.string().min(8),
 
   // OpenAI-compatible LLM endpoints (Groq primary, Gemini fallback). All optional: without them chat moderation
-  // uses the word list alone and the AI features answer from templates (docs/12). Keys never leave the server.
+  // uses the word list alone and the AI features answer from templates. Keys never leave the server.
   LLM_PRIMARY_BASE_URL: optional(z.url()),
   LLM_PRIMARY_API_KEY: optional(z.string().min(8)),
   LLM_PRIMARY_MODEL: optional(z.string().min(1)),
   LLM_FALLBACK_BASE_URL: optional(z.url()),
   LLM_FALLBACK_API_KEY: optional(z.string().min(8)),
   LLM_FALLBACK_MODEL: optional(z.string().min(1)),
-  // Free-tier budget (docs/12 section 2.1). Commentary gets what is left after moderation and Ask are served.
+  // Free-tier budget. Commentary gets what is left after moderation and Ask are served.
   LLM_MAX_RPM: z.coerce.number().int().min(1).default(25),
   LLM_RESERVE_RPM: z.coerce.number().int().min(0).default(8),
   LLM_COMMENTARY_PER_MIN: z.coerce.number().int().min(0).default(10),

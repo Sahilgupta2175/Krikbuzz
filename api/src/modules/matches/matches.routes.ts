@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
-import { shared } from '../../lib/shared.js';
+import { shared } from '../../lib/single-flight.js';
 import { parseInput } from '../../lib/validate.js';
 import { ballsSince } from './balls.repo.js';
 import { getMatchItem, getMatchRow, listInnings, listMatches } from './matches.repo.js';
@@ -12,7 +12,7 @@ export const matchesRouter = Router();
 
 const notFound = () => new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
 
-// C4 GET /api/matches -> { matches: [...] }
+// GET /api/matches -> { matches: [...] }
 matchesRouter.get('/', async (_req, res) => {
   res.json({ matches: await shared('matches', () => listMatches(pool)) });
 });
@@ -30,7 +30,7 @@ matchesRouter.get('/:id', async (req, res) => {
 
 const Limit = z.coerce.number().int().min(1).max(2000);
 
-// C5 GET /api/matches/:id/balls?since=<seq> -> { balls: [...] }  (every stored ball with seq > since, ascending)
+// GET /api/matches/:id/balls?since=<seq> -> { balls: [...] }  (every stored ball with seq > since, ascending)
 matchesRouter.get('/:id/balls', async (req, res) => {
   const id = matchIdParam(req);
 

@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { Page } from '../components/Page';
 import { useTitle } from '../lib/use-title';
 
-// Facts, not promises: when something here changes in the server, change it here too (docs/07 section 9).
+// Facts, not promises: when something here changes in the server, change it here too.
 const FACTS: [title: string, text: string][] = [
   ['Your account', 'Your email address, your name, and your password in a form that cannot be turned back into it. Your name is shown beside your messages and on the leaderboard. Your email address is shown to nobody.'],
   ['Your predictions', 'Kept with your account, because the leaderboard counts them.'],

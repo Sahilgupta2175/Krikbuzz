@@ -11,7 +11,7 @@ import { FRANCHISES } from '../simulator/squads.js';
 import { writeBall, type Driver } from './balls.repo.js';
 import type { BallMessage } from './serializers.js';
 
-// Stores one delivery. The order is the guarantee (docs/02 section 5.1, docs/05 section 4):
+// Stores one delivery. The order is the guarantee:
 //   1. in ONE statement (record_ball): take the next seq, save the simulator state, insert the ball,
 //      close the innings, score the over. It is its own transaction: all of it or none, so seq has no gaps.
 //   2. only once that has committed, publish to the hub

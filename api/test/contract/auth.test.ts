@@ -27,7 +27,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('C2 POST /api/auth/signup', () => {
+describe('POST /api/auth/signup', () => {
   it('returns 201 with { token, user } and never the password hash', async () => {
     const { res, body } = await signupUser();
     expect(res.status).toBe(201);
@@ -107,7 +107,7 @@ describe('C2 POST /api/auth/signup', () => {
   });
 });
 
-describe('C3 POST /api/auth/login', () => {
+describe('POST /api/auth/login', () => {
   it('returns 200 with the same { token, user } shape', async () => {
     const { body } = await signupUser();
     const res = await request(app).post('/api/auth/login').send({ email: body.email, password: PASSWORD });

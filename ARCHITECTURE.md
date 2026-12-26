@@ -2,7 +2,7 @@
 
 A live cricket match centre: a ball every 2 to 2.8 seconds, pushed to every fan over WebSocket, with over predictions, chat, AI commentary and "Ask the match", and a scorecard that still opens offline.
 
-This file describes the system **as built**. The planning documents in [`docs/`](docs/) record what was intended and why.
+Contents: [the system](#1-the-system) · [where to look](#2-where-to-look) · [the ball pipeline](#3-the-ball-pipeline) · [reconnect](#4-reconnect-without-gaps) · [features](#5-features) · [data model](#6-data-model) · [API](#7-api) · [security](#8-security) · [failures](#9-when-things-fail) · [trade-offs and limits](#10-trade-offs-and-limits) · [100,000 fans](#11-what-breaks-first-at-100000-fans) · [checks](#12-checks)
 
 ## 1. The system
 
@@ -94,7 +94,7 @@ Subscribing before the stored balls are read closes the window where a ball land
 
 **The stored balls come from memory** ([`recent-balls.ts`](api/src/modules/realtime/recent-balls.ts)). The first fan of a match loads them once; the hub then adds each new ball and each line of commentary. Everybody else, including a crowd that reconnects at the same moment, costs no query. The copy is loaded again after a jump in the numbers, after 5 seconds without a ball (another process may be bowling), and after 250 new balls (the database prunes old innings). It is dropped when the last fan leaves. Replays are sent one fan per turn of the event loop, so a crowd cannot hold up the next ball.
 
-The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead. A connection can also die without the browser being told: at a deploy, Render's network closed it about 11 s late. So when nothing has arrived for 5 s, the page asks over REST for newer balls and reconnects only if there are any. If there are none, the match is paused or over, and it asks again after 10, 20, then every 40 s. This does **not** shorten a deploy on Render: its network also held new requests back for about 8 s, so a connected fan's score still froze for about 14 s ([measured](docs/audit/11-PERFORMANCE-TESTING.md#on-the-live-link-after-the-first-ball-and-page-fixes)). It is meant for a connection that dies while the network works.
+The browser remembers the last `seq` it showed and reconnects after 0.5, 1, 2, then 5 seconds (with jitter). It drops balls it already has, and fetches over REST if one ever skips ahead. A connection can also die without the browser being told: at a deploy, Render's network closed it about 11 s late. So when nothing has arrived for 5 s, the page asks over REST for newer balls and reconnects only if there are any. If there are none, the match is paused or over, and it asks again after 10, 20, then every 40 s. This does **not** shorten a deploy on Render: its network also held new requests back for about 8 s, so a connected fan's score still froze for about 14 s. It is meant for a connection that dies while the network works.
 
 ## 5. Features
 
@@ -119,7 +119,7 @@ The model never does the cricket maths.
 
 - **Ask the match:** code computes a fact sheet from stored balls. The model only phrases it, within 4 s. Out-of-scope questions are refused without calling it. A question can be limited to one over, which gets a fact sheet of its own.
 - **Commentary:** the model sees one ball's fields. **Innings summary:** code picks three highlights and the model rewords them.
-- **Guard:** output with a number, a name or a claim ("century", "won", "yorker") that is not in the facts is thrown away, and so is a sentence that gives one player another's number. It also has to pass the word list. It cannot tell who did what when a sentence names two players.
+- **Guard:** output with a number, a name or a claim ("century", "won", "yorker") that is not in the facts is thrown away. Each part of a sentence may only use the numbers of the players it names, or of the team. It also has to pass the word list. It cannot tell who did what to whom ("Rao hit Mehta for 4").
 - **Fallback:** on any failure a deterministic answer or template is used (or the fixed refusal). Without a model, a question is answered only if every word in it is understood, so an unknown name ("Virat Kohli") or another moment ("after 3 overs") is refused and never gets the nearest number.
 - **Budget:** moderation and Ask are always served; commentary only gets the spare calls, and only while fans are watching. A provider that fails three times, or returns `429`, is skipped for a while.
 
@@ -187,7 +187,33 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 
 **Retention:** the demo never ends, so every 10 minutes it is pruned to the current innings and the three before it. Chat is kept for 48 hours.
 
-## 7. Security
+## 7. API
+
+JSON over HTTPS. Protected calls need `Authorization: Bearer <token>`. All paths start with `/api`.
+
+| Call | Who | Answer |
+|---|---|---|
+| `GET /health` | all | `{ "status": "ok" }` |
+| `POST /auth/signup` `{ email, password, name }` | all | 201 `{ token, user }`. Always a fan |
+| `POST /auth/login` `{ email, password }` | all | `{ token, user }` |
+| `GET /auth/me` · `DELETE /auth/me` `{ password }` | logged in | The account · deletes it with its predictions and messages |
+| `GET /matches` · `GET /matches/:id` | all | `{ matches }` · one match with its innings |
+| `GET /matches/:id/balls?since=<seq>` | all | `{ balls }`: every stored ball after `seq`, in order |
+| `POST /matches/:id/predictions` `{ innings, over, bucket }` | logged in | 201 `{ prediction }`. `over` counts from 0, `bucket` is `0-5`, `6-10` or `11+` |
+| `GET /matches/:id/predictions/me` | logged in | The fan's own predictions and points |
+| `GET /matches/:id/leaderboard` | all | `{ leaderboard }`, and `me` with a token |
+| `GET /matches/:id/chat` · `POST /matches/:id/chat` `{ text }` | all · logged in | The last messages · 201 `{ message }` |
+| `POST /matches/:id/ask` `{ question, over? }` | all | `{ answer, refused, facts_used, as_of_seq }` |
+| `GET /matches/:id/summary` | all | The recap of an innings |
+| `POST /matches/:id/simulate` `{ action, balls? }` | admin | `start`, `stop` or `step`. 401 without a token, 403 for a fan |
+| `GET /push/key` · `POST /push/subscribe` | all · logged in | Wicket notifications for one hour |
+| `GET /status` · `GET /ready` | all | What each match is doing · 503 when the database is silent or the match has stopped |
+
+**Live:** `/ws?matchId=<id>&since=<seq>` sends JSON messages with a `type`: `ball` (the same object as in `/balls`, with a rising `seq`), `replay_complete`, `commentary`, `innings_summary`, `leaderboard` and `chat`. A page ignores types it does not know.
+
+**Errors** all look like `{ "error": { "code": "OVER_LOCKED", "message": "..." } }`: 400 invalid input · 401 no or wrong login · 403 not allowed · 404 unknown · 409 taken, locked or already predicted · 422 blocked by moderation · 429 too fast, with `Retry-After` · 503 database silent.
+
+## 8. Security
 
 - Passwords: bcrypt, cost 12. Login gives the same error and takes similar time for an unknown email.
 - Sessions: JWT, HS256 pinned, 24 h. Signup can only create fans. Admin routes check the role on the server.
@@ -198,7 +224,7 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 - Helmet and a CORS allow-list on the API; a Content Security Policy on the site.
 - CI scans the full git history for secrets and the web build for key-shaped strings.
 
-## 8. When things fail
+## 9. When things fail
 
 | Failure | What happens |
 |---|---|
@@ -211,7 +237,7 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | LLM slow, down or out of quota | Template or computed answer; the feed is unaffected |
 | Fan goes offline | Saved scorecard with its time |
 
-## 9. Trade-offs and limits
+## 10. Trade-offs and limits
 
 | Choice | Why | Cost |
 |---|---|---|
@@ -221,7 +247,7 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | Plain SQL, no ORM | The locking and window queries are the interesting part | More hand-written mapping |
 | Simulated match | No licensed live feed | Not real cricket data |
 | Token in `localStorage` | The API returns a bearer token in JSON | Readable by script if the site had an XSS hole; the CSP limits that |
-| `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate as `DATABASE_CA` and set `verify` ([steps](docs/15-deploy-guide.md)) |
+| `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate as `DATABASE_CA` and set `verify` ([README, Deploy](README.md#deploy)) |
 | Replay only covers stored balls | Bounded storage | A very old `since` replays from the oldest ball kept |
 
 ### Two processes, one database
@@ -235,12 +261,22 @@ A Render deploy keeps the old instance running until 60 seconds after traffic mo
 
 While following, fans see a ball about half a second later than the driver's fans do, and do not receive that process's live commentary or leaderboard messages (their page asks for their points every 30 s while a prediction is open). `/api/status` shows `driving` for each match.
 
-## 10. Checks
+## 11. What breaks first at 100,000 fans
+
+Sending balls is cheap. In a local test, 5,000 fans on one process got every ball within 143 ms. What breaks, in this order:
+
+1. **The one Node process.** It holds every socket and refuses more than 5,000. It would also need about 2.5 GB of memory.
+2. **Everybody arriving at once.** Balls for new fans already come from memory, and equal requests share one query, but each new connection still costs time on the same process.
+3. **Writes from fans.** Predictions and chat go through four database connections.
+
+The next steps: several hub instances behind a load balancer, with Redis pub/sub between them; the simulator as a process of its own; rate limits and the AI budget in Redis; public reads cached for a second at a CDN; predictions written in batches. The AI does not grow with the audience, because one line of commentary serves everybody.
+
+## 12. Checks
 
 - Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. Three journeys run in Chrome through the page, the API and a database: following the match, predicting after signing up, and chatting up to the limit. CI runs them with lint, type check, tests and build on every push to `main`. A daily job checks the live service.
-- [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
-- [The same test with a slow database](docs/reports/load-2026-12-22-slow-db.md) (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
-- [The same test against the live API](docs/reports/load-2026-12-22-live.md) (Render in Oregon, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
+- 50-client load test (`npm run load-test`) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
+- The same test with a slow database (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
+- The same test against the live API on 22 December (Render in Oregon, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
 - Accessibility: axe on every screen of the production build in Chrome, contrast included, at phone and desktop width: no violations. Layout checked from 320 to 1440 px.
 - Commentary by a real model runs on the live service (checked on 26 December: 15 of 31 lines while one viewer watched, the rest templates because of the limit of 10 a minute).
 - Not verified: Ask, chat moderation and the innings summary with a real model, and the app with a real screen reader.

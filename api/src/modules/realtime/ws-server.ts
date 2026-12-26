@@ -1,4 +1,4 @@
-// WebSocket endpoint: /ws?matchId=<id>&since=<seq>  (docs/06 section 5).
+// WebSocket endpoint: /ws?matchId=<id>&since=<seq>
 // Read-only and public: clients receive, they never publish. Each connection runs the replay
 // guarantee in replay.ts; live messages come from the hub and are serialized ONCE per message,
 // not once per fan.
@@ -38,7 +38,7 @@ const DEFAULTS = {
   maxUnexpectedFrames: 3,
 };
 
-// Close codes (docs/06 section 5.4)
+// Close codes
 const CLOSE = { GOING_AWAY: 1001, POLICY: 1008, INTERNAL: 1011, BAD_PARAMS: 4400, UNKNOWN_MATCH: 4404, HEARTBEAT: 4408, TOO_MANY: 4429 };
 
 let activeClients = 0;
@@ -193,7 +193,7 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
     }
   }
 
-  // Ping every client; one that does not answer within pongTimeoutMs is dropped (docs/06 section 5.4)
+  // Ping every client; one that does not answer within pongTimeoutMs is dropped
   const heartbeat = setInterval(() => {
     for (const c of clients) {
       if (c.ws.readyState !== WebSocket.OPEN) continue;

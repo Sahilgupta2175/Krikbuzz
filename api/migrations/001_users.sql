@@ -1,4 +1,4 @@
--- 001_users: accounts for fans and admins (docs/05 section 2).
+-- 001_users: accounts for fans and admins.
 -- gen_random_uuid() is built into PostgreSQL 13+.
 create table users (
   id            uuid primary key default gen_random_uuid(),

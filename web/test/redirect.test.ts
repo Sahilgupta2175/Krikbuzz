@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loginUrl, safeNext } from '../src/lib/redirect';
 import { ballsBefore, nextOpenOver } from '../src/lib/predict';
-import { makeBall } from './helpers';
+import { makeBall } from './helpers/socket';
 
 describe('safeNext: only paths inside this site are accepted after login', () => {
   it.each([

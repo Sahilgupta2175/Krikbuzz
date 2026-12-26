@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useLiveMatch } from '../src/stores/live-match';
-import { makeBall } from './helpers';
+import { makeBall } from './helpers/socket';
 
 const s = () => useLiveMatch.getState();
 

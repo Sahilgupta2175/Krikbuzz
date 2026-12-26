@@ -1,4 +1,4 @@
--- 004_chat: accepted fan chat messages (docs/05 section 2, M5).
+-- 004_chat: accepted fan chat messages (M5).
 -- Only messages that passed rate limiting and moderation are stored; blocked text is never persisted.
 create table chat_messages (
   id         bigint generated always as identity primary key,

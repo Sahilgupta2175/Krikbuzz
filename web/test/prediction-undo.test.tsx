@@ -1,9 +1,9 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
-import { FakeSocket, makeBall } from './helpers';
-import { goLive, send } from './live';
-import { aUser, detail, mockApi, renderAt } from './render';
+import { FakeSocket, makeBall } from './helpers/socket';
+import { goLive, send } from './helpers/live';
+import { aUser, detail, mockApi, renderAt } from './helpers/render';
 
 let sent: unknown[] = [];
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));

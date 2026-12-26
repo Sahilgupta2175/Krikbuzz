@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useAuth } from '../src/stores/auth';
-import { aUser, apiError, mockApi, renderAt } from './render';
+import { aUser, apiError, mockApi, renderAt } from './helpers/render';
 
 const fill = async (labels: Record<string, string>) => {
   for (const [label, value] of Object.entries(labels)) await userEvent.type(await screen.findByLabelText(label), value); // the page loads on demand

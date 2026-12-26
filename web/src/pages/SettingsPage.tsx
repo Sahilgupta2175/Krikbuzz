@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
 import { Page } from '../components/Page';
+import { DeleteAccount } from '../features/account/DeleteAccount';
 import { Choice } from '../components/Segments';
 import { useTitle } from '../lib/use-title';
 import { useSettings, type Choices } from '../stores/settings';
-import { DeleteAccount } from './DeleteAccount';
 
 function Setting<K extends 'motion' | 'spoken'>({ name, hint, field, options }: { name: string; hint: string; field: K; options: [Choices[K], string][] }) {
   const value = useSettings((s) => s[field]);

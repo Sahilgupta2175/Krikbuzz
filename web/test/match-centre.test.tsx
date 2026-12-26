@@ -2,8 +2,8 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ball } from '../src/types/api';
-import { FakeSocket, makeBall } from './helpers';
-import { apiError, detail, mockApi, renderAt } from './render';
+import { FakeSocket, makeBall } from './helpers/socket';
+import { apiError, detail, mockApi, renderAt } from './helpers/render';
 
 const send = async (msg: unknown) => {
   await act(async () => {
@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket);
 });
 
-describe('Match centre (S2)', () => {
+describe('Match centre', () => {
   it('shows skeletons while the match loads, then connects with the right since', async () => {
     routes({ match: detail({ last_seq: 500 }) });
     renderAt('/match/demo');
@@ -257,7 +257,7 @@ describe('AI commentary in the feed', () => {
   });
 });
 
-describe('a match nobody is bowling (KB-20)', () => {
+describe('a match nobody is bowling', () => {
   const START = new Date('2026-12-23T10:00:00.000Z').getTime(); // when makeBall's balls were bowled
   const show = async (openedAfterMs: number, over: object = {}) => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: START + openedAfterMs });

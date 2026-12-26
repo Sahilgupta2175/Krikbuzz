@@ -1,4 +1,4 @@
-// Writes the recap of an innings when it ends (G2, docs/12 section 7). Runs after the closing ball is stored and
+// Writes the recap of an innings when it ends (G2). Runs after the closing ball is stored and
 // sent, so it never holds up the feed. The LLM phrases facts that code picked; its JSON must have the exact shape,
 // pass the guard on the text and on all three highlights, and the word list, or the template is used.
 import type { Pool } from 'pg';

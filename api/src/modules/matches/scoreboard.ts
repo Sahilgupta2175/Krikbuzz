@@ -1,4 +1,4 @@
-// Pure scoreboard maths (M2, docs/13 section 2). No I/O: everything is derived from ball rows.
+// Pure scoreboard maths (M2). No I/O: everything is derived from ball rows.
 //   runs        = sum(runs_bat + extras)
 //   wickets     = count(wicket)
 //   overs       = legal balls / 6 shown as O.B ("16.2"), wides and no-balls do NOT count

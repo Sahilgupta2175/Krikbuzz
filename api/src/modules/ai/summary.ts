@@ -1,7 +1,7 @@
-// Innings summary (G2, docs/12 section 7). Code works out the facts and picks the 3 highlights in a fixed order;
+// Innings summary (G2). Code works out the facts and picks the 3 highlights in a fixed order;
 // the LLM may only phrase them. Pure: no I/O.
 import { z } from 'zod';
-import { plural } from '../../lib/words.js';
+import { plural } from '../../lib/text.js';
 import { buildFacts, type FactBall, type FactsInput } from './facts.js';
 
 export type SummaryFacts = {

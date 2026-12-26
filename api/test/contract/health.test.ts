@@ -6,7 +6,7 @@ import { assertOwnDatabase, loadEnv } from '../../src/config/env.js';
 
 const app = createApp();
 
-describe('C1 GET /api/health', () => {
+describe('GET /api/health', () => {
   it('returns exactly { "status": "ok" }', async () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
@@ -65,7 +65,7 @@ describe('a mistake by the caller is never reported as a fault of the server', (
   });
 });
 
-describe('the limit for all requests of one address (docs/06 section 6)', () => {
+describe('the limit for all requests of one address', () => {
   it('3,000 a minute, then 429 with Retry-After; the health check is never counted', async () => {
     const server = createApp().listen(0);
     const hit = (path: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`);

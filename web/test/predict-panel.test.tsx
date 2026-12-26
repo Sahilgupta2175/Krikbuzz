@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
 import type { Prediction } from '../src/types/api';
-import { FakeSocket, makeBall } from './helpers';
-import { goLive, send } from './live';
-import { aUser, apiError, detail, mockApi, renderAt, type Req } from './render';
+import { FakeSocket, makeBall } from './helpers/socket';
+import { goLive, send } from './helpers/live';
+import { aUser, apiError, detail, mockApi, renderAt, type Req } from './helpers/render';
 
 const prediction = (over: Partial<Prediction> = {}): Prediction => ({
   id: 1, match_id: 'demo', innings: 1, over: 1, bucket: '6-10', actual_runs: null, points: null, status: 'open', created_at: '2026-12-23T10:00:00.000Z', ...over,
@@ -166,7 +166,7 @@ describe('Predict tab', () => {
     random.mockRestore();
   });
 
-  // 50 fans asking every 5 seconds filled the server's few database connections (docs/audit, KB-14)
+  // 50 fans asking every 5 seconds filled the server's few database connections
   describe('asks for my predictions only when there is something to learn', () => {
     let asked: () => number;
     const open = async () => {

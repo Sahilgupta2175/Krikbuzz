@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
 import type { LeaderboardResponse } from '../src/types/api';
-import { FakeSocket } from './helpers';
-import { goLive, send } from './live';
-import { aUser, apiError, detail, mockApi, renderAt } from './render';
+import { FakeSocket } from './helpers/socket';
+import { goLive, send } from './helpers/live';
+import { aUser, apiError, detail, mockApi, renderAt } from './helpers/render';
 
 const row = (rank: number, user_id: string, name: string, points: number, exact = 0) => ({ rank, user_id, name, points, predictions: 3, exact });
 let board: () => LeaderboardResponse | Response;

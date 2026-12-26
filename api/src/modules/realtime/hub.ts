@@ -2,7 +2,7 @@ import { logger } from '../../lib/logger.js';
 
 // A minimal in-process publish/subscribe seam. The WebSocket server (next feature) subscribes
 // sockets here. Publishing happens only AFTER the database commit, so a subscriber never sees a
-// ball that is not durable (docs/02 section 5.1).
+// ball that is not durable.
 type Listener = (message: unknown) => void;
 
 export class Hub {

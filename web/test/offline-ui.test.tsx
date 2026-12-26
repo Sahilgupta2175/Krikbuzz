@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatClock, formatWhen } from '../src/lib/format';
 import { loadMatchesSnapshot, loadMatchSnapshot, saveMatchesSnapshot, saveMatchSnapshot } from '../src/lib/offline-snapshot';
 import type { InningsSummary } from '../src/types/api';
-import { FakeSocket, makeBall } from './helpers';
-import { goLive, send } from './live';
-import { apiError, detail, mockApi, renderAt, summary } from './render';
+import { FakeSocket, makeBall } from './helpers/socket';
+import { goLive, send } from './helpers/live';
+import { apiError, detail, mockApi, renderAt, summary } from './helpers/render';
 
 const SAVED_AT = new Date(2026, 11, 22, 20, 14).getTime();
 const AT = formatWhen(SAVED_AT); // the date is added on any other day
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('opening a match with no network and a saved scorecard (S9)', () => {
+describe('opening a match with no network and a saved scorecard', () => {
   beforeEach(() => {
     saveMatchSnapshot(
       detail({ innings: [{ ...detail().innings[0]!, status: 'completed', summary: recap }] }),

@@ -1,4 +1,4 @@
-// The last scorecard, kept in localStorage so the app still has something to show with no network (B2, docs/03 S9).
+// The last scorecard, kept in localStorage so the app still has something to show with no network (B2).
 // Only public match data goes in: no token, chat, predictions or questions. Everything read back is checked,
 // because a damaged or old entry must never crash the page: it is simply treated as "nothing saved".
 import type { Ball, MatchDetail, MatchSummary } from '../types/api';

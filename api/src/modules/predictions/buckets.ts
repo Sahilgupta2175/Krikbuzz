@@ -1,4 +1,4 @@
-// Pure prediction rules (M4, docs/13 section 3). No I/O.
+// Pure prediction rules (M4). No I/O.
 export const BUCKETS = ['0-5', '6-10', '11+'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 

@@ -24,7 +24,7 @@ const perAdmin = rateLimit({
   handler: (_req, _res, next) => next(new AppError(429, 'RATE_LIMITED', 'Too many simulation commands. Try again in a minute.')),
 });
 
-// C11 POST /api/matches/:id/simulate: admin only. 401 without a token, 403 for a fan.
+// POST /api/matches/:id/simulate: admin only. 401 without a token, 403 for a fan.
 simulateRouter.post('/:id/simulate', requireAdmin, perAdmin, async (req, res) => {
   const id = matchIdParam(req);
   const { action, balls } = parseInput(SimulateBody, req.body ?? {});

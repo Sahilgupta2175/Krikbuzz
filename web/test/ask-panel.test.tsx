@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAsk } from '../src/stores/ask';
 import { useAuth } from '../src/stores/auth';
 import type { AskAnswer } from '../src/types/api';
-import { FakeSocket } from './helpers';
-import { goLive } from './live';
-import { aUser, apiError, detail, mockApi, renderAt, type Req } from './render';
+import { FakeSocket } from './helpers/socket';
+import { goLive } from './helpers/live';
+import { aUser, apiError, detail, mockApi, renderAt, type Req } from './helpers/render';
 
 const RUN_RATE: AskAnswer = {
   answer: 'Mumbai Monsoons are scoring at 8.76 an over.',
@@ -45,7 +45,7 @@ const box = () => screen.getByLabelText('Your question') as HTMLInputElement;
 const askButton = () => screen.getByRole('button', { name: /^(Ask|Asking|Wait \d+s)$/ }) as HTMLButtonElement;
 const log = () => screen.getByRole('log', { name: 'Questions and answers' });
 
-describe('Ask tab (S6)', () => {
+describe('Ask tab', () => {
   it('starts with the suggestions, and works without logging in', async () => {
     await open();
     expect(screen.getByRole('heading', { name: 'Ask about this match' })).toBeTruthy();

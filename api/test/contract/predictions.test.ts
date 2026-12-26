@@ -35,7 +35,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('C7 POST /api/matches/:id/predictions', () => {
+describe('POST /api/matches/:id/predictions', () => {
   it('401 without a token', async () => {
     const id = await createTestMatch({ overs: 3 });
     const res = await predict(id, null, { innings: 1, over: 1, bucket: '6-10' });
@@ -140,7 +140,7 @@ describe('GET /api/matches/:id/predictions/me', () => {
   });
 });
 
-describe('C8 GET /api/matches/:id/leaderboard', () => {
+describe('GET /api/matches/:id/leaderboard', () => {
   it('is public and empty before anything is scored', async () => {
     const id = await createTestMatch({ overs: 3 });
     const res = await request(app).get(`/api/matches/${id}/leaderboard`);

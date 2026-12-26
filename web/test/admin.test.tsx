@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
-import { aUser, apiError, mockApi, renderAt, summary, type Req } from './render';
+import { aUser, apiError, mockApi, renderAt, summary, type Req } from './helpers/render';
 
 const FINAL = summary({ id: 'final-2026', title: 'Final', is_demo: false, status: 'scheduled', team_a: 'Chennai Cyclones', team_b: 'Kolkata Comets', score: null });
 const OVER = summary({ id: 'old', is_demo: false, status: 'completed', team_a: 'Pune Panthers', team_b: 'Goa Gladiators' });
