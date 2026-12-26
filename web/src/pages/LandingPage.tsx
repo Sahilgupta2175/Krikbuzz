@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Link } from 'react-router';
 import { Banner, RetryButton } from '../components/Banner';
 import { OfflineBanner } from '../components/OfflineBanner';
@@ -6,14 +6,17 @@ import { Page } from '../components/Page';
 import { Skeleton } from '../components/Skeleton';
 import { Hero } from '../features/landing/Hero';
 import { LiveCard } from '../features/landing/LiveCard';
-import { Sections } from '../features/landing/Sections';
 import { useInningsSoFar } from '../features/landing/use-innings';
+import { WicketAlerts } from '../features/live/WicketAlerts';
 import { MatchList } from '../features/matches/MatchList';
 import { loadMatchesSnapshot } from '../lib/offline-snapshot';
 import { useMatches, useServerStatus } from '../lib/queries';
 import { useOnline } from '../lib/use-online';
 import { useTitle } from '../lib/use-title';
 import type { MatchSummary } from '../types/api';
+
+// Below the first screen, so it is not part of the first download. If it cannot be loaded, the page above it stays.
+const Sections = lazy(() => import('../features/landing/Sections').then((m) => ({ default: m.Sections })).catch(() => ({ default: () => null })));
 
 type State = MatchSummary['status'] | 'paused';
 const GROUPS: [State, string][] = [
@@ -43,7 +46,7 @@ export function LandingPage() {
   const innings = useInningsSoFar(saved ? undefined : lead);
 
   return (
-    <Page wide>
+    <Page wide actions={lead && !saved && <WicketAlerts key={lead.id} match={lead} />}>
       <Hero
         balls={innings}
         actions={
@@ -75,7 +78,11 @@ export function LandingPage() {
         </div>
       )}
 
-      {lead && innings.length > 0 && <Sections match={lead} balls={innings} />}
+      {lead && innings.length > 0 && (
+        <Suspense fallback={null}>
+          <Sections match={lead} balls={innings} />
+        </Suspense>
+      )}
 
       {rest.length > 0 && (
         <section className="section" aria-labelledby="more-title">

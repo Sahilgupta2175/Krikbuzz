@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type Choices = {
-  theme: 'device' | 'light' | 'dark';
+  theme: 'light' | 'dark';
   motion: 'normal' | 'less';
   celebrations: boolean;
   /** What a screen reader is told without asking */
@@ -17,9 +17,15 @@ declare global {
   }
 }
 
+/** What public/theme.js put on the page: the saved choice, or on a first visit what the device prefers */
+const shown = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
 /** Choices of this device, not of the account. With storage blocked they last until the page is closed. */
 export const useSettings = create<Settings>()(
-  persist((set) => ({ theme: 'device', motion: 'normal', celebrations: true, spoken: 'key', set }), { name: 'krikbuzz:v1:settings' }),
+  persist((set) => ({ theme: shown(), motion: 'normal', celebrations: true, spoken: 'key', set }), {
+    name: 'krikbuzz:v1:settings',
+    merge: (saved, now) => ({ ...now, ...(saved as Partial<Settings>), theme: now.theme }), // the first version also saved 'device'
+  }),
 );
 useSettings.subscribe((s) => window.krikbuzzLook?.(s));
 

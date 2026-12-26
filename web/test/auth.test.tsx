@@ -101,7 +101,7 @@ describe('Header', () => {
     useAuth.getState().setSession('tok', aUser);
     renderAt('/');
     expect(await screen.findByText('Priya')).toBeTruthy();
-    await userEvent.click(screen.getByRole('link', { name: /^Priya/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Account/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(useAuth.getState().token).toBeNull();
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeTruthy();

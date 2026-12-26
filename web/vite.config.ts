@@ -14,7 +14,7 @@ function serviceWorker(): Plugin {
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle).filter((f) => !f.includes('ball-worker') && ( /\.(js|css)$/.test(f) || /-latin-wdth-normal-[^/]*\.woff2$/.test(f)));
       const template = readFileSync(new URL('./sw/sw.js', import.meta.url), 'utf8');
-      const precache = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/theme.js', '/ball.webp', ...files.map((f) => `/${f}`)];
+      const precache = ['/', '/manifest.webmanifest', '/logo.svg', '/icon-192.png', '/icon-512.png', '/theme.js', '/ball.webp', ...files.map((f) => `/${f}`)];
       const version = createHash('sha1').update(template).update(files.join()).digest('hex').slice(0, 8);
       const source = template
         .replace("/*__VERSION__*/ 'dev'", JSON.stringify(version))

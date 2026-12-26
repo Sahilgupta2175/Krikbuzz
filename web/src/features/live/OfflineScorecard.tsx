@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RetryButton } from '../../components/Banner';
 import { OfflineBanner } from '../../components/OfflineBanner';
-import { Fineprint } from '../../components/Fineprint';
 import { Segments } from '../../components/Segments';
 import { TopBar } from '../../components/TopBar';
 import { useOnline } from '../../lib/use-online';
@@ -58,7 +57,6 @@ export function OfflineScorecard({ snapshot, fetching, onRetry }: Props) {
           </div>
           {view === 'live' ? <LiveSection match={match} current={current} history={history} onOpen={chooseOver} /> : <Scorecard match={match} current={current} />}
         </div>
-        <Fineprint />
       </main>
     </div>
   );

@@ -32,7 +32,7 @@
     .canvas { transition: opacity 0.3s; } .stage:not(.drawn) .canvas { opacity: 0; }
     .stage.drawn .hero-ball { visibility: hidden; transition: visibility 0s 0.3s; }
   }
-  .cap { position: absolute; }
+  .cap { position: absolute; } .told p { text-wrap: balance; }
   .call { position: absolute; translate: -50% 0; text-align: center; white-space: nowrap; font-weight: 600; }
   .call small { display: block; font-size: 0.875rem; line-height: 1.125rem; font-weight: 400; color: var(--soft); }
   .call::before { content: ''; position: absolute; left: 50%; width: 1.5px; height: var(--leg, 20px); background: var(--edge); }
@@ -67,7 +67,7 @@
     .stage.on {
       .slate { inset-inline: 16px; border-radius: 40px; }
       .told { inset: 36dvh auto auto var(--m); width: min(420px, var(--x) - var(--r) - var(--m) - 24px); }
-      .told.last { top: 14dvh; width: 560px; }
+      .told.last { width: 560px; } /* story-stage.ts sets its top */
       .told .h1 { font-size: 3.25rem; line-height: 3.25rem; letter-spacing: -0.03em; }
     }
   }

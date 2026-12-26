@@ -12,6 +12,8 @@
 
 > **The implementation plan is ready:** [2026-12-25-ui-redesign.md](superpowers/plans/2026-12-25-ui-redesign.md). Building it corrected ten details of this specification. They are listed there, and the plan is right where the two differ.
 
+> **Changed on 26 December 2026, after the owner had used the live site.** The top bar holds everything used often, as buttons: wicket alerts, light or dark, and a menu for the account. Settings has its own page. The line about the fictional league and the device theme are gone. The browser tab shows the ball. C1, C21, C23, C24, C35 and section 4.4 below say it as it is now; the pictures and the preview still show the version before.
+
 ## How to read this document
 
 | If you want to | Read |
@@ -170,7 +172,8 @@ The current app has six equal tabs. Board moves into Predict, because the leader
 │   └── ?over=36.18          any of the above with that over chosen
 ├── /login?next=…            Log in
 ├── /signup?next=…           Create an account
-├── /me                      You and settings                                     new
+├── /me                      Your predictions                                     new
+├── /settings                Settings, for guests too                             new
 ├── /admin                   Match control                    scorer only
 └── anything else            "This page went for a duck."
 ```
@@ -215,7 +218,7 @@ This table is the promise that a new look loses nothing.
 | Result of the last match, last match's overs | Scorecard segment "Kolkata, last match" while a new match has one innings | Same rules |
 | Since you left | A tinted card under the score panel | Same thresholds |
 | Copy score | Icon in the top bar | Same text |
-| Wicket alerts | `/me`, and one line at the foot of Live | Same behaviour and limits |
+| Wicket alerts | A switch with a bell in the top bar: match, landing page, `/me` | Same behaviour and limits |
 | Scorecard: batting, extras, bowling, partnerships, fall of wickets | Scorecard | Each wicket names the partnership it ended |
 | Predict: question, counts, final choice | Predict, and a short version on Live | Adds three seconds to undo |
 | Your predictions, points notice | Predict, "Your last overs", and the news line | Same |
@@ -225,7 +228,7 @@ This table is the promise that a new look loses nothing.
 | Login, signup, show password, return to where you were | `/login`, `/signup` | Same |
 | Offline scorecard, saved list, all error levels | Same places | Restyled |
 | Match control, server line, action log | `/admin` | Restyled |
-| Footer: fictional league, last ball time, round trip | Foot of Live and of the landing page | Round trip on Live only |
+| Last ball time, round trip | Foot of Live | The line about the fictional league was removed on 26 December at the owner's wish. The README still says it |
 | City illustration | **Removed** | Decoration. The ball replaces it |
 
 ---
@@ -624,7 +627,7 @@ All 35 pairs that matter were calculated in both themes and pass: body text at l
 }
 ```
 
-The theme is applied by a small script file loaded before the first paint, never inline, because the site's content security policy allows scripts from its own origin only. It reads the saved choice, or the device's setting, and sets `data-theme` on `<html>`.
+The theme is applied by a small script file loaded before the first paint, never inline, because the site's content security policy allows scripts from its own origin only. It reads the saved choice and sets `data-theme` on `<html>`. There are two themes, light and dark, and one button for them in the top bar. On a first visit, before anyone has chosen, the page starts as the device prefers.
 
 ---
 
@@ -825,21 +828,21 @@ Brand, way home and account. Never competes with the score.
 
 | Question | Specification |
 |---|---|
-| What it looks like | A bare line on the page. No background, no border, no shadow |
+| What it looks like | A bare line on the page. Everything to press in it is a pill or a circle on `card` with a border, so it is seen to be a button |
 | Position | Top of the landing page and of Live. From 1024 it splits: wordmark inside the side panel, sections and account at the top of the right side |
 | Screen space | 58 px high on a phone, 84 from 1024 |
-| Internal layout | Left: mark and wordmark. Right in a match: copy score, then "Log in" or the fan's first name. "Match control" before the name for the scorer from 768; below that it is inside `/me` |
+| Internal layout | Left: mark and wordmark. Right: copy score (in a match), wicket alerts (where a live match is shown), light or dark, "Match control" for the scorer, "Log in" for a guest, account. The account opens a menu: your predictions, settings, match control, log out; for a guest log in, create an account, settings |
 | Colours | `ink` on the page. The mark uses `accent` and `sec2` |
 | Type | Wordmark 22 px, 700, width 87. Links 16 px, 600 |
 | Alignment | Both ends on the gutters, items centred on one line |
-| Spacing and padding | 8 px between items on the right, each at least 44 px wide and high |
+| Spacing and padding | 6 px between items on the right (2 below 360), each at least 44 px wide and high |
 | Visual priority | Low |
-| Interaction | Wordmark goes to the landing page. "Log in" goes to `/login` and returns. The name opens `/me`. Copy puts the match in one sentence on the clipboard and the icon becomes a tick for 2 s |
+| Interaction | Wordmark goes to the landing page. "Log in" goes to `/login` and returns. The account button opens the menu; Esc, a press beside it or a choice closes it. The bell switches at once and says so under the bar for six seconds; on is a filled bell on `accent`. The sun or moon shows what the next press brings. Copy puts the match in one sentence on the clipboard and the icon becomes a tick for 2 s |
 | Appears and disappears | Scrolls away on a phone and is replaced by the compact bar. Always visible from 1024 |
 | Data loads | Nothing to load. The name comes from the stored session |
 | During live updates | Does not change with the match |
-| Across screen sizes | Below 360 the name shortens to its first eight letters |
-| Movement | Hover fills with `tint`, 160 ms |
+| Across screen sizes | The words beside the icons appear as far as there is room, measured on the bar itself: the name from 320 px, "Match control" as an icon from 370, "Wicket alerts" from 470, all from 590. A hidden word stays the button's name for a screen reader |
+| Movement | Hover fills with `tint`, a press moves it 1 px, 160 ms. Light to dark is one fade of the page, 280 ms; none with Less movement |
 | Loading, empty, error, success | **Loading:** the session is read before first paint, so "Log in" never flickers into a name. **Empty:** not applicable. **Error:** if the browser refuses to copy, a sheet opens with the text selected and "Copy this text". **Success:** the tick, spoken as "Score copied" |
 
 ### C2. Mobile navigation
@@ -1286,7 +1289,7 @@ News inside the page, and wicket alerts outside it.
 | Question | Specification |
 |---|---|
 | What it looks like | **News line:** a dark capsule with one sentence. **Wicket alert:** the phone's own notification with the ball as its icon |
-| Position | News: above the navigation bar on a phone, at the lower edge of the right side from 1024; under the compact bar on Chat and Ask, where the composer is below. Alerts switch: `/me`, and one line at the foot of Live |
+| Position | News: above the navigation bar on a phone, at the lower edge of the right side from 1024; under the compact bar on Chat and Ask, where the composer is below. Alerts switch: the top bar |
 | Screen space | 44 px high, as wide as its text |
 | Internal layout | One sentence. Switch: name, one line, control |
 | Colours | News `ink` with `page` text and `lift` |
@@ -1300,7 +1303,7 @@ News inside the page, and wicket alerts outside it.
 | During live updates | A second wicket within the hour replaces the first notification |
 | Across screen sizes | **Never over the score**, at any size |
 | Movement | Rises 8 px and fades in, 240 ms |
-| Loading, empty, error, success | **Working:** "Switching on. The first time this can take half a minute." **On:** "Wicket alerts are on until 21:40." **Guest:** "Log in for wicket alerts". **Refused by the browser:** "Notifications are blocked. Allow them for this site in your browser, then try again." **Error:** "The alerts could not be switched on. Try again in a moment." **iPhone in a browser tab:** "On iPhone, add Krikbuzz to your Home Screen first." |
+| Loading, empty, error, success | **Working:** "Switching on. The first time this can take half a minute." **On:** "Wicket alerts are on until 21:40, also with this page closed." **Off:** "Wicket alerts are off." **Guest:** the bell leads to log in and back. **Refused by the browser:** "Notifications are blocked. Allow them for this site in your browser, then try again." **Error:** "The alerts could not be switched on. Try again in a moment." **iPhone in a browser tab:** "For wicket alerts on iPhone, add Krikbuzz to your Home Screen first." |
 
 ### C22. Authentication screens
 
@@ -1350,12 +1353,12 @@ My name, my match, my way out.
 
 ### C24. Settings
 
-Five choices, all of them reversible.
+Three choices, all of them reversible. Light or dark and wicket alerts are in the top bar.
 
 | Question | Specification |
 |---|---|
 | What it looks like | A card with rows. Each says what it does, with the control beside it |
-| Position | `/me`. Linked at the foot of Live and of the landing page |
+| Position | `/settings`, from the account menu |
 | Screen space | Rows of about 72 px |
 | Internal layout | Name, one line of explanation, control |
 | Colours | Chosen segment `card` in light, `sec2` in dark. Switch on `accent` |
@@ -1363,13 +1366,13 @@ Five choices, all of them reversible.
 | Alignment | Text left, control right; under the text where there is no room |
 | Spacing and padding | 14 px above and below, dividers between |
 | Visual priority | Equal |
-| Interaction | **Appearance:** Device, Light, Dark. **Movement:** Normal, Less. **Celebrations:** on, off. **Spoken updates:** Key moments, Overs, Off. **Wicket alerts:** as C21 |
+| Interaction | **Movement:** Normal, Less. **Celebrations:** on, off. **Spoken updates:** Key moments, Overs, Off |
 | Appears and disappears | Always, for guests too |
 | Data loads | Read from the browser's storage before first paint |
 | During live updates | Take effect at once, everywhere, without reloading |
 | Across screen sizes | Controls wrap under the text below 430 |
-| Movement | A switch moves in 160 ms. The change of theme is instant |
-| Loading, empty, error, success | **Loading:** none. **Empty:** defaults: Device, Normal, on, Key moments, off. **Error:** if storage is blocked the choice lasts until the page is closed, and a line says so. *Settings stay on the device. Keeping them with the account would need the server* |
+| Movement | A switch moves in 160 ms |
+| Loading, empty, error, success | **Loading:** none. **Empty:** defaults: Normal, on, Key moments. **Error:** if storage is blocked the choice lasts until the page is closed, and a line says so. *Settings stay on the device. Keeping them with the account would need the server* |
 
 ### C25. Modals and drawers
 
@@ -1613,8 +1616,8 @@ What the stitches mean, told once.
 | Internal layout | Step 1: headline left, ball at the edge of a tan panel, live card. Step 2: caption left, ball right. Step 3: halves above and below. Step 4: caption, then the card with the line |
 | Colours | Page, one `sec` panel, one `card`. Stitches cream on leather, oxblood on the card, boundaries gold, wickets orange-red |
 | Type | Headline `hero`, captions `h1` at 52 px from 1024 |
-| Alignment | Captions on the left edge of the page's text |
-| Spacing and padding | From section 9 |
+| Alignment | Captions on the left edge of the page's text; the last one starts where the first stitch stands |
+| Spacing and padding | From section 9. The last caption, a gap (28 px, 40 from 1024) and the card stand together in the middle of the window. In a low window the stitches get shorter, never the gap |
 | Visual priority | The headline, then the ball |
 | Interaction | Scrolling moves it, in both directions. The ball can be turned by hand in step 1. **Follow live** is there from the start, so nobody has to scroll |
 | Appears and disappears | Step 1 is complete without the rest. The labels appear only when the line is still |
@@ -1825,15 +1828,15 @@ Address: `/me`
 
 | Aspect | Specification |
 |---|---|
-| Purpose | Own numbers, own choices, the way out |
-| Content hierarchy | Name, points in this match, last overs, settings, log out |
+| Purpose | Own numbers |
+| Content hierarchy | "Your predictions", points in the last match, last overs. A guest is asked to log in |
 | Component placement | Cards in one column |
 | Alignment | Text left, control right |
-| Navigation | Reached from the name, or "Settings" at the foot of a page |
-| Primary action | Change a setting |
-| Secondary actions | Predictions, Match control, log out |
+| Navigation | Account menu, "Your predictions" |
+| Primary action | Open an over again |
+| Secondary actions | None. Settings, Match control and log out are in the menu |
 | What is visible | All of it is one short page |
-| Interactions | Switches and segments act at once |
+| Interactions | A row opens its over |
 | Scrolling | Normal |
 | Sticky and fixed | None |
 | Responsive | At most 600 wide |
@@ -1850,7 +1853,7 @@ Address: `/admin`
 | Content hierarchy | Server line, matches, log |
 | Component placement | Cards; one row for each match with three buttons |
 | Alignment | Text left, buttons right |
-| Navigation | Wordmark, name. Reached from the top bar or `/me` |
+| Navigation | Wordmark, top bar. Reached from the top bar or the account menu |
 | Primary action | **Start** or **Pause** the match |
 | Secondary actions | Bowl a ball, bowl six |
 | What is visible | Everything |
@@ -2554,7 +2557,7 @@ The change of value is spoken by the slider itself, so the over below is not a l
 | `Tabs`, `InningsChoice` | `Destinations.tsx`, `Segments.tsx` | Keeps the keyboard behaviour |
 | `Skeleton`, `EmptyState`, `Banner`, `OfflineBanner`, `ErrorBoundary`, `ConnectionStatus`, `AiMark`, `Wordmark`, `Page` | Same names | |
 | `Stadium.tsx` | Deleted | |
-| `pages/*` | Same, plus `MePage.tsx` | Admin, log in and `/me` loaded when opened |
+| `pages/*` | Same, plus `MePage.tsx`, `SettingsPage.tsx` | Admin, log in, `/me` and `/settings` loaded when opened |
 
 ### 21.3 How to build the ball
 
@@ -2678,7 +2681,7 @@ Each line can be answered with yes or no.
 31. The budgets in 16.4 are met on the production build.
 
 **Honesty**
-32. No betting words, no real team names, no invented shots or chances of winning. The fictional league line is on the landing page and on Live.
+32. No betting words, no real team names, no invented shots or chances of winning. (The line about the fictional league was required here until 26 December.)
 33. AI text always carries its mark, on screen and spoken.
 
 ---
