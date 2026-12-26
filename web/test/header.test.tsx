@@ -63,7 +63,7 @@ describe('who sees what in the top bar', () => {
     await screen.findByRole('main');
     await new Promise((r) => setTimeout(r, 50));
     watch.disconnect();
-    expect([...seen].sort()).toEqual([...(path === '/match/demo' ? ['Copy score'] : []), 'Log in', 'Switch to dark mode']);
+    expect([...seen].sort()).toEqual(['Log in', 'Switch to dark mode']);
   });
 
   it.each(PAGES)('a fan on %s has one account button, and no button of its own for alerts', async (path) => {

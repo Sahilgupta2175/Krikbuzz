@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
-import { copyText } from '../../lib/situation';
+import { scoreLine } from '../../lib/situation';
 import type { Current } from './use-current';
 
 const DONE_MS = 2000;
 
-/** Copies the match as it stands now, whatever over the reader is looking at */
-export function CopyScore({ current, matchId }: { current: Current; matchId: string }) {
+/** On a phone the device's own share menu. With a mouse the clipboard: for one line of text a menu is a detour. */
+const shareMenu = () => 'share' in navigator && (window.matchMedia?.('(pointer: coarse)').matches ?? false);
+
+/** Shares the match as it stands now, whatever over the reader is looking at */
+export function ShareScore({ current, matchId }: { current: Current; matchId: string }) {
   const [copied, setCopied] = useState(false);
   const [byHand, setByHand] = useState<string | null>(null); // the browser refused: offer the text to select
   const field = useRef<HTMLInputElement>(null);
@@ -21,21 +24,31 @@ export function CopyScore({ current, matchId }: { current: Current; matchId: str
     if (byHand) field.current?.select();
   }, [byHand]);
 
-  const copy = async () => {
-    const text = copyText(current.situation, current.first, `${window.location.origin}/match/${matchId}`);
+  const share = async () => {
+    const text = scoreLine(current.situation, current.first);
+    const url = `${window.location.origin}/match/${matchId}`;
+    if (shareMenu()) {
+      try {
+        return await navigator.share({ text, url });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return; // the fan closed the menu again
+      }
+    }
+    const line = `${text} ${url}`;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(line);
       setByHand(null);
       setCopied(true);
     } catch {
-      setByHand(text);
+      setByHand(line);
     }
   };
 
   return (
     <>
-      <button type="button" className="tool" aria-label="Copy score" title="Copy score" onClick={() => void copy()}>
-        <Icon name={copied ? 'tick' : 'copy'} />
+      <button type="button" className="share" aria-label={copied ? 'Copied' : 'Share score'} onClick={() => void share()}>
+        <Icon name={copied ? 'tick' : 'share'} size={18} />
+        {copied ? 'Copied' : 'Share'}
       </button>
       <span role="status" className="sr-only">
         {copied ? 'Score copied' : ''}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, type CSSProperties } from 'react';
+import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { ConnectionStatus } from '../../components/ConnectionStatus';
 import { Icon } from '../../components/Icon';
 import { atThisStage, equation, outWords, paceLines, progress } from '../../lib/chase';
@@ -47,7 +47,7 @@ function Score({ runs, wickets }: { runs: number; wickets: number }) {
 }
 
 // The present, always: nothing the fan opens or reads changes anything in here
-export function ScorePanel({ match, current, onTeam }: { match: MatchDetail; current: Current; onTeam?: () => void }) {
+export function ScorePanel({ match, current, onTeam, share }: { match: MatchDetail; current: Current; onTeam?: () => void; share?: ReactNode }) {
   const conn = useLiveMatch((s) => s.conn);
   const balls = useLiveMatch((s) => s.balls);
   const panel = useRef<HTMLElement>(null);
@@ -70,8 +70,11 @@ export function ScorePanel({ match, current, onTeam }: { match: MatchDetail; cur
         {running ? <ConnectionStatus state={conn} paused={paused} /> : <p className="status">{match.status === 'completed' ? 'Finished' : 'Upcoming'}</p>}
       </div>
       {score && <Score runs={score.runs} wickets={score.wickets} />}
-      {score && <p className="soft num">{score.overs} overs</p>}
-      <p className="h2 num mt-2.5 one-line" style={{ '--n': words.length } as CSSProperties}>
+      <div className="mt-[calc(var(--score)*0.115)] flex items-center gap-3 empty:hidden">
+        {score && <p className="soft num">{score.overs} overs</p>}
+        {share}
+      </div>
+      <p className="h2 num mt-2 one-line" style={{ '--n': words.length } as CSSProperties}>
         {words}
       </p>
       {score && <ChaseBar current={current} />}

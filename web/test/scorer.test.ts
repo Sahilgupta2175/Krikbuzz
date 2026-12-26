@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatWhen } from '../src/lib/format';
 import { cardOf, oversOf, runsAfter, wholeInnings } from '../src/lib/innings';
 import { overParam, readChatOver, readOverParam, withOver } from '../src/lib/over-ref';
-import { asText, copyText, situation, type Situation } from '../src/lib/situation';
+import { asText, scoreLine, situation, type Situation } from '../src/lib/situation';
 import { headline, movement, overTally } from '../src/lib/story';
 import { inWords, ordinal, shortTeam } from '../src/lib/words';
 import { bowl } from './innings-data';
@@ -120,9 +120,9 @@ describe('the sentence that says where the match stands', () => {
     expect(say(s)).toBe(text);
   });
 
-  it('copies as one line anyone can read without opening the link', () => {
-    expect(copyText(at('4 1 1 1 1 1', 24), { batting_team: 'Delhi Dynamos', runs: 23, wickets: 6 }, 'https://k.test/match/demo')).toBe(
-      'Mumbai Monsoons 9/0 (1 over) vs Delhi Dynamos 23/6. Mumbai need 15 from 114 balls. https://k.test/match/demo',
+  it('is shared as one line anyone can read without opening the link', () => {
+    expect(scoreLine(at('4 1 1 1 1 1', 24), { batting_team: 'Delhi Dynamos', runs: 23, wickets: 6 })).toBe(
+      'Mumbai Monsoons 9/0 (1 over) vs Delhi Dynamos 23/6. Mumbai need 15 from 114 balls.',
     );
   });
 });

@@ -26,10 +26,10 @@ import { PredictPanel } from '../predict/PredictPanel';
 import { useScoredNotices } from '../predict/use-scored-notices';
 import { Scorecard } from '../scorecard/Scorecard';
 import { CompactBar } from './CompactBar';
-import { CopyScore } from './CopyScore';
 import { ThisOver } from './Crease';
 import { LiveSection } from './LiveSection';
 import { ScorePanel } from './ScorePanel';
+import { ShareScore } from './ShareScore';
 import { SinceYouLeft } from './SinceYouLeft';
 import { useCurrent, useOverChoice } from './use-current';
 import { useLiveFeed } from './use-live-feed';
@@ -158,7 +158,7 @@ export function LiveView({ match }: { match: MatchDetail }) {
 
   return (
     <div className="match">
-      <TopBar className={onLive ? '' : 'only-nav'} actions={<CopyScore current={current} matchId={match.id} />}>
+      <TopBar className={onLive ? '' : 'only-nav'}>
         <Destinations value={place} newInChat={place === 'chat' ? 0 : newInChat} onChange={go} />
       </TopBar>
       <CompactBar current={current} shown={!onLive || panelGone} onOpen={() => (onLive ? window.scrollTo(0, 0) : open('live'))} />
@@ -172,7 +172,7 @@ export function LiveView({ match }: { match: MatchDetail }) {
       <main id="main" tabIndex={-1} className={`page outline-none ${onLive ? '' : 'max-lg:pt-20'}`}>
         <h1 className="sr-only">{`${match.team_a} v ${match.team_b}`}</h1>
         <div ref={watchPanel} className={onLive ? '' : 'max-lg:hidden'}>
-          <ScorePanel match={match} current={current} onTeam={() => openSheet('matches')} />
+          <ScorePanel match={match} current={current} onTeam={() => openSheet('matches')} share={<ShareScore current={current} matchId={match.id} />} />
         </div>
         <div className="mt-3 empty:hidden lg:mb-4">
           {failure ? (

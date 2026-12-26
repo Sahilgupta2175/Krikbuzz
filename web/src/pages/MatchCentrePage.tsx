@@ -31,7 +31,7 @@ export function MatchCentrePage() {
         <TopBar />
         <main id="main" tabIndex={-1} aria-busy="true" aria-label="Loading the match" className="page outline-none">
           <section className="panel live">
-            <Skeleton lines={4} label="Loading the score" className="min-h-[254px]" />
+            <Skeleton lines={4} label="Loading the score" className="min-h-[258px]" />
           </section>
           <div className="card mt-3">
             <Skeleton lines={3} label="Loading this over" />
