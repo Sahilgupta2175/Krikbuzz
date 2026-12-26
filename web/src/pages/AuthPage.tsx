@@ -2,8 +2,11 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Banner } from '../components/Banner';
+import { Field } from '../components/Field';
+import { MyAuthButton } from '../components/MyAuthButton';
 import { Page } from '../components/Page';
 import { ApiError, apiPost } from '../lib/api';
+import { useServerStatus } from '../lib/queries';
 import { safeNext } from '../lib/redirect';
 import { useTitle } from '../lib/use-title';
 import { useAuth } from '../stores/auth';
@@ -15,51 +18,11 @@ const MESSAGE: Record<string, string> = {
   RATE_LIMITED: 'Too many attempts. Wait a minute and try again.',
 };
 
-function Field(props: {
-  id: string; label: string; type?: string; value: string; onChange: (v: string) => void; error?: string;
-  autoComplete: string; hint?: string; minLength?: number; maxLength?: number; trailing?: React.ReactNode;
-}) {
-  const describedBy = [props.error ? `${props.id}-error` : '', props.hint && !props.error ? `${props.id}-hint` : ''].filter(Boolean).join(' ') || undefined;
-  return (
-    <div>
-      <label htmlFor={props.id} className="mb-1 block font-semibold">
-        {props.label}
-      </label>
-      <div className="flex">
-        <input
-          id={props.id}
-          name={props.id}
-          type={props.type ?? 'text'}
-          required
-          autoComplete={props.autoComplete}
-          minLength={props.minLength}
-          maxLength={props.maxLength}
-          value={props.value}
-          onChange={(e) => props.onChange(e.target.value)}
-          aria-invalid={props.error ? true : undefined}
-          aria-describedby={describedBy}
-          className="input flex-1"
-        />
-        {props.trailing}
-      </div>
-      {props.hint && !props.error && (
-        <p id={`${props.id}-hint`} className="small soft mt-1">
-          {props.hint}
-        </p>
-      )}
-      {props.error && (
-        <p id={`${props.id}-error`} className="small mt-1 font-semibold text-err">
-          {props.error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   const { user, setSession } = useAuth();
+  const myauth = useServerStatus(60_000).data?.myauth;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -134,6 +97,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               </p>
             )}
           </form>
+          {myauth && (
+            <>
+              <p className="small soft my-4 flex items-center gap-3 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or</p>
+              <MyAuthButton next={next} />
+              <p className="small soft mt-2">MyAuth tells us your email address and your name. Your first name is shown on the leaderboard and in chat.</p>
+            </>
+          )}
           <p className="mt-3 flex flex-wrap items-center gap-x-1.5">
             {signup ? 'Already have an account?' : 'New here?'}
             <Link to={other} className="text">

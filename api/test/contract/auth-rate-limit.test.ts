@@ -29,6 +29,12 @@ describe('auth rate limits', () => {
     expect((await attempt(`rl+${randomUUID()}@test.krikbuzz.live`)).status).toBe(401);
   });
 
+  it('limits the last step of a sign-in with MyAuth to 30 per minute per IP, because it can try a password', async () => {
+    const attempt = () => request(app).post('/api/auth/myauth/session').send({ code: 'x', verifier: 'x' });
+    for (let i = 0; i < 30; i++) expect((await attempt()).status).toBe(400);
+    expect((await attempt()).status).toBe(429);
+  });
+
   it('limits signup to 30 per minute per IP', async () => {
     const signup = () =>
       request(app).post('/api/auth/signup').send({ email: `rl+${randomUUID()}@test.krikbuzz.live`, password: 'correct-horse-battery', name: 'RL' });

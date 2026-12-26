@@ -4,6 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 //   docker compose up -d && npx playwright test
 const WEB = 'http://localhost:4173';
 const API = 'http://localhost:8099';
+const MYAUTH = 'http://localhost:9912'; // a stand-in: the real one needs an account and a registered app
 
 export default defineConfig({
   testDir: 'e2e',
@@ -26,7 +27,17 @@ export default defineConfig({
         SEED_FAN_PASSWORD: 'browser-tests',
         BCRYPT_COST: '4',
         LOG_LEVEL: 'warn',
+        MYAUTH_ISSUER: MYAUTH,
+        MYAUTH_CLIENT_ID: 'app_browser_tests',
+        MYAUTH_CLIENT_SECRET: 'browser-tests',
+        MYAUTH_BASE_URL: API,
+        MYAUTH_SECRET: 'browser-tests-secret-of-32-characters',
       },
+    },
+    {
+      command: 'npx tsx test/helpers/fake-myauth.ts 9912 browser-tests',
+      cwd: '../api',
+      url: `${MYAUTH}/.well-known/openid-configuration`,
     },
     {
       command: 'npm run build && npx vite preview --port 4173 --strictPort',

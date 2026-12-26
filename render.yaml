@@ -45,6 +45,17 @@ services:
         sync: false
       - key: SEED_FAN_PASSWORD
         sync: false
+      # Optional: "Sign in with MyAuth" (api/.env.example). Off until the client ID is set, and then all of them are needed.
+      # Render asks for these only when the service is created: on one that exists, add them by hand under Environment.
+      - key: MYAUTH_CLIENT_ID
+        sync: false
+      - key: MYAUTH_CLIENT_SECRET
+        sync: false
+      # The address of this API, e.g. https://krikbuzz-zqhe.onrender.com
+      - key: MYAUTH_BASE_URL
+        sync: false
+      - key: MYAUTH_SECRET
+        generateValue: true
       # Optional: an OpenAI-compatible LLM (values and limits in api/.env.example). Without a key the AI features
       # answer from templates and chat uses the word list alone. Render asks for these only when the service is
       # created: on a service that already exists, add them by hand under Environment.

@@ -7,7 +7,9 @@ type Db = Pool | PoolClient;
 export type UserRow = {
   id: string;
   email: string;
-  password_hash: string;
+  /** null for someone who only signs in with MyAuth */
+  password_hash: string | null;
+  myauth_sub: string | null;
   name: string;
   role: Role;
   created_at: Date;
@@ -37,6 +39,19 @@ export async function insertFan(db: Db, u: { email: string; name: string; passwo
     throw err;
   }
 }
+
+/** A fan who came from MyAuth. null when the email address or the MyAuth ID already has an account */
+export async function insertMyAuthFan(db: Db, u: { email: string; name: string; sub: string }): Promise<UserRow | null> {
+  const { rows } = await db.query<UserRow>('insert into users (email, name, myauth_sub) values ($1, $2, $3) on conflict do nothing returning *', [u.email, u.name, u.sub]);
+  return rows[0] ?? null;
+}
+
+export async function findByMyAuth(db: Db, sub: string): Promise<UserRow | null> {
+  const { rows } = await db.query<UserRow>('select * from users where myauth_sub = $1', [sub]);
+  return rows[0] ?? null;
+}
+
+export const connectMyAuth = (db: Db, id: string, sub: string) => db.query('update users set myauth_sub = $2 where id = $1', [id, sub]);
 
 export async function findByEmail(db: Db, email: string): Promise<UserRow | null> {
   const { rows } = await db.query<UserRow>('select * from users where email = $1', [email]);

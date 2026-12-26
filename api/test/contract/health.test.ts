@@ -133,6 +133,12 @@ describe('env validation', () => {
     delete rest.DATABASE_URL;
     expect(() => loadEnv(rest)).toThrow(/DATABASE_URL/);
   });
+
+  it('MyAuth is off without a client ID, and needs all its settings with one', () => {
+    expect(loadEnv({ ...valid, MYAUTH_CLIENT_ID: '', MYAUTH_ISSUER: '' })).toMatchObject({ MYAUTH_CLIENT_ID: undefined, MYAUTH_ISSUER: 'https://myauth-sg.vercel.app' });
+    expect(() => loadEnv({ ...valid, MYAUTH_CLIENT_ID: 'app_1' })).toThrow(/MYAUTH_CLIENT_SECRET.*MYAUTH_BASE_URL.*MYAUTH_SECRET/);
+    expect(() => loadEnv({ ...valid, MYAUTH_CLIENT_ID: 'app_1', MYAUTH_CLIENT_SECRET: 's', MYAUTH_BASE_URL: 'http://localhost:8080', MYAUTH_SECRET: 'x'.repeat(32) })).not.toThrow();
+  });
 });
 
 describe('production refuses settings that are only examples', () => {

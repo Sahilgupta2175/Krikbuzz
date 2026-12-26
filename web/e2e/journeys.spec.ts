@@ -38,6 +38,15 @@ test('a fan makes an account and predicts the next over', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^Over \d+ you said 6–10/ })).toBeVisible(); // it is in the database, not only on the page
 });
 
+test('a fan signs in with MyAuth and comes back to where they were', async ({ page }) => {
+  await page.goto('/match/demo?tab=chat');
+  await page.getByRole('link', { name: 'Log in to chat' }).click();
+  await page.getByRole('button', { name: 'Sign in with MyAuth' }).click();
+  await expect(page).toHaveURL(/\/match\/demo\?tab=chat$/); // and no code is left in the address
+  await expect(page.getByRole('button', { name: /Account.*Riya/ })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /message/i })).toBeVisible();
+});
+
 test('a fan chats, and is told to wait when it is too much', async ({ page, browser }) => {
   await page.goto('/match/demo?tab=chat');
   await page.getByRole('link', { name: 'Log in to chat' }).click();

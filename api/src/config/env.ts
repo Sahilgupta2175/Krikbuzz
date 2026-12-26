@@ -26,6 +26,13 @@ const EnvSchema = z.object({
   // At least 32 random bytes: `openssl rand -base64 48`
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+  // Sign in with MyAuth. Off without a client ID. The first three come from its developer console, the base URL is the public
+  // address of this API, and the secret (32 random characters of its own) seals the sign-in while the person is away.
+  MYAUTH_ISSUER: z.preprocess((v) => v || undefined, z.url().default('https://myauth-sg.vercel.app')),
+  MYAUTH_CLIENT_ID: optional(z.string()),
+  MYAUTH_CLIENT_SECRET: optional(z.string()),
+  MYAUTH_BASE_URL: optional(z.url()),
+  MYAUTH_SECRET: optional(z.string().min(32, 'MYAUTH_SECRET must be at least 32 characters')),
   SEED_ADMIN_PASSWORD: z.string().min(8),
   SEED_FAN_PASSWORD: z.string().min(8),
 
@@ -52,6 +59,9 @@ const EnvSchema = z.object({
   path: ['SIM_BALL_MIN_MS'],
   message: 'SIM_BALL_MIN_MS must not exceed SIM_BALL_MAX_MS',
 }).superRefine((e, ctx) => {
+  for (const key of ['MYAUTH_CLIENT_SECRET', 'MYAUTH_BASE_URL', 'MYAUTH_SECRET'] as const) {
+    if (e.MYAUTH_CLIENT_ID && !e[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'is needed with MYAUTH_CLIENT_ID' });
+  }
   if (e.NODE_ENV !== 'production') return;
   // The values of .env.example are long enough to pass the checks above, and everybody can read them
   for (const key of ['JWT_SECRET', 'SEED_ADMIN_PASSWORD', 'SEED_FAN_PASSWORD'] as const) {

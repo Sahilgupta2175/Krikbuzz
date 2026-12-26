@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import { AppError } from '../../lib/errors.js';
 import { verifyToken } from './token.js';
 
-function bearerToken(header: string | undefined): string | null {
+export function bearerToken(header: string | undefined): string | null {
   return /^Bearer (.+)$/i.exec(header ?? '')?.[1] ?? null;
 }
 

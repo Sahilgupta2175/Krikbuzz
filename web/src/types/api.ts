@@ -73,6 +73,7 @@ export type ServerMessage =
 
 export type User = { id: string; email: string; name: string; role: 'fan' | 'admin'; created_at: string };
 export type AuthResponse = { token: string; user: User };
+export type MyAuthResponse = AuthResponse & { has_password: boolean };
 
 export type Bucket = '0-5' | '6-10' | '11+';
 
@@ -107,6 +108,8 @@ export type ServerStatus = {
   uptime_s: number;
   ws_clients: number;
   version: string;
+  /** "Sign in with MyAuth" is set up on this server */
+  myauth: boolean;
   simulator: Record<string, { running: boolean; finished: boolean; last_ball_age_ms: number | null }>;
 };
 export type SimResult = { match_id: string; status: 'running' | 'paused' | 'completed'; last_seq: number; balls_added: number };
