@@ -13,13 +13,11 @@
         s = {};
       }
     }
-    var dark = s.theme === 'dark' || (s.theme !== 'light' && night.matches);
+    var dark = s.theme === 'dark' || (s.theme !== 'light' && night.matches); // no choice yet: as the device prefers
     root.dataset.theme = dark ? 'dark' : 'light';
     root.dataset.motion = s.motion === 'less' || calm.matches ? 'less' : 'normal';
     document.querySelector('meta[name="theme-color"]').content = dark ? '#281d21' : '#f6eddf';
   };
   window.krikbuzzLook();
-  var again = function () { window.krikbuzzLook(); };
-  night.addEventListener('change', again);
-  calm.addEventListener('change', again);
+  calm.addEventListener('change', function () { window.krikbuzzLook(); });
 })();
