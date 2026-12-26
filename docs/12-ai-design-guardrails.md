@@ -48,9 +48,9 @@ flowchart LR
 
 ## 2. LLM gateway (`llm-client.ts`)
 
-**Providers [REC]:** Groq (primary, very low latency) → Gemini (fallback) → `null` (caller uses deterministic fallback). Both are called through an **OpenAI-compatible `/chat/completions`** request with `fetch`. Base URL, key and model come from env, so a deprecated model is a config change, not a code change.
+**Providers [REC]:** Groq (primary, very low latency) → Gemini (fallback) → `null` (caller uses deterministic fallback). Both are called through an **OpenAI-compatible `/chat/completions`** request with `fetch`. Base URL, key and model come from env, so a deprecated model is a config change, not a code change. OpenAI works too: `https://api.openai.com/v1` with `gpt-6-luna`.
 
-**Request defaults:** `temperature 0.4` (commentary), `0` (moderation, Ask, summary). `max_tokens` 60/120/20/220. JSON mode where supported for moderation/summary, and output is still validated with zod.
+**Request defaults:** `temperature 0.4` (commentary), `0` (moderation, Ask, summary). `max_tokens` 60/120/30/220. `gpt-6-luna` gets `max_completion_tokens` and `reasoning_effort: "none"` instead: while it thinks it refuses a temperature, and its thinking would use up these short limits. Another thinking model needs the same treatment in `llm-client.ts`. JSON mode where supported for moderation/summary, and output is still validated with zod.
 
 ### 2.1 Budget and priority (why: free-tier RPM/RPD) [REC]
 The demo produces ~24 balls/min. Free tiers allow roughly 15–30 RPM per model (provider-specific, read live limits from the console and response headers). So:

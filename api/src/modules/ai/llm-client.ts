@@ -35,6 +35,12 @@ export const llmBudget = new LlmBudget({
 const FAILURES_TO_OPEN = 3;
 const OPEN_FOR_MS = 60_000;
 
+// gpt-6-luna thinks unless told not to. While it does, it refuses a temperature, and its thinking counts towards
+// the limit, which would leave nothing of our short answers. Other providers do not all know these two fields.
+// shortcut: one model by name, make it a setting when a second model needs it
+const limitFields = (model: string, maxTokens: number) =>
+  model === 'gpt-6-luna' ? { max_completion_tokens: maxTokens, reasoning_effort: 'none' } : { max_tokens: maxTokens };
+
 export function createLlmClient(
   providers: Provider[],
   deps: { fetchFn?: typeof fetch; now?: () => number } = {},
@@ -59,7 +65,7 @@ export function createLlmClient(
         body: JSON.stringify({
           model: p.model,
           messages: [{ role: 'system', content: o.system }, { role: 'user', content: o.user }],
-          max_tokens: o.maxTokens,
+          ...limitFields(p.model, o.maxTokens),
           temperature: o.temperature ?? 0,
           ...(o.json ? { response_format: { type: 'json_object' } } : {}),
         }),

@@ -24,6 +24,18 @@ describe('createLlmClient', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal); // a hard timeout is always set
   });
 
+  it('switches the thinking of gpt-6-luna off, which refuses max_tokens and, while it thinks, a temperature', async () => {
+    const fetchFn = vi.fn(async () => ok('fine'));
+    const c = createLlmClient([{ ...primary, model: 'gpt-6-luna' }], { fetchFn: fetchFn as unknown as typeof fetch });
+    await c.complete({ ...opts, temperature: 0.4 });
+
+    const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: 'gpt-6-luna', messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hello' }],
+      max_completion_tokens: 20, reasoning_effort: 'none', temperature: 0.4, response_format: { type: 'json_object' },
+    });
+  });
+
   it('is not configured and never calls out when there are no providers', async () => {
     const fetchFn = vi.fn();
     const c = createLlmClient([], { fetchFn: fetchFn as unknown as typeof fetch });
