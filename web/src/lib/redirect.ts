@@ -6,4 +6,3 @@ export function safeNext(next: string | null): string {
 }
 
 export const loginUrl = (back: string) => `/login?next=${encodeURIComponent(back)}`;
-export const signupUrl = (back: string) => `/signup?next=${encodeURIComponent(back)}`;

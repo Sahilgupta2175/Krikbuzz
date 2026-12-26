@@ -1,29 +1,33 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useEffect, useReducer } from 'react';
+import { useParams } from 'react-router';
+import { create } from 'zustand';
 import { Icon } from '../../components/Icon';
 import { apiGet, apiPost } from '../../lib/api';
 import { formatClock } from '../../lib/format';
-import { loginUrl } from '../../lib/redirect';
+import { useMatches } from '../../lib/queries';
 import { useAuth } from '../../stores/auth';
-import type { MatchSummary } from '../../types/api';
 
 // Which match this browser gets alerts for, and until when. The server holds one match per browser and forgets it by itself.
 const KEY = 'krikbuzz:v1:alerts';
 type Alerts = { match_id: string; until: string };
 
-function savedUntil(matchId: string): number | null {
+function running(): { matchId: string; end: number } | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Alerts | null;
-    return saved?.match_id === matchId && Notification.permission === 'granted' ? Date.parse(saved.until) : null;
+    const end = Date.parse(saved?.until ?? '');
+    return saved && end > Date.now() && Notification.permission === 'granted' ? { matchId: saved.match_id, end } : null;
   } catch {
     return null;
   }
 }
 
+/** Outside the menu, because switching on can take longer than the menu stays open. Whether they are on is in storage. */
+const useAlerts = create<{ busy: string | null; problem: string | null }>(() => ({ busy: null, problem: null }));
+
 // An iPhone has these only once the site is on the Home Screen
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
-async function subscribe(matchId: string): Promise<number> {
+async function subscribe(matchId: string): Promise<void> {
   if (!(await navigator.serviceWorker.getRegistration())) throw new Error('no service worker'); // `ready` would wait for ever
   const { pushManager } = await navigator.serviceWorker.ready;
   const { key } = await apiGet<{ key: string }>('/api/push/key');
@@ -31,7 +35,6 @@ async function subscribe(matchId: string): Promise<number> {
   const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const alerts = await apiPost<Alerts>('/api/push/subscribe', { match_id: matchId, subscription });
   localStorage.setItem(KEY, JSON.stringify(alerts));
-  return Date.parse(alerts.until);
 }
 
 // After this the push service refuses the server's next alert, and the server forgets this browser
@@ -41,109 +44,87 @@ async function unsubscribe(): Promise<void> {
   localStorage.removeItem(KEY);
 }
 
-const HINT_MS = 6000;
+// The switch is only there for someone logged in, so alerts must not outlive the login
+useAuth.subscribe((now, before) => {
+  if (before.user && !now.user && running()) void unsubscribe().catch(() => undefined);
+});
 
-/** Switches notifications for wickets on and off (B1), from the top bar. They arrive with the page closed too. */
-export function WicketAlerts({ match }: { match: Pick<MatchSummary, 'id' | 'status'> }) {
-  const user = useAuth((s) => s.user);
-  const { pathname, search } = useLocation();
-  const [until, setUntil] = useState(() => savedUntil(match.id));
-  const [busy, setBusy] = useState(false);
-  const [hint, setHint] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (until === null) return;
-    const timer = setTimeout(() => setUntil(null), Math.max(0, until - Date.now()));
-    return () => clearTimeout(timer);
-  }, [until]);
-  useEffect(() => {
-    if (!hint) return;
-    const timer = setTimeout(() => setHint(null), HINT_MS);
-    return () => clearTimeout(timer);
-  }, [hint]);
-
-  if (match.status !== 'live') return null;
-  const words = (
-    <>
-      <Icon name="bell" />
-      <span className="word">Wicket alerts</span>
-    </>
-  );
-
-  // Without push there is nothing to switch. An iPhone can have it: the button says how.
-  if (!supported()) {
-    if (!/iPhone|iPad/.test(navigator.userAgent)) return null;
-    return (
-      <>
-        <button type="button" className="tool alerts" aria-label="Wicket alerts" onClick={() => setHint('For wicket alerts on iPhone, add Krikbuzz to your Home Screen first.')}>
-          {words}
-        </button>
-        <div role="status">{hint && <p className="hint">{hint}</p>}</div>
-      </>
-    );
-  }
-  if (!user && until === null) {
-    return (
-      <Link to={loginUrl(pathname + search)} className="tool alerts" aria-label="Wicket alerts, log in first" title="Log in for wicket alerts">
-        {words}
-      </Link>
-    );
-  }
-
-  const attempt = async (work: () => Promise<void>, failed: string) => {
-    setProblem(null);
-    setHint(null);
-    setBusy(true);
-    try {
-      await work();
-    } catch {
-      setProblem(failed);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const switchOn = () =>
-    attempt(async () => {
+async function attempt(busy: string, work: () => Promise<string | void>, failed: string) {
+  useAlerts.setState({ busy, problem: null });
+  const problem = await work().catch(() => failed);
+  useAlerts.setState({ busy: null, problem: problem ?? null });
+}
+const switchOn = (matchId: string) =>
+  attempt(
+    'Switching on. The first time this can take half a minute.',
+    async () => {
       // Before anything else: browsers only ask right after a press
       const permission = await Notification.requestPermission();
-      if (permission === 'denied') setProblem('Notifications are blocked. Allow them for this site in your browser, then try again.');
-      if (permission !== 'granted') return;
-      const end = await subscribe(match.id);
-      setUntil(end);
-      setHint(`Wicket alerts are on until ${formatClock(end)}, also with this page closed.`);
-    }, 'The alerts could not be switched on. Try again in a moment.');
-  const switchOff = () =>
-    attempt(async () => {
-      await unsubscribe();
-      setUntil(null);
-      setHint('Wicket alerts are off.');
-    }, 'The alerts could not be switched off. Try again, or block notifications for this site in your browser.');
+      if (permission === 'denied') return 'Notifications are blocked. Allow them for this site in your browser, then try again.';
+      if (permission === 'granted') await subscribe(matchId);
+    },
+    'The alerts could not be switched on. Try again in a moment.',
+  );
+const switchOff = () => attempt('Switching off.', unsubscribe, 'The alerts could not be switched off. Try again, or block notifications for this site in your browser.');
 
-  const said = busy ? (until === null ? 'Switching on. The first time this can take half a minute.' : 'Switching off.') : hint;
+function Switch() {
+  const { id } = useParams(); // the match on this page, if there is one
+  const { data, isPending } = useMatches();
+  const { busy, problem } = useAlerts();
+  const [, lookAgain] = useReducer((n: number) => n + 1, 0);
+  const now = running();
+  const live = data?.filter((m) => m.status === 'live') ?? [];
+  const matchId = (live.find((m) => m.id === id) ?? live.find((m) => m.id === now?.matchId) ?? live[0])?.id ?? now?.matchId;
+  const end = now !== null && now.matchId === matchId ? now.end : null;
+
+  useEffect(() => {
+    if (end === null) return;
+    const timer = setTimeout(lookAgain, Math.max(0, end - Date.now()) + 20);
+    return () => clearTimeout(timer);
+  }, [end]);
+
+  const press = () => {
+    if (busy || matchId === undefined) return;
+    void (end === null ? switchOn(matchId) : switchOff());
+  };
   return (
     <>
       <button
         type="button"
         role="switch"
-        aria-checked={until !== null}
+        aria-checked={end !== null}
         aria-label="Wicket alerts"
-        title={until === null ? 'Tell me about wickets for one hour, with this page closed too' : `On until ${formatClock(until)}`}
-        disabled={busy}
-        className="tool alerts"
-        onClick={() => void (until === null ? switchOn() : switchOff())}
+        aria-describedby="alerts-state"
+        aria-disabled={busy !== null || matchId === undefined || undefined}
+        title="A notification for each wicket, for one hour, also with this page closed"
+        onClick={press}
       >
-        {words}
+        <Icon name="bell" />
+        <span className="min-w-0 flex-1">
+          Wicket alerts
+          <small id="alerts-state">{busy ?? (end !== null ? `On until ${formatClock(end)}` : matchId !== undefined ? 'Off' : isPending ? 'Checking' : 'No match is live now')}</small>
+        </span>
+        <span aria-hidden="true" className="switch">
+          <i />
+        </span>
       </button>
-      <div role="status">{said && <p className="hint">{said}</p>}</div>
+      <p role="status" className="sr-only">
+        {busy}
+      </p>
       {problem && (
-        <p role="alert" className="hint bad">
+        <p role="alert" className="small px-3 pb-2 text-err">
           {problem}
-          <button type="button" aria-label="Close" onClick={() => setProblem(null)}>
-            <Icon name="close" size={18} />
-          </button>
         </p>
       )}
     </>
+  );
+}
+
+/** Switches notifications for wickets on and off (B1), in the account menu. They arrive with the page closed too. */
+export function WicketAlerts() {
+  if (supported()) return <Switch />;
+  if (!/iPhone|iPad/.test(navigator.userAgent)) return null;
+  return (
+    <p className="small soft px-3 py-2">For wicket alerts on iPhone, add Krikbuzz to your Home Screen first.</p>
   );
 }
