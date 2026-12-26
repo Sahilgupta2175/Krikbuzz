@@ -78,7 +78,7 @@ export function StatusPage() {
       )}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <RetryButton onClick={() => void check.refetch()} label="Check again" />
-        <p className="small soft">Checked every 15 seconds.{parts && ` Version ${check.data?.status.version}.`}</p>
+        <p className="small soft">Checked every 15 seconds.</p>
       </div>
     </Page>
   );
