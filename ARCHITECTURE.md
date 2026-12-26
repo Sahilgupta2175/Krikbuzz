@@ -161,7 +161,8 @@ erDiagram
   users {
     uuid id PK
     text email UK
-    text password_hash
+    text password_hash "null with MyAuth only"
+    text myauth_sub UK
     text role "fan or admin"
   }
   matches {
@@ -217,7 +218,9 @@ JSON over HTTPS. Protected calls need `Authorization: Bearer <token>`. All paths
 | `GET /health` | all | `{ "status": "ok" }` |
 | `POST /auth/signup` `{ email, password, name }` | all | 201 `{ token, user }`. Always a fan |
 | `POST /auth/login` `{ email, password }` | all | `{ token, user }` |
-| `GET /auth/me` · `DELETE /auth/me` `{ password }` | logged in | The account · deletes it with its predictions and messages |
+| `GET /auth/me` · `DELETE /auth/me` `{ password? }` | logged in | The account · deletes it with its predictions and messages. Without a password on the account: within 10 minutes of signing in |
+| `GET /auth/myauth/start?challenge=` · `GET /auth/myauth/callback` | the browser | To MyAuth and back to the page's `/auth/myauth` |
+| `POST /auth/myauth/session` `{ code, verifier, password? }` | all | `{ token, user, has_password }`. 409 `PASSWORD_REQUIRED` if the email has a password account |
 | `GET /matches` · `GET /matches/:id` | all | `{ matches }` · one match with its innings |
 | `GET /matches/:id/balls?since=<seq>` | all | `{ balls }`: every stored ball after `seq`, in order |
 | `POST /matches/:id/predictions` `{ innings, over, bucket }` | logged in | 201 `{ prediction }`. `over` counts from 0, `bucket` is `0-5`, `6-10` or `11+` |
@@ -237,6 +240,7 @@ JSON over HTTPS. Protected calls need `Authorization: Bearer <token>`. All paths
 ## 8. Security
 
 - Passwords: bcrypt, cost 12. Login gives the same error and takes similar time for an unknown email.
+- Sign in with MyAuth (below) is off until its settings are there. Its accounts have no password, so no password opens them.
 - Sessions: JWT, HS256 pinned, 24 h. Signup can only create fans. Admin routes check the role on the server.
 - Input: every body is validated with zod and capped at 10 KB. SQL is parameterised.
 - Rate limits on signup, login, predictions, chat, Ask and simulate, and one of 3,000 requests a minute per address over everything.
@@ -244,6 +248,16 @@ JSON over HTTPS. Protected calls need `Authorization: Bearer <token>`. All paths
 - WebSocket is read-only, with per-IP and total connection caps, a heartbeat, and slow clients dropped.
 - Helmet and a CORS allow-list on the API; a Content Security Policy on the site.
 - CI scans the full git history for secrets and the web build for key-shaped strings.
+
+### Sign in with MyAuth
+[MyAuth](https://myauth-sg.vercel.app/docs/sdk-reference) is an OpenID Connect provider, and `myauth-node` is its SDK. The page (Vercel) and the API (Render) are different sites and the session is a bearer token, so the SDK's cookie session is not used:
+
+1. The page makes a random `verifier`, keeps it in the tab, and opens `/start` with only its hash.
+2. The API sends the browser to MyAuth with PKCE, state and nonce, and keeps them in an encrypted cookie that only the callback gets, for 10 minutes.
+3. The callback checks everything and sends the browser back to the page with an encrypted code behind the `#`.
+4. The page trades code and `verifier` for the usual `{ token, user }`. A code that leaks, or that somebody plants, is worth nothing without the `verifier`. The token is never in an address.
+
+People are found by their MyAuth ID, never by email. If the email already has a password account, its password is asked for once: signing up here never proved that the address was theirs, so connecting the two without asking would let whoever signed up first into somebody else's account. The demo accounts are never connected.
 
 ## 9. When things fail
 
@@ -257,6 +271,7 @@ JSON over HTTPS. Protected calls need `Authorization: Bearer <token>`. All paths
 | Database does not answer | A request gives up after 5 s (10 s if it waits for a free connection) with `503 UNAVAILABLE`. Balls go on when the database does |
 | LLM slow, down or out of quota | Template or computed answer; the feed is unaffected |
 | Fan goes offline | Saved scorecard with its time |
+| MyAuth is down or asleep | The page says that the sign-in did not work. Email and password go on, and so does everybody who is signed in |
 
 ## 10. Trade-offs and limits
 
@@ -294,7 +309,7 @@ The next steps: several hub instances behind a load balancer, with Redis pub/sub
 
 ## 12. Checks
 
-- Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. Three journeys run in Chrome through the page, the API and a database: following the match, predicting after signing up, and chatting up to the limit. CI runs them with lint, type check, tests and build on every push to `main`. A daily job checks the live service.
+- Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. Four journeys run in Chrome through the page, the API and a database: following the match, predicting after signing up, signing in with a stand-in for MyAuth, and chatting up to the limit. CI runs them with lint, type check, tests and build on every push to `main`. A daily job checks the live service.
 - 50-client load test (`npm run load-test`) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
 - The same test with a slow database (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
 - The same test against the live API on 26 December, two minutes with 50 reconnects: p95 327 ms, slowest 799 ms, longest gap between balls 2.8 s, no missed or repeated balls. Within the 1 s limit of the brief, above our own target of 250 ms for p95. The clocks were aligned to within about 200 ms. On 22 December, on an earlier address: p95 325 ms, slowest 475 ms.
@@ -309,4 +324,5 @@ The next steps: several hub instances behind a load balancer, with Redis pub/sub
 3. **Page:** in Vercel, import the repository with `web` as its root. Set `VITE_API_URL` (`https://<api>`) and `VITE_WS_URL` (`wss://<api>/ws`). The API's address must also be in `connect-src` in [`web/vercel.json`](web/vercel.json), otherwise the build stops and says so.
 4. **Verify the database's identity:** put Supabase's certificate (Project Settings, Database, SSL Configuration) into `DATABASE_CA`, and set `DATABASE_SSL` to `verify`.
 5. **Check `TRUST_PROXY`:** send a wrong login and look for `login failed` in the log. The `ip` must be your own. If it belongs to a proxy, the number is too low and all visitors share one rate limit. Do not set it higher than needed, because then a visitor can invent an address.
-6. Let a monitor ask `GET /api/ready`. It answers 503 when the database is silent or the match has stopped.
+6. **Sign in with MyAuth (optional):** register a confidential app with the scopes `profile` and `email` and the redirect URI `https://<api>/api/auth/myauth/callback`. Set `MYAUTH_CLIENT_ID`, `MYAUTH_CLIENT_SECRET`, `MYAUTH_BASE_URL` (`https://<api>`) and `MYAUTH_SECRET` in Render. The button appears by itself.
+7. Let a monitor ask `GET /api/ready`. It answers 503 when the database is silent or the match has stopped.

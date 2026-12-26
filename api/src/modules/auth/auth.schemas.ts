@@ -35,7 +35,8 @@ export const LoginBody = z.object({
   password: z.string().min(1, 'Enter your password').refine(withinBcryptLimit, 'Use at most 72 bytes'),
 });
 
-export const DeleteBody = LoginBody.pick({ password: true });
+// Someone who signs in with MyAuth has no password to give
+export const DeleteBody = LoginBody.pick({ password: true }).partial();
 
 export type SignupInput = z.output<typeof SignupBody>;
 export type LoginInput = z.output<typeof LoginBody>;

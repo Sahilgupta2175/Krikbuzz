@@ -3,8 +3,10 @@ import { Router, type Request } from 'express';
 import { AppError } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validate.js';
 import { DeleteBody, LoginBody, SignupBody } from './auth.schemas.js';
-import { requireUser } from './auth.middleware.js';
+import { bearerToken, requireUser } from './auth.middleware.js';
 import { currentUser, deleteAccount, login, signup } from './auth.service.js';
+import { myauth, myAuthRoutes } from './myauth.routes.js';
+import { tokenAge } from './token.js';
 
 const clientIp = (req: Request) => ipKeyGenerator(req.ip ?? 'unknown');
 
@@ -47,10 +49,16 @@ authRouter.post('/login', loginPerIp, loginPerIpAndEmail, async (req, res) => {
   }
 });
 
+if (myauth) {
+  authRouter.use('/myauth/session', limiter(30, clientIp)); // it can try a password too
+  authRouter.use('/myauth', myAuthRoutes(myauth));
+}
+
 // DELETE /api/auth/me { password } -> 200 { deleted: true }. It tries a password, so it shares the limit of the login.
+// Without a password on the account: only soon after signing in.
 authRouter.delete('/me', loginPerIp, requireUser, async (req, res) => {
   const { password } = parseInput(DeleteBody, req.body);
-  await deleteAccount((req.user as NonNullable<typeof req.user>).id, password);
+  await deleteAccount((req.user as NonNullable<typeof req.user>).id, password, tokenAge(bearerToken(req.headers.authorization) as string));
   res.json({ deleted: true });
 });
 

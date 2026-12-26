@@ -10,7 +10,7 @@ describe('GET /api/status', () => {
   it('reports health, time, database, websocket clients and the simulator', async () => {
     const res = await request(createApp()).get('/api/status');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'ok', db: true, ws_clients: expect.any(Number), simulator: expect.any(Object) });
+    expect(res.body).toMatchObject({ status: 'ok', db: true, ws_clients: expect.any(Number), simulator: expect.any(Object), myauth: true });
     expect(new Date(res.body.server_time).toISOString()).toBe(res.body.server_time);
     expect(new Date(res.body.db_time).toISOString()).toBe(res.body.db_time);
     expect(res.body.uptime_s).toBeGreaterThanOrEqual(0);

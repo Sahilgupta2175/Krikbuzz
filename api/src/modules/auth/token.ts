@@ -18,6 +18,9 @@ export function signToken(user: AuthUser): string {
   });
 }
 
+/** How many seconds ago this token was issued. Only for a token that verifyToken has accepted. */
+export const tokenAge = (token: string) => Date.now() / 1000 - ((jwt.decode(token) as jwt.JwtPayload).iat ?? 0);
+
 // The algorithm is pinned: a token claiming "none" or any other algorithm is rejected.
 // Returns null for anything that is not a valid, unexpired token of ours.
 export function verifyToken(token: string): AuthUser | null {

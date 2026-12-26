@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../../db/pool.js';
+import { myauth } from '../auth/myauth.routes.js';
 import { wsClientCount } from '../realtime/ws-server.js';
 import { simulator } from '../simulator/manager.js';
 
@@ -35,6 +36,7 @@ statusRouter.get('/status', async (_req, res) => {
     db,
     ws_clients: wsClientCount(),
     simulator: simulator.status(),
+    myauth: myauth !== null, // is "Sign in with MyAuth" set up here? The page shows its button only then
     version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'dev',
   });
 });

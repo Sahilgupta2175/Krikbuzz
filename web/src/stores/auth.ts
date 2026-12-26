@@ -5,7 +5,9 @@ import type { User } from '../types/api';
 type AuthState = {
   token: string | null;
   user: User | null;
-  setSession: (token: string, user: User) => void;
+  /** false for someone who only signs in with MyAuth */
+  hasPassword: boolean;
+  setSession: (token: string, user: User, hasPassword?: boolean) => void;
   logout: () => void;
 };
 
@@ -17,7 +19,8 @@ export const useAuth = create<AuthState>()(
     (set) => ({
       token: null,
       user: null,
-      setSession: (token, user) => set({ token, user }),
+      hasPassword: true,
+      setSession: (token, user, hasPassword = true) => set({ token, user, hasPassword }),
       logout: () => set({ token: null, user: null }),
     }),
     { name: 'krikbuzz.auth' },

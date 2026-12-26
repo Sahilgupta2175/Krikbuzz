@@ -16,6 +16,12 @@ export default defineConfig({
       COMMENTARY: 'off', // commentary has its own tests; elsewhere it would add messages to every ball stream
       SEED_ADMIN_PASSWORD: 'test-admin-password',
       SEED_FAN_PASSWORD: 'test-fan-password',
+      // test/helpers/fake-myauth.ts listens here while a test needs it
+      MYAUTH_ISSUER: 'http://localhost:9911',
+      MYAUTH_CLIENT_ID: 'app_test',
+      MYAUTH_CLIENT_SECRET: 'test-client-secret',
+      MYAUTH_BASE_URL: 'http://localhost:8080',
+      MYAUTH_SECRET: 'test-myauth-secret-of-32-characters!',
     },
     // test files share one database
     fileParallelism: false,

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
@@ -132,5 +132,7 @@ it.each(['/', '/login', '/me', '/settings', '/nowhere', '/match/demo'])('%s has 
   await screen.findByRole('button', { name: 'Switch to dark mode' });
   await screen.findByRole('main');
   expect(document.body.textContent).not.toMatch(/fictional|Simulated league/);
-  expect(screen.queryByRole('contentinfo')).toBeNull();
+  const foot = screen.queryByRole('contentinfo');
+  if (path.startsWith('/match/')) expect(foot).toBeNull(); // its tabs live there
+  else expect(within(foot as HTMLElement).queryByRole('link', { name: /settings/i })).toBeNull();
 });

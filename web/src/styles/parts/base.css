@@ -83,6 +83,15 @@
     color: var(--on-accent);
     box-shadow: none;
   }
+  /* MyAuth's own colours, the same in light and dark */
+  .btn.myauth {
+    background: #52274e;
+    color: #ffffff;
+    box-shadow: none;
+  }
+  .btn.myauth svg {
+    color: #ebcbf1;
+  }
   .btn.round {
     width: 44px;
     min-width: 44px;
@@ -116,12 +125,19 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 4px;
   }
+  /* inside a sentence: the 44px of a link on its own would push the lines apart */
+  dd .text {
+    display: inline;
+  }
   @media (hover: hover) {
     .btn:hover {
       background: var(--tint);
     }
     .btn.solid:hover {
       background: var(--accent-hover);
+    }
+    .btn.myauth:hover {
+      background: #3e1d3b;
     }
     .text:hover {
       text-decoration-thickness: 2px;
