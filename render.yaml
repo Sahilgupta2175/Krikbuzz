@@ -27,7 +27,7 @@ services:
       - key: CORS_ORIGINS
         sync: false
       # How many proxies stand between a visitor and the API. Too low, and all visitors share one rate limit; too high, and a
-      # visitor can invent an address. How to check it: README, "Deploy".
+      # visitor can invent an address. How to check it: ARCHITECTURE.md, "Deploy".
       - key: TRUST_PROXY
         value: "3"
       # Supabase "Session pooler" connection string (keep it secret, never commit it)

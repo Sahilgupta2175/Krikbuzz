@@ -23,7 +23,7 @@ const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(B
 let warned = false;
 function behindUnknownProxy(req: Request): boolean {
   const unknown = env.TRUST_PROXY === 0 && req.headers['x-forwarded-for'] !== undefined;
-  if (unknown && !warned) logger.warn('TRUST_PROXY is 0 behind a proxy: all visitors share the limits per address (README, Deploy)');
+  if (unknown && !warned) logger.warn('TRUST_PROXY is 0 behind a proxy: all visitors share the limits per address (ARCHITECTURE.md, Deploy)');
   warned ||= unknown;
   return unknown;
 }

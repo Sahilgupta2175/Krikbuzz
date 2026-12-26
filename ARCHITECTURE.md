@@ -2,7 +2,7 @@
 
 A live cricket match centre: a ball every 2 to 2.8 seconds, pushed to every fan over WebSocket, with over predictions, chat, AI commentary and "Ask the match", and a scorecard that still opens offline.
 
-Contents: [the system](#1-the-system) · [where to look](#2-where-to-look) · [the ball pipeline](#3-the-ball-pipeline) · [reconnect](#4-reconnect-without-gaps) · [features](#5-features) · [data model](#6-data-model) · [API](#7-api) · [security](#8-security) · [failures](#9-when-things-fail) · [trade-offs and limits](#10-trade-offs-and-limits) · [100,000 fans](#11-what-breaks-first-at-100000-fans) · [checks](#12-checks)
+Contents: [the system](#1-the-system) · [where to look](#2-where-to-look) · [the ball pipeline](#3-the-ball-pipeline) · [reconnect](#4-reconnect-without-gaps) · [features](#5-features) · [data model](#6-data-model) · [API](#7-api) · [security](#8-security) · [failures](#9-when-things-fail) · [trade-offs and limits](#10-trade-offs-and-limits) · [100,000 fans](#11-what-breaks-first-at-100000-fans) · [checks](#12-checks) · [deploy](#13-deploy)
 
 ## 1. The system
 
@@ -38,6 +38,27 @@ flowchart LR
 - **LLM:** optional. With no keys, every AI feature answers from code and templates.
 
 ## 2. Where to look
+
+```
+api/                   the server
+  src/server.ts          starts everything
+  src/app.ts             the REST API, put together
+  src/modules/           one folder for each subject: auth, matches, predictions, chat, ai, realtime, simulator ...
+  src/config, db, lib    settings, database, small helpers
+  migrations/            the database, step by step
+  scripts/               live check and load test
+  test/                  unit, contract (the API as promised), integration (with a real database)
+web/                   the page
+  src/pages/             one file for each address
+  src/features/          the parts of a match: live, predict, chat, ask, scorecard ...
+  src/components/        small shared pieces
+  src/lib/, src/stores/  logic without a page (live connection, scoring), and what is remembered
+  sw/                    the service worker (offline, notifications)
+  test/, e2e/            component tests, and journeys in a real browser
+.github/workflows/     checks for every push, and a daily check of the live service
+docker-compose.yml     the local database (docker/ adds a second one for the tests)
+render.yaml            how the API is hosted
+```
 
 | Concern | File |
 |---|---|
@@ -247,7 +268,7 @@ JSON over HTTPS. Protected calls need `Authorization: Bearer <token>`. All paths
 | Plain SQL, no ORM | The locking and window queries are the interesting part | More hand-written mapping |
 | Simulated match | No licensed live feed | Not real cricket data |
 | Token in `localStorage` | The API returns a bearer token in JSON | Readable by script if the site had an XSS hole; the CSP limits that |
-| `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate as `DATABASE_CA` and set `verify` ([README, Deploy](README.md#deploy)) |
+| `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate as `DATABASE_CA` and set `verify` ([Deploy](#13-deploy), step 4) |
 | Replay only covers stored balls | Bounded storage | A very old `since` replays from the oldest ball kept |
 
 ### Two processes, one database
@@ -280,3 +301,12 @@ The next steps: several hub instances behind a load balancer, with Redis pub/sub
 - Accessibility: axe on every screen of the production build in Chrome, contrast included, at phone and desktop width: no violations. Layout checked from 320 to 1440 px.
 - Commentary by a real model runs on the live service (checked on 26 December: 15 of 31 lines while one viewer watched, the rest templates because of the limit of 10 a minute).
 - Not verified: Ask, chat moderation and the innings summary with a real model, and the app with a real screen reader.
+
+## 13. Deploy
+
+1. **Database:** create a Supabase project and copy the *Session pooler* address.
+2. **API:** in Render, create a Blueprint from this repository. It reads [`render.yaml`](render.yaml) and asks for `DATABASE_URL`, `CORS_ORIGINS` (the address of the page), the two demo passwords and the AI keys. Use a plan that never sleeps.
+3. **Page:** in Vercel, import the repository with `web` as its root. Set `VITE_API_URL` (`https://<api>`) and `VITE_WS_URL` (`wss://<api>/ws`). The API's address must also be in `connect-src` in [`web/vercel.json`](web/vercel.json), otherwise the build stops and says so.
+4. **Verify the database's identity:** put Supabase's certificate (Project Settings, Database, SSL Configuration) into `DATABASE_CA`, and set `DATABASE_SSL` to `verify`.
+5. **Check `TRUST_PROXY`:** send a wrong login and look for `login failed` in the log. The `ip` must be your own. If it belongs to a proxy, the number is too low and all visitors share one rate limit. Do not set it higher than needed, because then a visitor can invent an address.
+6. Let a monitor ask `GET /api/ready`. It answers 503 when the database is silent or the match has stopped.
