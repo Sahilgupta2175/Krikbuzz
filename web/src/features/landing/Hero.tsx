@@ -75,14 +75,14 @@ export function Hero({ balls, actions, card }: { balls: Ball[]; actions: ReactNo
         <div data-part="stitches" className="cap told">
           <h2 className="h1">Every stitch is one ball.</h2>
           {star && (
-            <p className="soft mt-2">
+            <p className="soft mt-3">
               Short for a single, long for a big hit. The bright one is over {star.over + 1}, ball {star.ball_in_over}: {star.batter} hits {WORD[star.runs_bat] ?? star.runs_bat}.
             </p>
           )}
         </div>
         <div data-part="unrolled" className="cap told last">
           <h2 className="h1">Unrolled, it is the whole innings.</h2>
-          <p className="soft mt-2">Read it from left to right, like a sentence. A long stitch is a big hit. A flat stretch is good bowling.</p>
+          <p className="soft mt-3">Read it from left to right, like a sentence. A long stitch is a big hit. A flat stretch is good bowling.</p>
         </div>
         <div data-part="labels" aria-hidden="true" className="cap labels" />
         {/* Only for pleasure: everything it shows is also in words. So it has no value to read out. */}

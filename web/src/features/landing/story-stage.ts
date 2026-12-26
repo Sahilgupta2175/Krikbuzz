@@ -34,6 +34,20 @@ export function marksOf(balls: Ball[]): Mark[] {
 
 /** Where on the ball the picture is taken, so that the 3D ball first lies as the picture did: its 0.6 radians, as a part of a turn */
 const AS_PICTURE = -0.6 / (2 * Math.PI);
+/**
+ * The last picture: words, a gap and the card stand together in the middle of the window, so they can never meet.
+ * `words` is how tall the text is there. In a low window the stitches get shorter; the names in the card need the rest.
+ */
+export function settle(w: number, h: number, words: number) {
+  const wide = w >= 1024;
+  const gap = wide ? 40 : 28;
+  const unit = Math.max(6, Math.min(wide ? 24 : 11, (h - words - gap - 220 - 2 * 24) / 6));
+  const tall = 6 * unit + 220;
+  const top = (h - words - gap - tall) / 2;
+  const card = top + words + gap;
+  return { top, card, tall, unit, lineY: card + 6 * unit + 96 };
+}
+
 const px = (n: number) => `${n}px`;
 const put = (el: HTMLElement, style: Record<string, string>) => Object.assign(el.style, style);
 
@@ -105,14 +119,16 @@ export class Story {
     const [w, h] = [this.el.canvas.clientWidth, this.el.canvas.clientHeight];
     const wide = w >= 1024;
     const gutter = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--g'));
-    Object.assign(this, { w, h, wide, unit: wide ? 24 : 11, lineY: h * (wide ? 0.68 : 0.62) });
+    const last = settle(w, h, this.el.unrolled.offsetHeight);
+    Object.assign(this, { w, h, wide, unit: last.unit, lineY: last.lineY });
     this.R = wide ? Math.min(h * 0.32, w * 0.19) : Math.min(w * 0.34, h * 0.165);
     this.x0 = wide ? w * 0.615 : w * 0.56;
     this.y0 = wide ? h * 0.5 : h * 0.475;
     this.length = Math.min(w - 2 * gutter - (wide ? 60 : 8), 1240);
     this.scene.size(w, h);
     this.dress();
-    put(this.el.slate, { top: px(this.lineY - 6 * this.unit - 96), height: px(6 * this.unit + 220) });
+    put(this.el.slate, { top: px(last.card), height: px(last.tall) });
+    put(this.el.unrolled, { top: px(last.top), left: px((w - this.length) / 2) }); // where the first stitch stands
     this.label();
   }
 
@@ -144,7 +160,7 @@ export class Story {
       this.spun += by / 12;
     });
     const resized = new ResizeObserver(() => this.size());
-    resized.observe(this.el.canvas);
+    for (const el of [this.el.canvas, this.el.unrolled]) resized.observe(el); // the words wrap differently once the font is there
     const themed = new MutationObserver(() => this.dress());
     themed.observe(document.documentElement, { attributeFilter: ['data-theme'] });
     this.off.push(() => resized.disconnect(), () => themed.disconnect());
@@ -236,7 +252,7 @@ export class Story {
     if (legal.length < 108) add(Math.round((legal.length + 120) / 2), 'Still to come', plural(120 - legal.length, 'ball'), false, 0);
     for (const over of [1, 5, 10, 15, 20]) {
       const el = Object.assign(document.createElement('span'), { className: 'cap num soft label', textContent: over === 1 ? 'Over 1' : String(over) });
-      put(el, { top: px(y + 12), left: px(w / 2 + ((over - 0.5) / 20 - 0.5) * this.length), translate: '-50% 0' });
+      put(el, over === 1 ? { top: px(y + 12), left: px((w - this.length) / 2) } : { top: px(y + 12), left: px(w / 2 + ((over - 0.5) / 20 - 0.5) * this.length), translate: '-50% 0' });
       nodes.push(el);
     }
     this.el.labels.replaceChildren(...nodes);
