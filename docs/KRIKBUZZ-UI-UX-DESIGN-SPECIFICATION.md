@@ -12,7 +12,7 @@
 
 > **The implementation plan is ready:** [2026-12-25-ui-redesign.md](superpowers/plans/2026-12-25-ui-redesign.md). Building it corrected ten details of this specification. They are listed there, and the plan is right where the two differ.
 
-> **Changed on 26 December 2026, after the owner had used the live site.** The top bar holds everything used often, as buttons: wicket alerts, light or dark, and a menu for the account. Settings has its own page. The line about the fictional league and the device theme are gone. The browser tab shows the ball. C1, C21, C23, C24, C35 and section 4.4 below say it as it is now; the pictures and the preview still show the version before.
+> **Changed on 26 December 2026, after the owner had used the live site.** The top bar has as few buttons as possible: light or dark, and "Log in" for a guest or one menu for everyone logged in. Wicket alerts, settings and match control are in that menu. Settings has its own page. The line about the fictional league and the device theme are gone. The browser tab shows the ball. C1, C21, C23, C24, C35 and section 4.4 below say it as it is now; the pictures and the preview still show the version before.
 
 ## How to read this document
 
@@ -173,7 +173,7 @@ The current app has six equal tabs. Board moves into Predict, because the leader
 ├── /login?next=…            Log in
 ├── /signup?next=…           Create an account
 ├── /me                      Your predictions                                     new
-├── /settings                Settings, for guests too                             new
+├── /settings                Settings                                             new
 ├── /admin                   Match control                    scorer only
 └── anything else            "This page went for a duck."
 ```
@@ -218,7 +218,7 @@ This table is the promise that a new look loses nothing.
 | Result of the last match, last match's overs | Scorecard segment "Kolkata, last match" while a new match has one innings | Same rules |
 | Since you left | A tinted card under the score panel | Same thresholds |
 | Copy score | Icon in the top bar | Same text |
-| Wicket alerts | A switch with a bell in the top bar: match, landing page, `/me` | Same behaviour and limits |
+| Wicket alerts | A switch in the account menu, on every page | Same limits. They end when the fan logs out |
 | Scorecard: batting, extras, bowling, partnerships, fall of wickets | Scorecard | Each wicket names the partnership it ended |
 | Predict: question, counts, final choice | Predict, and a short version on Live | Adds three seconds to undo |
 | Your predictions, points notice | Predict, "Your last overs", and the news line | Same |
@@ -831,17 +831,17 @@ Brand, way home and account. Never competes with the score.
 | What it looks like | A bare line on the page. Everything to press in it is a pill or a circle on `card` with a border, so it is seen to be a button |
 | Position | Top of the landing page and of Live. From 1024 it splits: wordmark inside the side panel, sections and account at the top of the right side |
 | Screen space | 58 px high on a phone, 84 from 1024 |
-| Internal layout | Left: mark and wordmark. Right: copy score (in a match), wicket alerts (where a live match is shown), light or dark, "Match control" for the scorer, "Log in" for a guest, account. The account opens a menu: your predictions, settings, match control, log out; for a guest log in, create an account, settings |
+| Internal layout | Left: mark and wordmark. Right: copy score (in a match), light or dark, then "Log in" for a guest or the account button. A guest sees nothing else. The account button opens a menu: your predictions, wicket alerts, settings, match control (only for an admin), log out |
 | Colours | `ink` on the page. The mark uses `accent` and `sec2` |
 | Type | Wordmark 22 px, 700, width 87. Links 16 px, 600 |
 | Alignment | Both ends on the gutters, items centred on one line |
-| Spacing and padding | 6 px between items on the right (2 below 360), each at least 44 px wide and high |
+| Spacing and padding | 6 px between items on the right (4 below 360), each at least 44 px wide and high |
 | Visual priority | Low |
-| Interaction | Wordmark goes to the landing page. "Log in" goes to `/login` and returns. The account button opens the menu; Esc, a press beside it or a choice closes it. The bell switches at once and says so under the bar for six seconds; on is a filled bell on `accent`. The sun or moon shows what the next press brings. Copy puts the match in one sentence on the clipboard and the icon becomes a tick for 2 s |
+| Interaction | Wordmark goes to the landing page. "Log in" goes to `/login` and returns. The account button opens the menu; Esc, a press beside it or a choice closes it. Wicket alerts are switched in the menu, which stays open: on is a filled bell, the switch to the right and "On until 21:40". The sun or moon shows what the next press brings. Copy puts the match in one sentence on the clipboard and the icon becomes a tick for 2 s |
 | Appears and disappears | Scrolls away on a phone and is replaced by the compact bar. Always visible from 1024 |
 | Data loads | Nothing to load. The name comes from the stored session |
 | During live updates | Does not change with the match |
-| Across screen sizes | The words beside the icons appear as far as there is room, measured on the bar itself: the name from 320 px, "Match control" as an icon from 370, "Wicket alerts" from 470, all from 590. A hidden word stays the button's name for a screen reader |
+| Across screen sizes | The name appears where the right side of the bar has 260 px; below that the button shows the first letter. It stays the button's name for a screen reader |
 | Movement | Hover fills with `tint`, a press moves it 1 px, 160 ms. Light to dark is one fade of the page, 280 ms; none with Less movement |
 | Loading, empty, error, success | **Loading:** the session is read before first paint, so "Log in" never flickers into a name. **Empty:** not applicable. **Error:** if the browser refuses to copy, a sheet opens with the text selected and "Copy this text". **Success:** the tick, spoken as "Score copied" |
 
@@ -1289,7 +1289,7 @@ News inside the page, and wicket alerts outside it.
 | Question | Specification |
 |---|---|
 | What it looks like | **News line:** a dark capsule with one sentence. **Wicket alert:** the phone's own notification with the ball as its icon |
-| Position | News: above the navigation bar on a phone, at the lower edge of the right side from 1024; under the compact bar on Chat and Ask, where the composer is below. Alerts switch: the top bar |
+| Position | News: above the navigation bar on a phone, at the lower edge of the right side from 1024; under the compact bar on Chat and Ask, where the composer is below. Alerts switch: the account menu |
 | Screen space | 44 px high, as wide as its text |
 | Internal layout | One sentence. Switch: name, one line, control |
 | Colours | News `ink` with `page` text and `lift` |
@@ -1303,7 +1303,7 @@ News inside the page, and wicket alerts outside it.
 | During live updates | A second wicket within the hour replaces the first notification |
 | Across screen sizes | **Never over the score**, at any size |
 | Movement | Rises 8 px and fades in, 240 ms |
-| Loading, empty, error, success | **Working:** "Switching on. The first time this can take half a minute." **On:** "Wicket alerts are on until 21:40, also with this page closed." **Off:** "Wicket alerts are off." **Guest:** the bell leads to log in and back. **Refused by the browser:** "Notifications are blocked. Allow them for this site in your browser, then try again." **Error:** "The alerts could not be switched on. Try again in a moment." **iPhone in a browser tab:** "For wicket alerts on iPhone, add Krikbuzz to your Home Screen first." |
+| Loading, empty, error, success | **Working:** "Switching on. The first time this can take half a minute." **On:** "On until 21:40". **Off:** "Off". **No match:** "No match is live now". **Guest:** not shown. **Refused by the browser:** "Notifications are blocked. Allow them for this site in your browser, then try again." **Error:** "The alerts could not be switched on. Try again in a moment." **iPhone in a browser tab:** "For wicket alerts on iPhone, add Krikbuzz to your Home Screen first." |
 
 ### C22. Authentication screens
 
@@ -1353,7 +1353,7 @@ My name, my match, my way out.
 
 ### C24. Settings
 
-Three choices, all of them reversible. Light or dark and wicket alerts are in the top bar.
+Three choices, all of them reversible. Light or dark is in the top bar, wicket alerts are in the account menu. A guest is not shown the way here; the page itself holds nothing private and works for everyone.
 
 | Question | Specification |
 |---|---|
