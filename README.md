@@ -14,8 +14,8 @@ Built for **India AI Open, Round 2** (Full Stack Developer, Build level). How it
 
 | Role | Email | Password |
 |---|---|---|
-| Fan | `fan@krikbuzz.live` | *the value of `SEED_FAN_PASSWORD` on the live API, to be published here* |
-| Admin | `admin@krikbuzz.live` | *the value of `SEED_ADMIN_PASSWORD` on the live API, to be published here* |
+| Fan | `fan@krikbuzz.live` | `fan@krikbuzz.live` |
+| Admin | `admin@krikbuzz.live` | `admin@krikbuzz.live` |
 
 These are public demo accounts. The admin can only start, stop or step a match.
 
@@ -29,7 +29,7 @@ You can also sign up with a password of 8 to 72 characters. Very common ones suc
 |---|---|---|
 | M1 | Sign up, log in, fan and admin roles enforced on the server | 🟨 Live. The 403 for a fan is tested, not yet tried on the link |
 | M2 | Live feed: every ball stored with a sequence number, correct scoreboard | ✅ |
-| M3 | Every ball to every fan within 1 second, missed balls replayed in order | ✅ 50 clients on the link: p95 325 ms, slowest 475 ms, none missed or repeated |
+| M3 | Every ball to every fan within 1 second, missed balls replayed in order | ✅ 50 clients on the link on Dec 26, some dropping out: p95 327 ms, slowest 799 ms, none missed or repeated |
 | M4 | Predict the next over, locked when it starts, 10 / 3 / 0 points, live leaderboard | 🟨 Live. Locking and scoring are tested, not yet tried on the link |
 | M5 | Fan chat, 5 messages in 10 seconds (429), moderation (422) | 🟨 Live. Limit and blocking are tested, not yet tried on the link |
 | M6 | AI commentary for each ball, "Ask the match" | 🟨 Live. Commentary by the model checked on the link, "Ask" checked there without the model |
