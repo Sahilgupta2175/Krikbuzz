@@ -11,11 +11,13 @@ Tags: **[PDF]** · **[REC]**. Requirements: live link works **in incognito** and
 | Local | `localhost:5173` (Vite) | `localhost:8080` (`tsx watch`) | Docker Postgres 16 | Development |
 | CI | — | in-process (Supertest) | Postgres service container | Tests |
 | Preview | Vercel preview per branch | (shares prod API; read-only use) | — | UI review |
-| **Production (live link)** | `https://krikbuzz-live.vercel.app` [ASM name] | `https://krikbuzz-api.onrender.com` [ASM name] | Supabase (Singapore) | Judges + demo |
+| **Production (live link)** | `https://krikbuzz-sg.vercel.app` | `https://krikbuzz-zqhe.onrender.com` | Supabase | Judges + demo |
 
 ---
 
 ## 2. Production topology
+
+This is the plan: API and database side by side in Singapore. On 22 December the live API was in Oregon and the database in Frankfurt ([ARCHITECTURE §10](../ARCHITECTURE.md#10-checks)), which costs every query the way between the two. The region of a Render service cannot be changed, only a new one made.
 
 ```mermaid
 flowchart LR
@@ -47,6 +49,8 @@ TRUST_PROXY=0                                 # proxies in front of the API, see
 # --- database (Supabase session pooler string in prod) ---
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/krikbuzz
 DATABASE_SSL=auto                                 # auto | verify | no-verify | disable
+DATABASE_CA=                                      # certificate (PEM) of a host that Node does not know, for `verify`
+ALLOW_REMOTE_DB=no                                # yes: this computer may change a database elsewhere
 
 # --- auth ---
 JWT_SECRET=replace-with-48-random-bytes-base64     # openssl rand -base64 48
@@ -72,7 +76,6 @@ SIM_BALL_MIN_MS=2000
 SIM_BALL_MAX_MS=2800
 
 # --- optional ---
-REDIS_URL=                                        # set to enable G1 multi-instance mode
 LOG_LEVEL=info
 ```
 
@@ -137,11 +140,8 @@ jobs:
         env: { DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres, JWT_SECRET: test-secret-at-least-32-characters-long, ... }
       - run: npm test --prefix web && npm run build --prefix web
       - uses: gitleaks/gitleaks-action@v2
-  live-contract:                # manual + nightly until Jan 31
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    ...
 ```
-(Pin action versions at scaffold time. A nightly `schedule` trigger runs the live contract suite.)
+The real files are [ci.yml](../.github/workflows/ci.yml), which also runs three journeys in Chrome, and [daily.yml](../.github/workflows/daily.yml).
 
 ---
 
@@ -149,8 +149,8 @@ jobs:
 
 | Signal | Source | Alert |
 |---|---|---|
-| API up | UptimeRobot → `/api/health` | Email after 2 failures |
-| Simulator alive | UptimeRobot keyword on `/api/status` (`"running":true`, `last_ball_age_ms` < 5000 checked by script) | Email |
+| API, database and demo match | UptimeRobot → `/api/ready` (503 when the database does not answer or no ball came for 15 s) | Email after 2 failures |
+| The public checks of the contract | GitHub Actions, [daily.yml](../.github/workflows/daily.yml) | Email when it fails |
 | Web up | UptimeRobot → web URL | Email |
 | Errors | Render logs (pino JSON). Search `level:50`. | Manual daily check |
 | LLM health | `/api/status.llm.circuit`, logs `outcome` | Manual |
@@ -165,6 +165,7 @@ jobs:
 
 | Symptom | Likely cause | Action |
 |---|---|---|
+| `/api/ready` is 503 | Database does not answer, or the simulator is stuck | The answer says which: `db`, `last_ball_age_ms`. Then the line below |
 | `/api/health` down | Crash loop, deploy failed, Render incident | Check deploy logs → **Rollback** to the last good deploy in Render (service → Events) → check Render status page |
 | Health OK but no new balls | Simulator stuck / DB errors | `/api/status` → logs `sim.*` → restart service (it resumes from `sim_state`) |
 | Balls OK, commentary all templates | LLM circuit open / quota / model removed | Check logs `llm outcome`. Change `LLM_PRIMARY_MODEL` or swap providers via env → restart. |
@@ -180,7 +181,7 @@ jobs:
 ## 8. Keep-alive until Jan 31 (post-submission plan)
 
 - Feature freeze after submission. Only fixes, each with CI green.
-- Nightly live contract run (GitHub Actions `schedule`) + UptimeRobot alerts.
+- Daily live check (GitHub Actions `schedule`) + UptimeRobot alerts.
 - Weekly 2-minute check: `/api/status`, Supabase size, Render billing (flat $7), one `ws-load-test --clients 50 --duration 60`.
 - Render Starter renews monthly. Make sure the payment method stays valid through Jan.
 - After Jan 31: export the DB (optional), scale down or move to Option B, and archive the repo with a final README note.
@@ -191,7 +192,7 @@ jobs:
 
 | Item | Approach |
 |---|---|
-| DB | Supabase automatic backups (free tier: verify retention) + `pg_dump` before risky migrations (`npm run db:dump`) |
+| DB | Supabase automatic backups (free tier: verify retention) + by hand before a risky migration: `pg_dump "$DATABASE_URL" -Fc -f krikbuzz.dump` (there is no script for it) |
 | Recovery | Restore DB → restart API → simulator resumes. If `last_seq` went backwards, clients detect `since > last_seq` and reset ([09 §10](09-testing-qa.md#10-edge-cases-and-exception-handling)). |
 | Config | All env vars documented in `.env.example`. Real values kept in a password manager. |
 | Code | GitHub (public) + tag `v1.0.0-submission` |

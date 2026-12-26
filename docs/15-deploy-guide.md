@@ -56,6 +56,8 @@ The API now needs the database at startup (it creates the `users` table and the 
 
 **Why the Session pooler, not "Direct connection":** the direct host (`db.<ref>.supabase.co`) is IPv6 by default, while Supabase's shared pooler works over IPv4. Using the pooler therefore works wherever the API runs, with no network guesswork. The Session pooler on port 5432 also supports the long-lived connections and prepared statements our `pg` driver uses. Do not use the Transaction pooler (port 6543) for this app.
 
+6. **Certificate** (so that nobody between the API and the database can pose as the database): in Supabase open **Project Settings → Database → SSL Configuration → Download certificate**. After step 2, open the file in an editor and put its whole text, with the `BEGIN` and `END` lines, into Render → Environment as `DATABASE_CA`. Then set `DATABASE_SSL` to `verify`. If the log then says `startup failed`, set `DATABASE_SSL` back to `no-verify`.
+
 ---
 
 ## 2. Render: deploy the API (Blueprint)
@@ -123,6 +125,8 @@ The API now needs the database at startup (it creates the `users` table and the 
    | `VITE_WS_URL` | `wss://krikbuzz-api.onrender.com/ws` |
 
    These values are public (they are baked into the browser bundle). Never put a secret in a `VITE_` variable.
+
+   The page may only talk to the hosts named in `connect-src` in [`web/vercel.json`](../web/vercel.json). If your Render URL is not in there, put it in (`https` and `wss`) and push first: the build stops with an error that says so.
 4. **Deploy**. When it finishes, copy the **production domain**, e.g. `https://krikbuzz.vercel.app`.
 
 > `VITE_*` values are read at **build** time. If you change them later, you must **redeploy** the project for the change to take effect.
@@ -190,7 +194,7 @@ The brief requires the link to work in an incognito window.
    ```
 
    - The `ip` field should be **your own public IP** (search "what is my ip"). Then `TRUST_PROXY` is right.
-   - If it is a private address (`10.x`, `172.16-31.x`) or the same for every request, Render's proxy is being counted as the client. Set **`TRUST_PROXY=1`** in Render → Environment, save, repeat the three logins and look again. Try `2` if it is still wrong.
+   - If it is a private address (`10.x`, `172.16-31.x`) or the same for every request, a proxy is being counted as the client. The blueprint sets **`TRUST_PROXY=3`**, which was right on 25 December. A service made before that has no value, which means 0: add it in Render → Environment, save, repeat the three logins and look again.
    - Why it matters: with the wrong value every visitor shares one rate-limit bucket (30 signups or logins a minute for everyone). Render does not document how many proxies it puts in front of your service, so measure it rather than assume. Do not set a higher number than needed, because a higher number lets clients spoof their IP.
 8. Wait 20 minutes, reload: the API must still answer instantly. The demo's `last_seq` should have grown by roughly 500. (This confirms Starter is not sleeping.)
 
@@ -203,7 +207,7 @@ The brief requires the link to work in an incognito window.
 
    | Monitor | Type | URL | Interval |
    |---|---|---|---|
-   | API health | HTTP(s) | `https://krikbuzz-api.onrender.com/api/health` | 5 min |
+   | API, database and demo match | HTTP(s) | `https://krikbuzz-api.onrender.com/api/ready` | 5 min |
    | Web | HTTP(s) | `https://krikbuzz.vercel.app` | 5 min |
 
 3. Set your email as the alert contact.
@@ -225,7 +229,9 @@ The brief requires the link to work in an incognito window.
 | `last_seq` of `demo` is not growing | The API restarted into a crash loop, or the host is sleeping (free plan) | Check Render → Logs for `sim.db_error` or `startup failed`. Confirm the plan is **Starter**. |
 | Page shows "We can't reach the live service" | Wrong `VITE_API_URL`, API down, or CORS | DevTools → Network → click the `health` request. CORS error → fix `CORS_ORIGINS`. Wrong host → fix `VITE_API_URL` and **redeploy** Vercel. |
 | Browser: "blocked by CORS policy" | `CORS_ORIGINS` doesn't match exactly | Match scheme and host exactly, with no trailing slash, then wait for the redeploy |
-| Browser: "violates Content-Security-Policy" | API host is not `*.onrender.com` | Edit `connect-src` in `web/vercel.json` to your real API host |
+| Browser: "violates Content-Security-Policy" | API host is not in `web/vercel.json` | Edit `connect-src` there to your real API host |
+| Vercel build: `is missing from connect-src` | The same, found before it is live | The same |
+| Local API: `DATABASE_URL is a remote database` | `api/.env` holds the address of the live database | Use the local one. If you mean it: `ALLOW_REMOTE_DB=yes` |
 | 404 when reloading `/match/demo` on Vercel | SPA rewrite missing | `web/vercel.json` has the rewrite. Confirm Root Directory is `web`. |
 | Vercel build can't find `package.json` | Root Directory not set | Project Settings → General → Root Directory = `web` |
 | Supabase `ENETUNREACH` / IPv6 error (later) | Using the direct host | Use the **Session pooler** string |
@@ -248,8 +254,9 @@ On a branch, in the usual flow, put the real URLs in [README.md](../README.md) (
 | Render | `DATABASE_URL` | Supabase **Session pooler** string | **yes** (typed in when creating the Blueprint) |
 | Render | `JWT_SECRET` | generated by Render (`generateValue`) | **yes** (never shown in the repo) |
 | Render | `SEED_ADMIN_PASSWORD`, `SEED_FAN_PASSWORD` | passwords you choose for the public demo logins | **yes** (typed in when creating the Blueprint) |
-| Render | `TRUST_PROXY` | `0` by default. Set `1` (or `2`) if §5 step 7 shows a wrong IP | no |
-| Render | `DATABASE_SSL` | `auto` by default. `no-verify` only if the certificate check fails | no |
+| Render | `TRUST_PROXY` | `3` (in `render.yaml`). Check it with §5 step 7 | no |
+| Render | `DATABASE_SSL` | `no-verify` (in `render.yaml`). `verify` once `DATABASE_CA` is set | no |
+| Render | `DATABASE_CA` | Supabase's certificate, see §1 step 6 | no (public) |
 | Render | `LLM_PRIMARY_BASE_URL` / `_API_KEY` / `_MODEL` (and the same three with `LLM_FALLBACK_`) | **Optional.** A Groq (or Gemini) OpenAI-compatible endpoint, key and model name. Without them chat moderation uses the word list only, which still works. Set all three of a pair or none. | **yes** (add in the Render dashboard, not in the repo) |
 | Vercel | `VITE_API_URL` | Render API URL | no (public) |
 | Vercel | `VITE_WS_URL` | `wss://<api-host>/ws` | no (public) |

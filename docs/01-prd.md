@@ -199,7 +199,7 @@ See [00 §4](00-requirements-analysis.md#4-non-functional-requirements-extracted
 
 | Metric | Target | How measured |
 |---|---|---|
-| Contract tests passing on live link | 11/11 endpoints | `npm run test:contract -- --base=$LIVE_URL` |
+| Contract tests passing on live link | 11/11 endpoints | `npm run live-check -- --url $LIVE_URL` (from `api/`) |
 | Ball latency, 50 clients | p95 ≤ 250 ms, max ≤ 1 s | `scripts/ws-load-test` report |
 | Reconnect replay correctness | 100% contiguous seq after forced drops | same script, `--chaos` mode |
 | Double predictions accepted | 0 | contract + race test |
