@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveMatchSnapshot } from '../src/lib/offline-snapshot';
 import { useAuth } from '../src/stores/auth';
 import type { Ball, InningsItem } from '../src/types/api';
@@ -248,25 +248,72 @@ describe('how the chase compares', () => {
   });
 });
 
-describe('copying the score', () => {
-  const link = `${window.location.origin}/match/demo`;
-  const TEXT = `Delhi Dynamos 18/0 (2.1 overs) vs Mumbai Monsoons 25/1. Delhi need 8 from 107 balls. ${link}`;
+describe('sharing the score', () => {
+  const url = `${window.location.origin}/match/demo`;
+  const text = 'Delhi Dynamos 18/0 (2.1 overs) vs Mumbai Monsoons 25/1. Delhi need 8 from 107 balls.';
+  const button = () => screen.getByRole('button', { name: 'Share score' });
+  /** A phone: a finger, and a menu of its own to share with */
+  const onPhone = (share: (data: ShareData) => Promise<void>) => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), addEventListener: () => {}, removeEventListener: () => {} }));
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn(share) });
+    return navigator.share as unknown as ReturnType<typeof vi.fn>;
+  };
+  afterEach(() => void Reflect.deleteProperty(navigator, 'share'));
 
-  it('copies the match as it stands, whatever over is on screen, and says so', async () => {
-    const user = userEvent.setup();
-    await open('/match/demo?over=1.1');
-    await user.click(screen.getByRole('button', { name: 'Copy score' }));
-    expect(await screen.findByText('Score copied')).toBeTruthy();
-    expect(await navigator.clipboard.readText()).toBe(TEXT);
-    await waitFor(() => expect(screen.queryByText('Score copied')).toBeNull(), { timeout: 3000 });
+  it('stands beside the score, not in the top bar', async () => {
+    await open();
+    expect(button().closest('.panel')).toBeTruthy();
+    expect(button().closest('header')).toBeNull();
+    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull();
   });
 
-  it('offers the line to copy by hand when the browser refuses', async () => {
+  it('with a mouse it copies the match as it stands, whatever over is on screen, and says so', async () => {
+    const user = userEvent.setup();
+    await open('/match/demo?over=1.1');
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() }); // Windows has one too: a detour for one line of text
+    await user.click(button());
+    expect(await screen.findByText('Score copied')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(await navigator.clipboard.readText()).toBe(`${text} ${url}`);
+    expect(navigator.share).not.toHaveBeenCalled();
+    await waitFor(() => expect(button()).toBeTruthy(), { timeout: 3000 });
+  });
+
+  it('on a phone it opens the share menu, and nothing is copied', async () => {
+    const user = userEvent.setup();
+    const share = onPhone(async () => {});
+    await open();
+    await user.click(button());
+    expect(share.mock.calls).toEqual([[{ text, url }]]);
+    expect(screen.queryByText('Score copied')).toBeNull();
+  });
+
+  it('closing the share menu again is not an error', async () => {
+    const user = userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    onPhone(() => Promise.reject(new DOMException('closed', 'AbortError')));
+    await open();
+    await user.click(button());
+    expect(copy).not.toHaveBeenCalled();
+    expect(screen.queryByText('Score copied')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('copies when the share menu cannot be opened', async () => {
+    const user = userEvent.setup();
+    onPhone(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    await open();
+    await user.click(button());
+    expect(await screen.findByText('Score copied')).toBeTruthy();
+    expect(await navigator.clipboard.readText()).toBe(`${text} ${url}`);
+  });
+
+  it('offers the line to copy by hand when the browser refuses both', async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
     await open();
-    await user.click(screen.getByRole('button', { name: 'Copy score' }));
-    expect(((await screen.findByLabelText(/Your browser blocked copying/)) as HTMLInputElement).value).toBe(TEXT);
+    await user.click(button());
+    expect(((await screen.findByLabelText(/Your browser blocked copying/)) as HTMLInputElement).value).toBe(`${text} ${url}`);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByLabelText(/Your browser blocked copying/)).toBeNull();
   });

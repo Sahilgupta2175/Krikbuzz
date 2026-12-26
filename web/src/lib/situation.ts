@@ -1,5 +1,5 @@
 // The sentence that tells a fan where the match stands, used by the green strip, the matches page, the browser tab
-// and "Copy score", so all of them always say the same thing.
+// and "Share", so all of them always say the same thing.
 import type { Score } from '../types/api';
 import type { Over } from './innings';
 import { inningsOver } from './innings';
@@ -45,9 +45,9 @@ export function situation(s: Situation): Part[] {
 
 export const asText = (parts: Part[]) => parts.map((p) => p.text).join('');
 
-/** One sentence anyone can paste into a group chat */
-export function copyText(s: Situation, first: { batting_team: string; runs: number; wickets: number } | undefined, link: string): string {
+/** The match in one line, for a group chat */
+export function scoreLine(s: Situation, first: { batting_team: string; runs: number; wickets: number } | undefined): string {
   const against = first ? `${first.batting_team} ${first.runs}/${first.wickets}` : s.bowling;
   const now = s.score ? `${s.batting} ${s.score.runs}/${s.score.wickets} (${plural(Number(s.score.overs), 'over')}) vs ${against}` : `${s.batting} vs ${s.bowling}`;
-  return `${now}. ${asText(situation(s))} ${link}`;
+  return `${now}. ${asText(situation(s))}`;
 }
