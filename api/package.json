@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "load-test": "tsx scripts/ws-load-test.ts",
     "live-check": "tsx scripts/live-check.ts"
   },
@@ -41,6 +42,7 @@
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
