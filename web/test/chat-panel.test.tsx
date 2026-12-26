@@ -59,6 +59,16 @@ describe('Chat tab (S5)', () => {
     expect(log().querySelector('b, img')).toBeNull(); // shown as text, never as HTML
   });
 
+  it('also shows a message sent after the history was read and before the live connection was there', async () => {
+    history = [msg(1, 'first')];
+    api();
+    renderAt('/match/demo?tab=chat');
+    await screen.findByText('first');
+    history = [msg(1, 'first'), msg(2, 'in between')];
+    await goLive();
+    expect(await screen.findByText('in between')).toBeTruthy();
+  });
+
   it('marks my own messages', async () => {
     history = [msg(1, 'mine', { id: aUser.id, name: 'Priya' }), msg(2, 'theirs')];
     await open();

@@ -6,6 +6,7 @@ import { AppError } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validate.js';
 import { requireUser } from '../auth/auth.middleware.js';
 import { getMatchRow } from '../matches/matches.repo.js';
+import { MATCH_ID } from '../matches/params.js';
 import { saveSubscription } from './push.repo.js';
 import { vapidDetails } from './push.service.js';
 
@@ -23,7 +24,7 @@ const Endpoint = z.string().max(1000).transform((text, ctx) => {
 });
 
 const SubscribeBody = z.object({
-  match_id: z.string().max(100),
+  match_id: z.string().regex(MATCH_ID),
   subscription: z.object({
     endpoint: Endpoint,
     keys: z.object({ p256dh: z.string().regex(/^[\w-]{87}=?$/), auth: z.string().regex(/^[\w-]{22}(==)?$/) }),

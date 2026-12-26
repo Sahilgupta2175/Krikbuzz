@@ -69,15 +69,18 @@ const MAX_GAMES = 20; // the admin login is public, so the matches it can play o
 
 /**
  * A finished match cannot be started again. So once every match but the demo is finished, this adds one, and an admin
- * always finds a match to start. Two servers doing it at the same moment make the same id, so only one is added.
- * shortcut: after 20 games there is no next one. Delete old games if more are ever needed.
+ * always finds a match to start. The oldest games make room for it, but never the first, which every server start adds
+ * again. Numbers count on from the newest game. Two servers doing it at the same moment make the same id, so only one is added.
  */
 export async function addNextMatch(db: Db): Promise<void> {
   await db.query(
-    `insert into matches (id, title, team_a, team_b)
+    `with needed as (select 1 where not exists (select 1 from matches where not is_demo and status <> 'completed')),
+          games as (select id, substring(id from '^final-2026-(\\d+)$')::int as n from matches where id ~ '^final-2026-\\d+$'),
+          room as (delete from matches using needed
+                    where id in (select id from games order by n desc offset $1 - 2)) -- the first game and the new one count too
+     insert into matches (id, title, team_a, team_b)
      select 'final-2026-' || n, 'Krikbuzz Final 2026, game ' || n, 'Chennai Cyclones', 'Kolkata Comets'
-       from (select count(*) + 1 as n from matches where id like 'final-2026%') as next
-      where n <= $1 and not exists (select 1 from matches where not is_demo and status <> 'completed')
+       from needed, (select coalesce(max(n), 1) + 1 as n from games) as next
      on conflict (id) do nothing`,
     [MAX_GAMES],
   );

@@ -185,7 +185,8 @@ describe('Match centre (S2)', () => {
   it('says "Match not found" for an unknown match and offers a way back', async () => {
     mockApi({ '/api/matches/nope': () => apiError(404, 'MATCH_NOT_FOUND') });
     renderAt('/match/nope');
-    expect(await screen.findByText('Match not found')).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Match not found' })).toBeTruthy();
+    expect(document.title).toBe('Match not found | Krikbuzz Live');
     expect(screen.getByRole('link', { name: 'All matches' }).getAttribute('href')).toBe('/');
     expect(FakeSocket.all).toHaveLength(0);
   });

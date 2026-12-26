@@ -183,8 +183,8 @@ Tags: **[PDF]** suggested by the brief · **[REC]** our pick · **[ASM]** assump
 
 - **GitHub Actions** on every push/PR: install → lint → typecheck → unit → integration/contract (Postgres service container) → build → gitleaks.
 - **Vercel** builds `web/` on push to `main` (preview deploys on branches).
-- **Render** builds `api/` on push to `main`. Healthcheck gate. `npm run migrate` runs at boot before listen (advisory-locked, idempotent).
-- Post-deploy smoke: GitHub Action runs `test:contract` against the live URL (manual trigger + nightly until Jan 31).
+- **Render** builds `api/` on push to `main`. Healthcheck gate. The migrations run at boot before listen (advisory-locked, idempotent).
+- Post-deploy smoke: `npm run live-check` against the live URL, by hand after a deploy and every day by [daily.yml](../.github/workflows/daily.yml).
 
 ---
 

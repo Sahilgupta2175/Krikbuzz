@@ -215,7 +215,6 @@ const Env = z.object({
   LLM_COMMENTARY_PER_MIN: z.coerce.number().default(10),
   SIM_BALL_MIN_MS: z.coerce.number().default(2000), SIM_BALL_MAX_MS: z.coerce.number().max(3000).default(2800),
   SEED_ADMIN_PASSWORD: z.string().min(8), SEED_FAN_PASSWORD: z.string().min(8),
-  REDIS_URL: z.string().url().optional(),        // enables G1 mode
 });
 export const env = Env.parse(process.env);       // crash fast with a readable error
 ```

@@ -34,6 +34,13 @@ const controls = () => screen.findByRole('group', { name: 'Controls for Chennai 
 const log = () => screen.getByRole('log', { name: 'Action log' });
 
 describe('match control', () => {
+  it('tells a match that has not started from one that is paused', async () => {
+    open();
+    const row = (await screen.findByText(/Final, scheduled/)).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Not started')).toBeTruthy();
+    expect(within(row).queryByText('Paused')).toBeNull();
+  });
+
   it('shows the health of the server and what each match is doing', async () => {
     const { container } = open();
     expect((await screen.findByText('All systems working')).closest('[role=status]')?.textContent).toBe('All systems working. Up for 2 hours. 3 fans connected.');
@@ -42,7 +49,7 @@ describe('match control', () => {
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => r.textContent);
     expect(rows[0]).toContain('Running, ball 2s ago');
     expect(rows[0]).toContain('Always live'); // the demo cannot be paused
-    expect(rows[1]).toContain('Paused');
+    expect(rows[1]).toContain('Not started');
     expect(rows[2]).toContain('Finished');
     const { violations } = await axe.run(container, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
     expect(violations.map((v) => v.id)).toEqual([]);

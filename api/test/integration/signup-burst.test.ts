@@ -3,8 +3,8 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 
 // Close to production's cost of 12. The other tests use 4, where nobody would notice a blocked process.
 vi.mock('../../src/config/env.js', async (original) => {
-  const { env } = await original<typeof import('../../src/config/env.js')>();
-  return { env: { ...env, BCRYPT_COST: 11 } };
+  const real = await original<typeof import('../../src/config/env.js')>();
+  return { ...real, env: { ...real.env, BCRYPT_COST: 11 } };
 });
 const { pool } = await import('../../src/db/pool.js');
 const { login, signup } = await import('../../src/modules/auth/auth.service.js');

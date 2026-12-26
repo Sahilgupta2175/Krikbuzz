@@ -1,22 +1,26 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
-import { env } from './config/env.js';
+import { assertOwnDatabase, env } from './config/env.js';
 import { migrate } from './db/migrate.js';
 import { ballPool, pool } from './db/pool.js';
 import { seed, seedMatches } from './db/seed.js';
 import { logger } from './lib/logger.js';
+import { commentary } from './modules/ai/commentary.js';
 import { startRetention } from './modules/maintenance/retention.js';
 import { attachWebSocketServer } from './modules/realtime/ws-server.js';
 import { simulator } from './modules/simulator/manager.js';
 
+const onRender = process.env.RENDER === 'true';
+
 // Boot order: schema first, demo accounts second, only then accept traffic.
 try {
+  assertOwnDatabase(env, onRender);
   const applied = await migrate(pool);
   if (applied.length) logger.info({ applied }, 'migrations applied');
   await seed(pool, { adminPassword: env.SEED_ADMIN_PASSWORD, fanPassword: env.SEED_FAN_PASSWORD, cost: env.BCRYPT_COST });
   await seedMatches(pool);
 } catch (err) {
-  logger.fatal({ err }, 'startup failed (database unreachable or migration error)');
+  logger.fatal({ err }, 'startup failed (see err: the wrong database, one that is unreachable, or a migration error)');
   process.exit(1);
 }
 
@@ -31,7 +35,7 @@ server.listen(env.PORT, () => {
   // The demo match runs from boot, one ball every SIM_BALL_MIN_MS..SIM_BALL_MAX_MS, and resumes from saved state.
   // During a deploy the old server is still bowling, and Render may stop it without a signal. So the new one takes the
   // matches as soon as it can serve fans. Only on Render: a laptop on the same database must not take the live match.
-  const takeOver = process.env.RENDER === 'true';
+  const takeOver = onRender;
   simulator.startDemo({ takeOver });
   simulator.resume({ takeOver }).catch((err: unknown) => logger.error({ err }, 'could not resume the matches an admin had started'));
 });
@@ -44,6 +48,7 @@ async function shutdown(signal: string) {
   stopRetention();
   // First stop bowling and hand the match over, so the process that replaces this one starts at once
   await simulator.stopAll();
+  await Promise.race([commentary.drain(), new Promise((resolve) => setTimeout(resolve, 3000))]); // the lines of the last balls
   await wsServer.close();
   server.close(() => {
     void Promise.all([pool.end(), ballPool.end()]).finally(() => process.exit(0));

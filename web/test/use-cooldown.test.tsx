@@ -11,3 +11,19 @@ it('starts at the seconds it was given, even if the clock ticks while it starts'
   unmount();
   clock.mockRestore();
 });
+
+it('is quiet once the time is over', () => {
+  vi.useFakeTimers();
+  let renders = 0;
+  const { result, unmount } = renderHook(() => (renders++, useCooldown()));
+  act(() => result.current[1](2));
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(result.current[0]).toBe(1);
+  act(() => void vi.advanceTimersByTime(1500));
+  expect(result.current[0]).toBe(0);
+  const before = renders;
+  for (let i = 0; i < 20; i++) act(() => void vi.advanceTimersByTime(250));
+  expect(renders).toBe(before);
+  unmount();
+  vi.useRealTimers();
+});

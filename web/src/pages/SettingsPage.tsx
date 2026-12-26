@@ -1,7 +1,9 @@
+import { Link } from 'react-router';
 import { Page } from '../components/Page';
 import { Choice } from '../components/Segments';
 import { useTitle } from '../lib/use-title';
 import { useSettings, type Choices } from '../stores/settings';
+import { DeleteAccount } from './DeleteAccount';
 
 function Setting<K extends 'motion' | 'spoken'>({ name, hint, field, options }: { name: string; hint: string; field: K; options: [Choices[K], string][] }) {
   const value = useSettings((s) => s[field]);
@@ -9,7 +11,7 @@ function Setting<K extends 'motion' | 'spoken'>({ name, hint, field, options }: 
   return (
     <div className="setting">
       <div>
-        <h3 className="h3">{name}</h3>
+        <h2 className="h3">{name}</h2>
         <p className="small soft">{hint}</p>
       </div>
       <Choice label={name} options={options.map(([id, label]) => ({ id: id as string, label }))} value={value as string} onChange={(id) => set({ [field]: id } as Partial<Choices>)} />
@@ -22,9 +24,9 @@ function Celebrations() {
   return (
     <div className="setting">
       <div>
-        <h3 className="h3" id="celebrations">
+        <h2 className="h3" id="celebrations">
           Celebrations
-        </h3>
+        </h2>
         <p className="small soft">The ball jumps on a six and the score turns over on a wicket.</p>
       </div>
       <button type="button" role="switch" aria-checked={celebrations} aria-labelledby="celebrations" className="switch" onClick={() => set({ celebrations: !celebrations })}>
@@ -45,6 +47,12 @@ export function SettingsPage() {
         <Celebrations />
         <Setting name="Spoken updates" hint="What a screen reader is told without asking." field="spoken" options={[['key', 'Key moments'], ['overs', 'Overs'], ['off', 'Off']]} />
       </section>
+      <DeleteAccount />
+      <p className="small mt-2">
+        <Link to="/privacy" className="text">
+          What we keep about you
+        </Link>
+      </p>
     </Page>
   );
 }

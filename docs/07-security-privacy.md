@@ -101,7 +101,7 @@ Admins exist only by seed (or a manual SQL update). No API ever grants admin.
 | LLM JSON (moderation verdict) | parsed with zod. Invalid → fallback path. |
 
 ### 4.2 SQL injection
-Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatenation of user input. A lint rule flags template literals passed to `query()`.
+Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatenation of user input.
 
 ### 4.3 XSS and content safety
 - React escapes by default. **`dangerouslySetInnerHTML` is banned** (ESLint rule).
@@ -124,7 +124,7 @@ Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatena
 | Errors | No stack traces or SQL in responses |
 | WS | Read-only. Validates `matchId`/`since`. Caps per IP and global. Heartbeat. Backpressure. Ignores client messages (or closes after 3 unexpected frames). Origin is **not** enforced because there are no cookies (no CSWSH risk) and graders connect from Node clients. |
 | Admin abuse | Public test admin is constrained: simulate only, rate-limited, can't stop `demo`, can't delete or alter users/data |
-| Dependency hygiene | `npm audit --omit=dev` in CI (fail on high/critical). Lockfiles committed. Minimal dependencies (see [04](04-tech-stack.md)). |
+| Dependency hygiene | `npm audit --omit=dev` in CI and once a day (fail on high/critical). Lockfiles committed. Minimal dependencies (see [04](04-tech-stack.md)). |
 
 ---
 
@@ -140,7 +140,7 @@ Every query uses **parameterised** `pg` queries (`$1…$n`). No string concatena
 | Platform protection | Enable GitHub **secret scanning + push protection** on the public repo |
 | Rotation | If any secret leaks: rotate at the provider → update host env → redeploy → purge from history (`git filter-repo`) → force-push → note in README. Rotation is mandatory even after purging, because forks/clones may exist. |
 
-Variables (full table in [14](14-deployment-operations.md#3-environment-variables)): `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PRIMARY_*`, `LLM_FALLBACK_*`, `SEED_ADMIN_PASSWORD`, `SEED_FAN_PASSWORD`, `REDIS_URL` (G1).
+Variables (full table in [14](14-deployment-operations.md#3-environment-variables)): `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PRIMARY_*`, `LLM_FALLBACK_*`, `SEED_ADMIN_PASSWORD`, `SEED_FAN_PASSWORD`.
 
 ---
 
@@ -151,7 +151,7 @@ Variables (full table in [14](14-deployment-operations.md#3-environment-variable
 | Prompt injection via Ask/chat | Treat user text as data inside delimiters. The system prompt restricts output. **Number guard** enforces facts-only numbers. Output length capped (Ask 300 chars, commentary 160). |
 | Data exfiltration via LLM | The LLM never sees user emails, ids, other users' chat, or DB rows. Only computed facts and the question, or one ball's fields. |
 | Model abuse/cost | Free keys only, budget gate, per-user limits, circuit breaker |
-| Moderation bypass | Word-list pre-check + LLM classifier + fallback. Normalisation (lower-case, leetspeak map, repeated chars) before matching. |
+| Moderation bypass | Word-list pre-check + LLM classifier + fallback. Normalisation (lower-case, leetspeak map, repeated chars, look-alike letters of other alphabets, invisible characters removed) before matching. |
 | Harmful output | Commentary/answers are short and factual by prompt. A word-list check also runs on LLM output (block → template). |
 
 ---
@@ -189,13 +189,13 @@ Variables (full table in [14](14-deployment-operations.md#3-environment-variable
 No analytics trackers, ads or third-party cookies in MVP. Fonts are self-hosted.
 
 ### 9.2 Compliance posture (India) [REC, not legal advice]
-- **DPDP Act 2023** principles applied: clear notice at signup (a short privacy page), purpose limitation, minimal data, deletion on request (email the maintainer in MVP; self-serve `DELETE /api/auth/me` is post-MVP), reasonable security safeguards (above).
+- **DPDP Act 2023** principles applied: clear notice at signup (a short privacy page), purpose limitation, minimal data, deletion by the user, at once, at the end of the settings (`DELETE /api/auth/me`), reasonable security safeguards (above).
 - **Free-to-play only:** predictions award points, never money or prizes of value. India's 2025 online-gaming law restricts real-money online games, so real-money play is out of scope by design. Verify current rules before adding any prize mechanics.
 - **Fictional teams and players** in the simulator avoid misrepresenting real athletes or implying official data.
-- **Minors:** the terms state the app is for users aged 18+ or with guardian consent. No age data is collected in MVP.
+- **Minors:** no age is asked for, and there are no terms of use yet. Both would be needed before a real launch.
 
 ### 9.3 Privacy UX
-A "Privacy" link in the footer and on the signup form: 6 bullet points covering what we store, why, the LLM processing disclosure, the retention periods above, and how to request deletion.
+The page `/privacy`, linked from the signup form and the settings: what we store, why, the LLM processing disclosure, the retention periods above, and how to delete the account. It repeats the table above in plain words, so change both.
 
 ---
 

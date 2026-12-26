@@ -55,7 +55,7 @@ describe('M3 reconnect: a fan gets every missed ball, in order, before live ones
     c.close();
   });
 
-  it('since defaults to 0 and a since beyond the last ball replays nothing but still goes live', async () => {
+  it('since defaults to 0; a since beyond the last ball replays nothing and is told where the match really is', async () => {
     const id = await createTestMatch();
     const r = runner(id);
     await stepN(r, 5);
@@ -65,7 +65,7 @@ describe('M3 reconnect: a fan gets every missed ball, in order, before live ones
     await ahead.waitForReplayComplete();
     expect(all.ballSeqs()).toEqual(range(1, 5));
     expect(ahead.ballSeqs()).toEqual([]);
-    expect(ahead.of('replay_complete')[0]).toMatchObject({ last_seq: 99 });
+    expect(ahead.of('replay_complete')[0]).toMatchObject({ last_seq: 5 }); // so a page that kept numbers of an older database can start again
     all.close();
     ahead.close();
   });

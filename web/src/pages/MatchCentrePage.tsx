@@ -11,6 +11,7 @@ import { ApiError } from '../lib/api';
 import { loadMatchSnapshot } from '../lib/offline-snapshot';
 import { useMatch } from '../lib/queries';
 import { useOnline } from '../lib/use-online';
+import { useTitle } from '../lib/use-title';
 
 export function MatchCentrePage() {
   const { id = '' } = useParams();
@@ -20,6 +21,9 @@ export function MatchCentrePage() {
   // The match could not be loaded (no network, or the server is down): fall back to the scorecard saved on this device.
   // Not when the server says the match no longer exists.
   const saved = useMemo(() => (error && !gone && !match ? loadMatchSnapshot(id) : null), [id, error, gone, match]);
+
+  // The live view sets its own, with the score
+  useTitle(gone ? 'Match not found' : saved ? `${saved.match.team_a} v ${saved.match.team_b}` : 'Match');
 
   if (match) return <LiveView key={match.id} match={match} />;
   if (saved) return <OfflineScorecard snapshot={saved} fetching={isFetching} onRetry={() => void refetch()} />;
@@ -46,6 +50,7 @@ export function MatchCentrePage() {
       <div className="pt-6">
         {gone ? (
           <EmptyState
+            page
             title="Match not found"
             hint="It may have been removed, or the link is wrong."
             action={

@@ -20,22 +20,28 @@ const EXACT = [
 
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's', '!': 'i' };
 
+// Letters of other alphabets that look like ours: "fu\u0441k" with a Russian c
+const LOOKALIKE: Record<string, string> = {
+  '\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c', '\u0443': 'y', '\u0445': 'x', '\u0456': 'i', '\u0455': 's', '\u043a': 'k',
+  '\u03bf': 'o', '\u03b1': 'a', '\u03b9': 'i', '\u03ba': 'k', '\u03c5': 'u',
+};
+
 // each letter may repeat, so "fuuuuck" and "fuck" are the same word
 const letters = (w: string) => w.split('').map((c) => `${c}+`).join('');
 const STRONG_RE = new RegExp(`^(?:${STRONG.map(letters).join('|')})`);
 const EXACT_RE = new RegExp(`^(?:${EXACT.map(letters).join('|')})(?:s|ed|er|ing)?$`);
 
 // Innocent words and surnames that happen to start with an abusive stem
-const ALLOW = /^(?:shi+takes?|shital|shitole|po+rnima)$/;
+const ALLOW = /^(?:shi+takes?|shital|shitole|shiti[jz]|shitansh[ui]|po+rnima)$/;
 
 // Hindi in its own script, as whole words: "लंड" also ends "इंग्लंड" (England). The dot below a letter is dropped first.
 const HINDI_RE = /(?<![\p{L}\p{M}])(?:चू?ु?तिय|मा?दरचो|बहनचो|बहेनचो|भेनचो|भो?सड|गा[ंँ]ड|रंडी|हरामी|हरामज|हरामख|लौड|लंड(?!\p{M}|\p{L})|कमीन|कुत्ते|कुतिय)/u;
 
 // Insults count only when aimed at another fan, so "stupid umpire" and "useless bowling" stay allowed
-const INSULT = '(?:idiots?|morons?|losers?|stupid|dumb|fools?|imbeciles?|worthless|pathetic|scum|pigs?)';
+const INSULT = '(?:idiots?|morons?|losers?|stupid|dumb|fools?|imbeciles?|worthless|pathetic|scum|pigs?|trash|garbage|rubbish|useless)';
 const INSULT_RE = new RegExp(
   `\\b(?:you|u)(?: (?:guys|all|people))?(?: (?:are|r|re))?(?: (?:a|an|such|so|all|just|total|bloody|really))* ${INSULT}\\b` +
-    `|\\bare (?:you|u)(?: (?:a|an|that|so))* ${INSULT}\\b|\\bshut up(?: you)? ${INSULT}\\b`,
+    `|\\bare (?:you|u)(?: (?:a|an|that|so))* ${INSULT}\\b|\\bshut up(?: you)? ${INSULT}\\b|\\bgo (?:and )?die\\b`,
 );
 const HATE_RE = /\b(?:hate|kill|death to)(?: all)?(?: the| these| those)? (?:muslims?|hindus?|christians?|sikhs?|jews?|dalits?|blacks|gays?|pakistanis|indians|bangladeshis)\b|\bgo back to (?:(?:your|ur)(?: own)? country|pakistan)\b/;
 
@@ -73,7 +79,7 @@ const PHONE_RE = /(?<!\d)(?:91)?[6-9]\d{4}[ -]?\d{5}(?!\d)/;
 
 /** Lower case, accents folded, leetspeak undone in words (but never in plain numbers like "455") */
 function tokens(text: string): string[] {
-  const folded = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const folded = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\u0370-\u04ff]/g, (c) => LOOKALIKE[c] ?? c);
   return folded
     .split(/[\s.,;:_\-/\\|+=~`'"()[\]{}<>?]+/u)
     .map((raw) => raw.replace(/^(?:[!#%&]+|\*{2,})|[!#%&]+$/g, '').replace(/^\*(.+)\*$/, '$1')) // "Ha!!!", "#six", **bold** and *bold*

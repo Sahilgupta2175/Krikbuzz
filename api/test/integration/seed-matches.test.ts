@@ -39,12 +39,27 @@ describe('a server start leaves an admin a match to start', () => {
     expect(await finals()).toEqual([`final-2026 ${status}`]);
   });
 
-  it('stops at 20 games, because anyone may use the public admin login', async () => {
-    await setStatus('final-2026', 'completed');
+  // The admin login is public. The matches it can play out must not fill the database, and must never run out either.
+  it('keeps 20 games and always one to start: the oldest makes room, and the first one always stays', async () => {
     for (let i = 0; i < 25; i++) {
       await db.query(`update matches set status = 'completed' where not is_demo`);
       await seedMatches(db);
+      expect((await finals()).filter((m) => m.endsWith('scheduled'))).toEqual([`final-2026-${i + 2} scheduled`]);
     }
-    expect(await finals()).toHaveLength(20);
+    const kept = (await finals()).map((m) => m.split(' ')[0]);
+    expect(kept).toHaveLength(20);
+    expect(kept).toEqual(expect.arrayContaining(['final-2026', 'final-2026-8', 'final-2026-26']));
+    expect(kept).not.toContain('final-2026-7');
+  });
+
+  it('counts on from the newest game, also after somebody has deleted old ones', async () => {
+    await db.query(`update matches set status = 'completed' where not is_demo`);
+    await seedMatches(db); // final-2026-2
+    await setStatus('final-2026-2', 'completed');
+    await seedMatches(db); // final-2026-3
+    await setStatus('final-2026-3', 'completed');
+    await db.query(`delete from matches where id = 'final-2026-2'`);
+    await seedMatches(db);
+    expect(await finals()).toContain('final-2026-4 scheduled');
   });
 });

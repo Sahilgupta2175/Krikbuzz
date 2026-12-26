@@ -48,6 +48,8 @@ export async function findById(db: Db, id: string): Promise<UserRow | null> {
   return rows[0] ?? null;
 }
 
+export const deleteUser = (db: Db, id: string) => db.query('delete from users where id = $1', [id]);
+
 // Used by the boot-time seed only. The environment is the source of truth for demo accounts.
 export async function upsertSeedUser(
   db: Db,

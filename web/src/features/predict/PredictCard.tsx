@@ -12,6 +12,7 @@ export function PredictCard({ match, current }: { match: MatchDetail; current: C
   if (match.status !== 'live') return null;
   // Only the balls say which over is next
   if (!ready) return <Skeleton lines={2} label="Loading the next over" className="card min-h-[148px] content-start lg:min-h-[156px]" />;
+  if (!next) return null;
   return (
     <section aria-labelledby="next-over" className="card">
       <h2 id="next-over" className="h3">

@@ -30,6 +30,8 @@ export type LiveClientOptions = {
   onMessage?: (message: ServerMessage) => void;
   /** Fired after a reconnect, once the missed balls have been replayed */
   onCaughtUp?: (count: number) => void;
+  /** The server is behind what this page has: its database was put back. The page must forget its balls, they are sent again. */
+  onRewound?: () => void;
   /** Fired after every replay_complete (the first one means "the feed is loaded") */
   onReady?: () => void;
   createSocket?: (url: string) => SocketLike;
@@ -192,6 +194,11 @@ export class LiveClient {
     if (msg.type === 'ball') return this.acceptBall(msg as Ball, generation);
 
     if (msg.type === 'replay_complete') {
+      if (Number(msg.last_seq) < this.lastSeq) {
+        this.lastSeq = 0;
+        this.o.onRewound?.();
+        return this.drop('rewound');
+      }
       const wasReconnect = this.everLive;
       this.everLive = true;
       this.replaying = false;

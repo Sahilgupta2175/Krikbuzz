@@ -14,8 +14,8 @@ import { createPrediction } from './predictions.service.js';
 export const predictionsRouter = Router();
 
 const PredictionBody = z.object({
-  innings: z.number().int().min(1),
-  over: z.number().int().min(0),
+  innings: z.number().int().min(1).max(2_000_000_000), // both are `integer` in the database
+  over: z.number().int().min(0).max(999),
   bucket: z.enum(BUCKETS),
 });
 

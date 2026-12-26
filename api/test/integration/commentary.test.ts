@@ -166,6 +166,18 @@ describe('commentary pipeline', () => {
   });
 });
 
+describe('lines that were lost', () => {
+  it('are written later from the template, but never for a ball whose own line may still be on its way', async () => {
+    const { id } = await matchWithBalls(3);
+    await pool.query(`update balls set created_at = now() - interval '5 minutes' where match_id = $1 and seq < 3`, [id]);
+    await pool.query(`update balls set commentary = 'its own line', commentary_source = 'llm' where match_id = $1 and seq = 1`, [id]);
+    const { c, published } = setup({ configured: false, complete: vi.fn() });
+    await c.fill();
+    expect((await stored(id)).map((b) => b.commentary_source)).toEqual(['llm', 'template', null]);
+    expect(published.filter((m) => m.match_id === id).map((m) => m.seq)).toEqual([2]);
+  });
+});
+
 describe('commentary after a real delivery (the hook in recordDelivery)', () => {
   it('the ball is published first, its commentary follows as a separate message with the same seq', async () => {
     const id = await createTestMatch();

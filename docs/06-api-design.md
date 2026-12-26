@@ -45,6 +45,7 @@ Tags: **[PDF]** contract (their tests call these exactly) · **[REC]** · **[ASM
 | 200 | — | OK (reads, login, ask, simulate) |
 | 201 | — | Created (signup [ASM], prediction, chat message) |
 | 400 | `VALIDATION_ERROR` | Body/query fails zod (details list per field) |
+| 400 | `BAD_REQUEST` | The body is not valid JSON, or the address cannot be decoded |
 | 400 | `BAD_SINCE` | `since` not a non-negative integer |
 | 401 | `UNAUTHENTICATED` | No/invalid/expired token |
 | 401 | `INVALID_CREDENTIALS` | Login failed (same message for unknown email or wrong password) |
@@ -56,7 +57,9 @@ Tags: **[PDF]** contract (their tests call these exactly) · **[REC]** · **[ASM
 | 409 | `DEMO_ALWAYS_LIVE` | `stop` on `demo` |
 | 409 | `MATCH_COMPLETED` | `start` or `step` on a finished match |
 | 409 | `TOO_MANY_SIMULATIONS` | A 4th concurrent admin simulation |
+| 409 | `UNKNOWN_TEAMS` | `start` or `step` on a match whose teams the simulator does not know |
 | 413 | `PAYLOAD_TOO_LARGE` | Body > 10 KB |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | A character set or compression the server cannot read |
 | 422 | `MESSAGE_BLOCKED` | Chat moderation blocked the text [PDF] |
 | 429 | `RATE_LIMITED` | Chat > 5/10 s [PDF], or other limits. Includes `Retry-After` (seconds). |
 | 500 | `INTERNAL` | Unexpected. Message is generic, details only in logs. |
@@ -76,14 +79,14 @@ Example:
 ```json
 { "status": "ok" }
 ```
-Liveness only, with no DB call, so it's cheap for uptime pings. Deep checks live in `/api/status`.
+Liveness only, with no DB call, so it's cheap for uptime pings. Deep checks live in `/api/status` and `/api/ready`.
 
 ### C2 `POST /api/auth/signup` [PDF]
 Request:
 ```json
 { "email": "priya@example.com", "password": "s3cure-pass", "name": "Priya" }
 ```
-Validation: email RFC-ish, ≤ 254, lower-cased · password 8–72 chars (bcrypt limit), and not one of about 50 very common ones ([list](../api/src/modules/auth/common-passwords.ts)), so `password123` is a 400 · name 1–40 trimmed. **Any `role` field is ignored.**
+Validation: email RFC-ish, ≤ 254, lower-cased · password 8–72 chars (bcrypt limit), and not one of about 50 very common ones ([list](../api/src/modules/auth/common-passwords.ts)), so `password123` is a 400 · name 1–40 trimmed, with at least one letter or digit. Invisible characters are removed, words that chat would block are refused, and so are names that look official, such as `Admin` or `Krikbuzz`. **Any `role` field is ignored.**
 
 `201` [ASM: 200 vs 201]
 ```json
@@ -99,6 +102,9 @@ Request `{ "email": "...", "password": "..." }` → `200` same shape as signup. 
 
 ### `GET /api/auth/me` [REC]
 `200 { "user": {…} }` · 401.
+
+### `DELETE /api/auth/me` [REC] (Bearer)
+`{ "password": "..." }` → `200 { "deleted": true }`. The account, its predictions, chat messages and wicket alerts are gone at once. Errors: 400 · 401 `UNAUTHENTICATED` · 401 `INVALID_CREDENTIALS` (wrong password) · 403 `FORBIDDEN` (the public demo accounts) · 429.
 
 ### C4 `GET /api/matches` [PDF]
 `200`
@@ -244,6 +250,9 @@ Errors: 400 `VALIDATION_ERROR` · **401** (no token) · **403** (fan) [PDF] · 4
 ```
 `status` is `ok`, or `degraded` when the database does not answer within 2 s (the response is still `200`). `server_time` and `db_time` let a client estimate clock offsets for latency measurements: `db_time` is the database clock that stamps every ball, and is `null` when the database does not answer. `version` is the first 7 characters of `RENDER_GIT_COMMIT` when set, otherwise `dev`. An `llm` block is added with the AI feature. `/api/health` remains a bare liveness check with no database call.
 
+### `GET /api/ready` [REC] (monitoring, public)
+`200 { "ready": true, "db": true, "last_ball_age_ms": 1200 }`, or `503` with `"ready": false` when the database does not answer or the demo has had no ball for 15 seconds. For an uptime monitor, which only looks at the status code. Not for Render's health check: a restart does not repair a database.
+
 ### `GET /api/push/key` [REC] (B1, public)
 `200 { "key": "BGsc..." }`: the public key (VAPID) a browser needs to subscribe.
 
@@ -277,7 +286,7 @@ Every message is one JSON text frame with a `type`.
 | `type` | When | Payload |
 |---|---|---|
 | **`ball`** [PDF] | Replay and live, **strictly increasing `seq`** | Same object as REST balls (see C5) incl. `score` |
-| `replay_complete` | After replay + buffer flush | `{ "type": "replay_complete", "match_id": "demo", "last_seq": 4823 }` |
+| `replay_complete` | After replay + buffer flush. `last_seq` is the last ball sent. It is lower than the `since` asked for only when the match itself is behind it (a database was put back): forget what you have and connect again with `since=0` | `{ "type": "replay_complete", "match_id": "demo", "last_seq": 4823 }` |
 | `commentary` | When ready (never delays a ball) [PDF] | `{ "type": "commentary", "match_id": "demo", "seq": 4821, "text": "...", "source": "llm" }` |
 | `innings_start` | New innings begins | `{ "type": "innings_start", "match_id", "innings": 38, "batting_team", "bowling_team", "target": 168 }` |
 | `leaderboard` | After an over is scored [PDF] | `{ "type": "leaderboard", "match_id", "innings": 37, "over": 16, "actual_runs": 9, "leaderboard": [top 20] }` |
@@ -327,7 +336,8 @@ Keep `lastSeq` → reconnect with `since=lastSeq` → backoff 0.5 s, 1 s, 2 s, t
 | Predictions | 30/min per user | express-rate-limit | 429 |
 | Simulate | 30/min per admin | express-rate-limit | 429 |
 | Wicket alerts | 10/min per user | express-rate-limit | 429 |
-| Global safety net | 600/min per IP | express-rate-limit | 429 |
+| Account deletion | Shares the 30/min per IP of the login | express-rate-limit | 429 |
+| Global safety net | 3,000/min per IP over all endpoints but `/api/health`: about 125 open landing pages behind one address. Off, with a warning in the log, when a proxy is seen and `TRUST_PROXY` is 0, because all visitors would share it | express-rate-limit | 429 |
 
 IP limits are deliberately generous because **the grader's harness shares one IP**. Abuse protection comes from per-user limits.
 
@@ -338,7 +348,6 @@ IP limits are deliberately generous because **the grader's harness shares one IP
 - The contract paths have **no version segment** and are frozen [PDF]. We treat `/api/*` as **v1**.
 - Changes are **additive only** (new fields, new endpoints, new WS `type`s). Clients ignore unknown fields and types.
 - A future breaking change ships as `/api/v2/*` and `/ws?v=2`, runs side by side with v1, and v1 gets ≥ 3 months of deprecation notice (`Deprecation` and `Sunset` headers).
-- The response header `X-API-Version: 1` is included for observability.
 
 ---
 
@@ -352,5 +361,3 @@ curl -s -X POST $API/api/auth/login -H 'content-type: application/json' \
 curl -s "$API/api/matches/demo/balls?since=0" | head -c 400
 npx wscat -c "wss://<api-host>/ws?matchId=demo&since=0"
 ```
-
-A Postman collection (`api/postman/krikbuzz.postman_collection.json`) mirrors the contract tests for manual exploration [REC].

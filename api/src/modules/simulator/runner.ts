@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { ballPool, pool } from '../../db/pool.js';
+import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { ballsSince, NotDriverError } from '../matches/balls.repo.js';
 import { recordDelivery } from '../matches/balls.service.js';
@@ -61,7 +62,8 @@ export class MatchRunner {
     // First ball of a match that has no saved state yet
     const pairing = match.is_demo
       ? (DEMO_PAIRINGS[0] as readonly [number, number])
-      : ([Math.max(0, franchiseIndexByName(match.team_a)), Math.max(1, franchiseIndexByName(match.team_b))] as const);
+      : ([franchiseIndexByName(match.team_a), franchiseIndexByName(match.team_b)] as const);
+    if (pairing[0] === pairing[1] || pairing.includes(-1)) throw new AppError(409, 'UNKNOWN_TEAMS', 'The simulator has no players for these teams');
     return newMatchState({
       seed: this.opts.seed?.() ?? randomInt(2 ** 31),
       innings: match.current_innings + 1,

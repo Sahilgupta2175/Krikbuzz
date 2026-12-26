@@ -111,6 +111,10 @@ describe('passesGuard: names and claims must come from the facts too', () => {
     ['a fielder nobody recorded', 'N. Desai was caught at slip.'],
     ["another player's runs", 'A. Rao is the top scorer with 8.'],
     ["the team's runs as a player's", 'A. Rao has 21.'],
+    ['two players with their numbers swapped', 'A. Rao has 8 and V. Naik has 5.'],
+    ['the same in one breath', 'V. Naik leads with 5, ahead of A. Rao on 8.'],
+    ["a player's number as the team's", 'Mumbai Monsoons have 5 runs.'],
+    ["a player's number with nobody named", 'They have 5 runs.'],
     ['another script, which nothing here can check', 'विराट कोहली ने २०० रन बनाए।'],
   ])('rejects %s', (_what, text) => expect(passesGuard(text, match)).toBe(false));
 
@@ -121,6 +125,9 @@ describe('passesGuard: names and claims must come from the facts too', () => {
     'Mumbai Monsoons are 21/1 after 1.2 overs, with V. Naik on 8.',
     'Mumbai are scoring at 15.75 an over.',
     "K. Mehta's figures are 1/14.",
+    'V. Naik has 8 and A. Rao has 5.',
+    'V. Naik has 8 off 2 balls, with 1 six.',
+    'Mumbai Monsoons are 21/1 with V. Naik on 8 and A. Rao on 5.',
     'N. Desai was the last batter out, bowled by K. Mehta at 6/1.',
     'A. Rao and V. Naik are batting. T. Patkar is bowling.',
     'So far there have been 2 fours and 1 six.',

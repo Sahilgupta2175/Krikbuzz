@@ -62,6 +62,11 @@ describe('POST /api/push/subscribe', () => {
     expect(await rows()).toEqual([{ endpoint: FCM, match_id: other, user_id: userId }]);
   });
 
+  it('takes only a match id that can exist, so the query never fails on it', async () => {
+    const res = await subscribe({ match_id: 'a\u0000b', subscription: { endpoint: FCM, keys: keys() } });
+    expect([res.status, res.body.error.code]).toEqual([400, 'VALIDATION_ERROR']);
+  });
+
   it('needs a login', async () => {
     const res = await subscribe({ match_id: match, subscription: { endpoint: FCM, keys: keys() } }, null);
     expect([res.status, res.body.error.code]).toEqual([401, 'UNAUTHENTICATED']);

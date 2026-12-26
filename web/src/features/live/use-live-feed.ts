@@ -78,8 +78,10 @@ export function useLiveFeed(matchId: string, since: number): void {
         live = state === 'live';
         apply(held);
         held = [];
-        if (live && lostAt !== null) {
-          catchUpChat(lostAt);
+        if (live) {
+          // The first time only an open Chat reads again: it may have read its history before this connection was there
+          if (lostAt === null) void queryClient.invalidateQueries({ queryKey: ['chat', matchId] });
+          else catchUpChat(lostAt);
           lostAt = null;
         }
         if (state === 'failed') {
@@ -90,6 +92,11 @@ export function useLiveFeed(matchId: string, since: number): void {
         }
       },
       onReady: store.markReady,
+      onRewound: () => {
+        held = [];
+        store.reset(matchId, 0);
+        void queryClient.invalidateQueries({ queryKey: ['match', matchId] });
+      },
       onMessage: (msg) => {
         if (msg.type === 'commentary') return store.applyCommentary(Number(msg.seq), String(msg.text), String(msg.source));
         // The recap of an innings that just ended: re-read the match, which carries it

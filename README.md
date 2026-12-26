@@ -106,7 +106,7 @@ These are intentional public demo accounts [PDF]. The admin account can only sta
 api/    backend: Node 24 + Express 5: REST, WebSocket hub and simulator
 web/    frontend: React 19 + Vite + Tailwind v4
 docs/   planning and design documents
-.github/workflows/ci.yml   lint, typecheck, tests, build, gitleaks
+.github/workflows/   ci.yml: lint, typecheck, tests, build, browser journeys, gitleaks. daily.yml: check of the live service
 ```
 
 ## Setup
@@ -121,7 +121,8 @@ npm run dev --prefix api                   # http://localhost:8080/api/health
 npm run dev --prefix web                   # http://localhost:5173
 ```
 
-Checks (each app): `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+Checks (each app): `npm run lint`, `npm run typecheck`, `npm test`, `npm run coverage`, `npm run build`.
+The whole product in Chrome (from `web/`): `npm run e2e`.
 Environment variables are documented in [docs/14 §3](docs/14-deployment-operations.md#3-environment-variables).
 
 Checks against a deployment (from `api/`):
@@ -155,6 +156,7 @@ The brief scores "AI judgment", so this log records where AI helped and how its 
 | Dec 25 | Claude (Claude Code) | The new server's first ball after a deploy is no longer late, tests first | It loads the match and opens its writing connection before it takes the match, while the old server still bowls | Its earlier test had the database next door, so it reported 2.8 s where the live link then showed 3.4 s. A line with the real distance gave the same pattern as live, and only then was the cause sure | Ten deploys with the database 170 ms away: at most 2.8 s between two balls, 3.5 to 4.0 s before. On the live link 2.8 s, 3.4 s before |
 | Dec 25 | Claude (Claude Code) | Designed the whole interface again (Almond & Oxblood) and rebuilt it in steps, each with its tests first: one score panel, a chart of runs each over, five destinations, a landing page, light and dark, three seconds to take a prediction back, a 3D ball that rolls with every delivery and tells the innings on the landing page | A clickable preview was judged before any app code changed; the live connection, the stores and the scoring rules stayed as they were | The first preview was rejected as too plain and too busy at once. The specification promised a list of batters yet to bat, which the API never sends. The chat composer covered the newest message, and with the live match an over with a wide made the page jump: both found by looking at the page and not by a test. Building the 3D ball froze the page for a second, so it moved into a worker | The complete test suite after every step (424 tests before, 501 after); an axe scan of every page in light and dark; every page looked at, and the live match watched for ten minutes through a read-only copy. Still to do: a real phone, Safari and a screen reader |
 | Dec 26 | Claude (Claude Code) | Improved the interface from a list the owner wrote after using it, tests first: light or dark and an account menu in the top bar, with wicket alerts, settings and match control inside it and nothing but "Log in" for a guest, settings on a page of their own, the ball as browser icon, room between words and card at the end of the landing story, "Share" beside the score instead of a copy icon | One menu instead of a row of buttons, after the owner had tried both; alerts end at log out, because the switch is gone then; words and card of the last picture are placed as one group, so they cannot meet | At 320 px the first version of the bar ran into the logo, and its icon-only link for the scorer had no name for a screen reader: found by measuring every width and role. The new parts took the first download over its limit, so the lower half of the landing page now loads later | The complete test suite (501 tests before, 547 after); the bar measured at nine widths for guest, fan and admin; the end of the story at 14 window sizes; an axe scan of every page and the open menu, light and dark |
+| Dec 26 | Claude (Claude Code) | Second audit, of the whole code base ([report](codebase-audit/2026-12-26/REPORT.md)), then the fixes ([what became of each finding](codebase-audit/2026-12-26/FIXES.md)) | One database query for all who ask the same thing at once; names moderated like chat; an account can be deleted; `/api/ready` for the monitor; three journeys in a real browser | The audit asked for a limit of 600 requests a minute per address. That would have locked out 26 people behind one mobile network, so it is 3,000. A first version of the new limit test passed with the wrong value and was rewritten. The browser journeys then found a lost chat message that the audit had missed | Every change of behavior has a test that failed first. 100 visitors with a distant database: median reply 116 ms, before 6.6 s |
 
 ---
 

@@ -74,6 +74,20 @@ describe('recording balls (M2)', () => {
     expect(rows.map((r) => Number(r.seq))).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
+  it('the sides named in the match play it, and nobody else steps in for a side we do not know', async () => {
+    const named = async (a: string, b: string) => {
+      const id = await createTestMatch();
+      await pool.query('update matches set team_a = $2, team_b = $3 where id = $1', [id, a, b]);
+      return new MatchRunner(id, { minMs: 5, maxMs: 10, seed: () => 1 }).stepOnce().then(
+        async () => (await pool.query('select batting_team, bowling_team from innings where match_id = $1', [id])).rows.flatMap((r) => [r.batting_team, r.bowling_team]).sort(),
+        (err: { code?: string }) => err.code,
+      );
+    };
+    expect(await named('Delhi Dynamos', 'Mumbai Monsoons')).toEqual(['Delhi Dynamos', 'Mumbai Monsoons']);
+    expect(await named('India', 'Australia')).toBe('UNKNOWN_TEAMS');
+    expect(await named('Delhi Dynamos', 'Delhi Dynamos')).toBe('UNKNOWN_TEAMS');
+  });
+
   it('refuses a ball for an unknown match', async () => {
     const state = newMatchState({ seed: 1, innings: 1, matchNumber: 1, teams: [0, 1], oversPerInnings: 20, isDemo: false });
     await expect(recordDelivery('t-nonexist', nextDelivery(state), state, driver(0))).rejects.toThrow(/No such match/);

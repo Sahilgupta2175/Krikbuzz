@@ -2,9 +2,9 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { Router, type Request } from 'express';
 import { AppError } from '../../lib/errors.js';
 import { parseInput } from '../../lib/validate.js';
-import { LoginBody, SignupBody } from './auth.schemas.js';
+import { DeleteBody, LoginBody, SignupBody } from './auth.schemas.js';
 import { requireUser } from './auth.middleware.js';
-import { currentUser, login, signup } from './auth.service.js';
+import { currentUser, deleteAccount, login, signup } from './auth.service.js';
 
 const clientIp = (req: Request) => ipKeyGenerator(req.ip ?? 'unknown');
 
@@ -45,6 +45,13 @@ authRouter.post('/login', loginPerIp, loginPerIpAndEmail, async (req, res) => {
     if (err instanceof AppError && err.code === 'INVALID_CREDENTIALS') req.log.info({ ip: req.ip }, 'login failed');
     throw err;
   }
+});
+
+// DELETE /api/auth/me { password } -> 200 { deleted: true }. It tries a password, so it shares the limit of the login.
+authRouter.delete('/me', loginPerIp, requireUser, async (req, res) => {
+  const { password } = parseInput(DeleteBody, req.body);
+  await deleteAccount((req.user as NonNullable<typeof req.user>).id, password);
+  res.json({ deleted: true });
 });
 
 // GET /api/auth/me -> { user }

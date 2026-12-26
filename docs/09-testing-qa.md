@@ -14,15 +14,15 @@ flowchart TB
   LOAD["Realtime load + chaos script<br/>50–200 clients"] -.-> CT
 ```
 
-Principles: test the **scored behaviours first**. Keep the logic that matters in **pure modules** so unit tests are trivial. Run the **same contract suite against the live link** daily.
+Principles: test the **scored behaviours first**. Keep the logic that matters in **pure modules** so unit tests are trivial. Run `npm run live-check` **against the live link** daily.
 
 | Level | Tool | Runs | Gate |
 |---|---|---|---|
 | Unit | Vitest | every commit (CI) | must pass |
 | Integration | Vitest + Postgres service + `ws` | CI | must pass |
 | Contract (local) | Vitest + Supertest | CI | must pass |
-| Contract (live) | Vitest + fetch (`BASE_URL`) | daily + after deploy + nightly to Jan 31 | alert on fail |
-| E2E + a11y | Playwright + @axe-core/playwright | CI (against preview) + pre-submit | must pass |
+| Contract (live) | `npm run live-check` | daily ([daily.yml](../.github/workflows/daily.yml)) + after deploy | mail on fail |
+| E2E | Playwright, three journeys | CI, against an API and a database of its own | must pass |
 | Load/realtime | `api/scripts/ws-load-test.ts` | daily from Wed + pre-submit [PDF] | p100 ≤ 1 s |
 | Security | gitleaks, npm audit, RBAC tests | CI + pre-submit | must pass |
 
@@ -110,7 +110,7 @@ Test users are created per run with random emails (`ct+<uuid>@test.krikbuzz.live
 
 ## 5. End-to-end tests (Playwright)
 
-Projects: **Chromium desktop 1440**, **Pixel 7 (mobile Chrome)**, **iPhone 14 (WebKit)**.
+**Built:** three journeys in Chrome ([journeys.spec.ts](../web/e2e/journeys.spec.ts)): E1; E2 and E3 together, without logout; E4, seen by a second visitor. From `web/`, with the local Postgres running: `npm run e2e`. The rest of this table, the phones and WebKit are **planned**.
 
 | Spec | Flow |
 |---|---|

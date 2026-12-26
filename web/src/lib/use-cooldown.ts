@@ -7,7 +7,10 @@ export function useCooldown(): [number, (seconds: number) => void] {
 
   useEffect(() => {
     if (until <= Date.now()) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= until) clearInterval(timer);
+    }, 250);
     return () => clearInterval(timer);
   }, [until]);
 

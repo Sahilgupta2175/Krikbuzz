@@ -43,10 +43,10 @@ describe('ReplayChannel (M3 reconnect guarantee)', () => {
     expect(sent).toEqual([{ type: 'replay_complete', match_id: 'm', last_seq: 8 }]);
   });
 
-  it('a since beyond the last stored ball replays nothing and keeps that seq', async () => {
+  it('a since beyond the last stored ball replays nothing, and the closing message says where the match really is', async () => {
     const { channel, sent } = setup(500);
-    await channel.run(store(8));
-    expect(sent).toEqual([{ type: 'replay_complete', match_id: 'm', last_seq: 500 }]);
+    await channel.run(store(8), 1, 8);
+    expect(sent).toEqual([{ type: 'replay_complete', match_id: 'm', last_seq: 8 }]);
   });
 
   it('THE RACE: a ball committed while the replay query runs arrives once, in order', async () => {

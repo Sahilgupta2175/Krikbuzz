@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Icon } from '../../components/Icon';
 import { moveFocus } from '../../components/Segments';
 import { BUCKETS, bucketLabel } from '../../lib/buckets';
@@ -11,20 +12,33 @@ export function PredictKeys({ next, small = false }: { next: NextOver; small?: b
   const chosen = locked ?? held;
   const off = locked !== null || saving;
   const stop = chosen ?? (BUCKETS[0] as Bucket);
+  // In the small version words take the place of the button that was pressed. The browser would then send a keyboard user back
+  // to the top of the page, so the focus moves to the words.
+  const box = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (pressed.current && document.activeElement === document.body) box.current?.focus({ preventScroll: true });
+  }, [held, saving, locked]);
+  const press = (b: Bucket) => {
+    pressed.current = true;
+    choose(b);
+  };
   if (small && locked) {
     return (
-      <p role="status" className="h3 flex min-h-11 items-center gap-2">
-        <Icon name="tick" size={20} /> Locked in: {bucketLabel(locked)}
-      </p>
+      <div ref={box} tabIndex={-1} className="outline-none">
+        <p role="status" className="h3 flex min-h-11 items-center gap-2">
+          <Icon name="tick" size={20} /> Locked in: {bucketLabel(locked)}
+        </p>
+      </div>
     );
   }
   return (
-    <>
+    <div ref={box} tabIndex={-1} className="outline-none">
       {!(small && held) && (
         // Arrow keys only move; Space or Enter chooses. Anything else would lock a range while looking for one.
         <div role="radiogroup" tabIndex={-1} aria-label={`Runs in over ${over + 1}`} className={small ? 'trio num' : 'keys'} onKeyDown={(e) => moveFocus(e, () => {})}>
           {BUCKETS.map((b) => (
-            <button key={b} type="button" role="radio" aria-checked={chosen === b} disabled={off} data-locked={off ? 1 : 0} tabIndex={b === stop ? 0 : -1} className={small ? '' : 'key'} onClick={() => choose(b)}>
+            <button key={b} type="button" role="radio" aria-checked={chosen === b} aria-disabled={off || undefined} data-locked={off ? 1 : 0} tabIndex={b === stop ? 0 : -1} className={small ? '' : 'key'} onClick={() => !off && press(b)}>
               {small ? (
                 <>
                   <b>{bucketLabel(b)}</b> <span className="label soft">runs</span>
@@ -76,6 +90,6 @@ export function PredictKeys({ next, small = false }: { next: NextOver; small?: b
         </p>
       )}
       {!small && guest && <p className="soft mt-4">Log in to predict. You come straight back here.</p>}
-    </>
+    </div>
   );
 }

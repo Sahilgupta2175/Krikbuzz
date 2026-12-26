@@ -22,6 +22,13 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 
 type HttpishError = { status?: number; type?: string };
 
+// What the caller got wrong, for errors that Express or a body parser marked with a 4xx. Their own message is never
+// passed on: it can repeat the input.
+const CALLER_ERRORS: Record<number, { code: string; message: string }> = {
+  415: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Send JSON in UTF-8' },
+};
+const BAD_REQUEST = { code: 'BAD_REQUEST', message: 'The request could not be read' };
+
 // The database cannot be reached, went away, or did not answer in time (db/pool.ts). pg gives its own errors no code,
 // only a message; the rest carry an SQLSTATE or a network code.
 const DB_DOWN_MESSAGE = /^(Query read timeout|timeout exceeded when trying to connect|timeout expired|Connection terminated)/;
@@ -43,6 +50,11 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
   }
   if (type === 'entity.parse.failed') {
     res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON' } });
+    return;
+  }
+
+  if (status !== undefined && status >= 400 && status < 500) {
+    res.status(status).json({ error: CALLER_ERRORS[status] ?? BAD_REQUEST });
     return;
   }
 

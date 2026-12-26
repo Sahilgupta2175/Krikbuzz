@@ -115,10 +115,20 @@ function numbersOf(player: string, facts: unknown): string[] {
   return [...allowedNumbers(own.join(' ')), ...Object.values(f).flatMap((v) => numbersOf(player, v))];
 }
 
+/** The numbers that belong to the innings and not to one player: everything outside the lines of batters and bowlers */
+function numbersOfTheTeam(facts: unknown): string[] {
+  if (typeof facts !== 'object' || facts === null) return [...allowedNumbers(String(facts))];
+  return 'name' in facts ? [] : Object.values(facts).flatMap(numbersOfTheTeam);
+}
+
+// Where a sentence may turn to somebody else. Not the comma inside "1,200".
+const TURNS = /[;:]|,(?!\d)|\b(?:and|while|but|with|as|ahead of|behind)\b/i;
+
 /**
- * True when the output states nothing the facts do not hold.
- * shortcut: it cannot tell who did what when a sentence names two players, or a team and a player. Upgrade to
- * comparing the output with a sentence the code wrote if a real model ever mixes them up.
+ * True when the output states nothing the facts do not hold. Each part of a sentence may only use the numbers of whom it is
+ * about: the players it names, or the team. A part that names nobody goes on about the one before.
+ * shortcut: "Rao hit Mehta for 4" and "Mehta hit Rao for 4" look the same to it. Upgrade to comparing the output with a
+ * sentence the code wrote if a real model ever mixes them up.
  */
 export function passesGuard(output: string, facts: object): boolean {
   const json = JSON.stringify(facts);
@@ -135,13 +145,16 @@ export function passesGuard(output: string, facts: object): boolean {
     if (!known.has(w) && !VOCABULARY.has(w) && !ORDINARY.has(w)) return false;
   }
 
-  // A sentence about one player may only use his own numbers: "A. Rao has 8" is wrong when V. Naik has 8
   const { batting_team, bowling_team } = facts as { batting_team?: string; bowling_team?: string };
   const teams = new Set([batting_team, bowling_team].flatMap((t) => t?.split(' ') ?? []));
+  const ofTheTeam = numbersOfTheTeam(facts);
   return output.split(/(?<!\b[A-Z])[.!?]+\s+/).every((sentence) => {
-    const named = players.filter((p) => spelled(p).test(sentence));
-    if (named.length !== 1 || sentence.split(/\P{L}+/u).some((w) => teams.has(w))) return true;
-    const own = new Set(numbersOf(named[0] as string, facts));
-    return passesNumberGuard(sentence.replace(/\bover \d+\b|\b\d+(st|nd|rd|th) over\b/gi, ' '), own);
+    let about: string[] = []; // the players this part of the sentence is about; nobody: the team
+    return sentence.replace(/\bover \d+\b|\b\d+(st|nd|rd|th) over\b/gi, ' ').split(TURNS).every((part) => {
+      const named = players.filter((p) => spelled(p).test(part));
+      const goesOn = named.length === 0 && !part.split(/\P{L}+/u).some((w) => teams.has(w));
+      if (!goesOn) about = named;
+      return passesNumberGuard(part, new Set(about.length > 0 ? about.flatMap((p) => numbersOf(p, facts)) : ofTheTeam));
+    });
   });
 }

@@ -9,6 +9,7 @@ import { pool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { ballsSince } from '../matches/balls.repo.js';
 import { getMatchRow } from '../matches/matches.repo.js';
+import { MATCH_ID } from '../matches/params.js';
 import type { BallMessage } from '../matches/serializers.js';
 import { hub } from './hub.js';
 import { RecentBalls } from './recent-balls.js';
@@ -162,7 +163,7 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
 
     const params = new URL(req.url ?? '', 'http://localhost').searchParams;
     const matchId = params.get('matchId');
-    if (!matchId || !/^[a-z0-9-]{2,40}$/.test(matchId)) {
+    if (!matchId || !MATCH_ID.test(matchId)) {
       return reject(client, 'UNKNOWN_MATCH', 'matchId is required and must name an existing match', CLOSE.UNKNOWN_MATCH);
     }
     const rawSince = params.get('since');
@@ -185,7 +186,7 @@ export function attachWebSocketServer(server: HttpServer, options: WsOptions = {
       if (!missed) return reject(client, 'UNKNOWN_MATCH', 'No such match', CLOSE.UNKNOWN_MATCH);
       logger.info({ match_id: matchId, since }, 'ws.connect');
       await myTurn(); // balls stored meanwhile wait in the channel
-      await client.channel.run(async () => missed, Infinity);
+      await client.channel.run(async () => missed, Infinity, since > recent.last ? recent.last : undefined);
     } catch (err) {
       logger.error({ err, match_id: matchId }, 'ws.replay_failed');
       if (ws.readyState === WebSocket.OPEN) reject(client, 'INTERNAL', 'Could not start the stream', CLOSE.INTERNAL);

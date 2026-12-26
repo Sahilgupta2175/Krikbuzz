@@ -24,7 +24,7 @@ export async function createPrediction(
     case 'match_not_found': throw new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
     case 'match_completed': throw new AppError(409, 'MATCH_COMPLETED', 'This match has finished');
     case 'bad_over': throw invalid('over', `Use an over from 0 to ${placed.last_over}`);
-    case 'bad_innings': throw invalid('innings', 'That innings is not open for predictions yet');
+    case 'bad_innings': throw invalid('innings', 'That innings is not open for predictions');
     case 'locked': throw new AppError(409, 'OVER_LOCKED', `Over ${input.over + 1} has already started. Predict a later over.`);
     case 'exists': throw new AppError(409, 'PREDICTION_EXISTS', `You already predicted over ${input.over + 1}`);
   }

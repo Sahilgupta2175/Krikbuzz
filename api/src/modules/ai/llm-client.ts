@@ -14,6 +14,7 @@ export type CompleteOptions = {
   user: string;
   maxTokens: number;
   temperature?: number;
+  /** For the whole call, however many providers are asked */
   timeoutMs: number;
   /** Ask for a JSON object (the caller still validates what comes back) */
   json?: boolean;
@@ -47,13 +48,17 @@ export function createLlmClient(
 ): LlmClient {
   const fetchFn = deps.fetchFn ?? fetch;
   const now = deps.now ?? Date.now;
-  // Circuit breaker per provider: after 3 failures in a row it is skipped for a minute, so a dead or
-  // rate-limited provider costs nothing instead of a timeout on every message
-  const circuit = new Map<string, { failures: number; openUntil: number }>(providers.map((p) => [p.name, { failures: 0, openUntil: 0 }]));
+  // Circuit breaker: after 3 failures in a row a provider is skipped for a minute, so a dead one costs nothing instead of a
+  // timeout on every message. Counted for each purpose, because commentary makes most of the calls and matters least:
+  // its failures must not switch moderation off. A 429 is a limit of the account, so that pause is for all of them.
+  const circuit = new Map<string, { failures: number; openUntil: number }>();
+  const limitedUntil = new Map<string, number>();
 
   async function call(p: Provider, o: CompleteOptions): Promise<string | null> {
-    const state = circuit.get(p.name) as { failures: number; openUntil: number };
-    if (now() < state.openUntil) return null;
+    const key = `${p.name} ${o.purpose}`;
+    const state = circuit.get(key) ?? { failures: 0, openUntil: 0 };
+    circuit.set(key, state);
+    if (now() < Math.max(state.openUntil, limitedUntil.get(p.name) ?? 0)) return null;
 
     const started = now();
     llmBudget.record(o.purpose);
@@ -75,7 +80,7 @@ export function createLlmClient(
         outcome = String(res.status);
         if (res.status === 429) {
           const wait = Number(res.headers.get('retry-after'));
-          state.openUntil = now() + (Number.isFinite(wait) && wait > 0 ? wait * 1000 : OPEN_FOR_MS); // rate limited: stop asking
+          limitedUntil.set(p.name, now() + (Number.isFinite(wait) && wait > 0 ? wait * 1000 : OPEN_FOR_MS)); // rate limited: stop asking
         }
         throw new Error(`HTTP ${res.status}`);
       }
@@ -100,8 +105,12 @@ export function createLlmClient(
   return {
     configured: providers.length > 0,
     async complete(o) {
-      for (const p of providers) {
-        const text = await call(p, o);
+      const end = now() + o.timeoutMs;
+      for (const [i, p] of providers.entries()) {
+        const left = end - now();
+        if (left <= 0) break;
+        // The limit is for the whole call, so one provider may not use up the time of the next
+        const text = await call(p, { ...o, timeoutMs: Math.ceil(i < providers.length - 1 ? left * 0.6 : left) });
         if (text !== null) return text;
       }
       return null;

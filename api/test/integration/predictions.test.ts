@@ -95,6 +95,22 @@ describe('creating a prediction (M4)', () => {
     expect(await errorOf(predict(u, done, 0, '0-5'))).toMatchObject({ status: 409, code: 'MATCH_COMPLETED' });
   });
 
+  it('a match that ends has two innings: a third is refused, while the endless demo goes on', async () => {
+    const [ends, endless] = [await createTestMatch({ overs: 1 }), await createTestMatch({ overs: 1, isDemo: true })];
+    for (const id of [ends, endless]) {
+      const r = runner(id);
+      for (;;) {
+        const { rows } = await pool.query<{ n: number }>('select current_innings as n from matches where id = $1', [id]);
+        if ((rows[0] as { n: number }).n === 2) break;
+        await r.stepOnce();
+      }
+      await r.shutdown();
+    }
+    const u = await createTestUser();
+    expect(await errorOf(predict(u, ends, 0, '6-10', 3))).toMatchObject({ status: 400, details: [{ field: 'innings', message: 'That innings is not open for predictions' }] });
+    expect((await predict(u, endless, 0, '6-10', 3)).status).toBe('open');
+  });
+
   it('404 for an unknown match', async () => {
     const u = await createTestUser();
     expect(await errorOf(predict(u, 't-nonexist', 0, '0-5'))).toMatchObject({ status: 404, code: 'MATCH_NOT_FOUND' });
@@ -111,7 +127,7 @@ describe('creating a prediction (M4)', () => {
     const id = await createTestMatch({ overs: 3 });
     const u = await createTestUser();
     expect(await errorOf(predict(u, id, 7, '0-5'))).toMatchObject({ details: [{ field: 'over', message: 'Use an over from 0 to 2' }] });
-    expect(await errorOf(predict(u, id, 0, '0-5', 9))).toMatchObject({ details: [{ field: 'innings', message: 'That innings is not open for predictions yet' }] });
+    expect(await errorOf(predict(u, id, 0, '0-5', 9))).toMatchObject({ details: [{ field: 'innings', message: 'That innings is not open for predictions' }] });
     await predict(u, id, 2, '0-5');
     expect(await errorOf(predict(u, id, 2, '0-5'))).toMatchObject({ message: 'You already predicted over 3' });
     await runner(id).stepOnce();

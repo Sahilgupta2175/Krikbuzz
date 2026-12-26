@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { answerFromFacts, isOutOfScope, REFUSAL } from '../../src/modules/ai/answer-from-facts.js';
 import { createAsker } from '../../src/modules/ai/ask.service.js';
 import { buildFacts } from '../../src/modules/ai/facts.js';
-import { INPUT } from '../helpers/facts-fixture.js';
+import { fb, INPUT } from '../helpers/facts-fixture.js';
 
 const MID = buildFacts(INPUT);
 const makeAsker = (complete: ReturnType<typeof vi.fn>, seq = { n: 8 }, configured = true) =>
@@ -113,8 +113,9 @@ describe('asking the match', () => {
   });
 
   it('rejects LLM output that contains a banned word', async () => {
-    const res = await makeAsker(vi.fn().mockResolvedValue('The run rate is 15.75 you f*ck')).ask('m', 'run rate?');
-    expect(res?.answer).not.toContain('f*ck');
+    // The cleaning takes the star out, so the answer is compared with the one the code writes itself
+    const [own, res] = [await makeAsker(vi.fn(), undefined, false).ask('m', 'run rate?'), await makeAsker(vi.fn().mockResolvedValue('The run rate is 15.75 you f*ck')).ask('m', 'run rate?')];
+    expect(res?.answer).toBe(own?.answer);
     expect(res?.answer).toContain('15.75');
   });
 
@@ -157,5 +158,20 @@ describe('asking the match', () => {
     const asker = makeAsker(complete);
     for (let i = 0; i < 520; i++) await asker.ask('m', `run rate number ${i}?`);
     expect(asker.cacheSize).toBeLessThanOrEqual(500);
+  });
+});
+
+describe('an innings that opens with a wide', () => {
+  const wide = fb({ over_no: 0, ball_in_over: 1, legal: false, extra_type: 'wide', extras: 1 });
+  it('has begun, although no ball of the over counts yet', () => {
+    expect(answerFromFacts("What's the score?", buildFacts({ ...INPUT, balls: [wide] }))).toBe('Mumbai Monsoons are 1/0 after 0.0 overs.');
+  });
+});
+
+describe('singular and plural', () => {
+  it('says 1 ball, and names a run out once', () => {
+    const f = buildFacts({ ...INPUT, balls: [fb({ over_no: 0, ball_in_over: 1, wicket: true, dismissal: 'run out', runs_bat: 1 })] });
+    expect(answerFromFacts('is Rao out?', f)).toBe('A. Rao has 1 off 1 ball, run out.');
+    expect(answerFromFacts('how many balls left?', { ...f, balls_remaining: 1 })).toBe('1 ball is left in the innings.');
   });
 });

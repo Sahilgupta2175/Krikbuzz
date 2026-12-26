@@ -394,3 +394,28 @@ describe('LiveClient', () => {
     });
   });
 });
+
+describe('a database that was put back', () => {
+  it('starts again from the first kept ball when the server is behind what the page has', async () => {
+    const rewound = vi.fn();
+    const balls: number[] = [];
+    const client = new LiveClient({
+      matchId: 'demo', since: 5000, wsUrl: (id, since) => `ws://test/ws?matchId=${id}&since=${since}`, fetchBalls: async () => [],
+      onBall: (b) => balls.push(b.seq), onState: () => undefined, onRewound: rewound, createSocket: (url) => new FakeSocket(url), random: () => 0.5,
+    });
+    client.start();
+    FakeSocket.last.open();
+    await replayComplete(120);
+    expect(rewound).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(FakeSocket.last.url).toBe('ws://test/ws?matchId=demo&since=0');
+    FakeSocket.last.open();
+    await deliver(119, 120);
+    await replayComplete(120);
+    await deliver(121);
+    expect(balls).toEqual([119, 120, 121]);
+    expect(rewound).toHaveBeenCalledTimes(1);
+    client.close();
+  });
+});

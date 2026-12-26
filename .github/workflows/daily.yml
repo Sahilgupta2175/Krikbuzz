@@ -1,0 +1,40 @@
+name: Daily check of the live product
+
+# Things that go wrong without a push: the service is down, a match stopped, a package turned out to have a hole.
+# GitHub mails the owner when it fails. No passwords are given, so it only reads public pages.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+        working-directory: api
+      - run: npm run live-check -- --url https://krikbuzz-zqhe.onrender.com
+        working-directory: api
+
+  packages:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, web]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: ${{ matrix.app }}

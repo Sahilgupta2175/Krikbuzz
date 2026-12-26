@@ -17,3 +17,8 @@ it('follows the setting', () => {
   expect(spoken(...last('1 1 1 1 1 1'), 'overs')).toContain('End of over 1');
   expect(spoken(...last('1 1 1 1 1 1'), 'off')).toBeNull();
 });
+it('says that the target is reached, also in the middle of an over', () => {
+  expect(spoken(...last('1 6', 7), 'key')).toBe('SIX. Target reached. 7 for 0, 0.2 overs');
+  expect(spoken(...last('1 6', 7), 'overs')).toBe('SIX. Target reached. 7 for 0, 0.2 overs');
+  expect(spoken(...last('1 6', 7), 'off')).toBeNull();
+});

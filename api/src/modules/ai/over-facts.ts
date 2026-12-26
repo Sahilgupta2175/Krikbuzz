@@ -1,5 +1,6 @@
 // "Ask about this over": the same rule as the match fact sheet (facts.ts). Every figure is computed here from the
 // stored balls, the LLM only phrases it, and a template answers when there is no LLM. Pure: no I/O.
+import { plural } from '../../lib/words.js';
 import { isOutOfScope } from './answer-from-facts.js';
 import { ballSymbol, chipsIn, type FactBall, type FactChip } from './facts.js';
 import { mentions, normalise, onlyKnownWords } from './question-words.js';
@@ -79,7 +80,6 @@ export function buildOverFacts(input: OverFactsInput): OverFacts | null {
   return facts;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : (parts[0] ?? ''));
 
 // Understood here but not for the whole match, where "this over" is not on the fact sheet

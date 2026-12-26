@@ -192,7 +192,8 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 - Passwords: bcrypt, cost 12. Login gives the same error and takes similar time for an unknown email.
 - Sessions: JWT, HS256 pinned, 24 h. Signup can only create fans. Admin routes check the role on the server.
 - Input: every body is validated with zod and capped at 10 KB. SQL is parameterised.
-- Rate limits on signup, login, predictions, chat, Ask and simulate.
+- Rate limits on signup, login, predictions, chat, Ask and simulate, and one of 3,000 requests a minute per address over everything.
+- A user can delete the account with its predictions and messages. What is kept, and for how long, is on `/privacy`.
 - WebSocket is read-only, with per-IP and total connection caps, a heartbeat, and slow clients dropped.
 - Helmet and a CORS allow-list on the API; a Content Security Policy on the site.
 - CI scans the full git history for secrets and the web build for key-shaped strings.
@@ -220,11 +221,11 @@ The database refuses impossible rows: a wide or no-ball marked legal, a wicket w
 | Plain SQL, no ORM | The locking and window queries are the interesting part | More hand-written mapping |
 | Simulated match | No licensed live feed | Not real cricket data |
 | Token in `localStorage` | The API returns a bearer token in JSON | Readable by script if the site had an XSS hole; the CSP limits that |
-| `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate |
+| `DATABASE_SSL=no-verify` in production | Supabase's pooler certificate is not in Node's trust store | Traffic is encrypted but the server's identity is not verified. Fix: supply Supabase's CA certificate as `DATABASE_CA` and set `verify` ([steps](docs/15-deploy-guide.md)) |
 | Replay only covers stored balls | Bounded storage | A very old `since` replays from the oldest ball kept |
 
 ### Two processes, one database
-A Render deploy keeps the old instance running until 60 seconds after traffic moves to the new one ([Render docs](https://render.com/docs/deploys)), and a developer can point a laptop at the production database. So each match has one **driver**, decided in the database:
+A Render deploy keeps the old instance running until 60 seconds after traffic moves to the new one ([Render docs](https://render.com/docs/deploys)), and a developer can point a laptop at the production database (only with `ALLOW_REMOTE_DB=yes`). So each match has one **driver**, decided in the database:
 
 - every stored ball renews a lease on the match row (`sim_owner`, `sim_lease_until`);
 - `record_ball` refuses a process that does not hold the lease, or whose state is behind `last_seq`;
@@ -236,7 +237,7 @@ While following, fans see a ball about half a second later than the driver's fan
 
 ## 10. Checks
 
-- Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. CI runs lint, type check, tests and build on every push to `main`.
+- Unit and integration tests against a real PostgreSQL, contract tests for the API, and component and accessibility tests for the web app. Three journeys run in Chrome through the page, the API and a database: following the match, predicting after signing up, and chatting up to the limit. CI runs them with lint, type check, tests and build on every push to `main`. A daily job checks the live service.
 - [50-client load test](docs/reports/load-2026-12-22-local.md) with clients dropping and reconnecting: p95 26 ms, max 54 ms, no missed or repeated balls. Run on one local machine.
 - [The same test with a slow database](docs/reports/load-2026-12-22-slow-db.md) (80 ms each way, like an API and database on different continents): p95 96 ms, longest gap 2.8 s. Before the single round trip it was p95 1405 ms and 4.2 s.
 - [The same test against the live API](docs/reports/load-2026-12-22-live.md) (Render in Oregon, database in Frankfurt): p95 325 ms, max 475 ms, longest gap 2.8 s, no missed or repeated balls. Within the 1 s limit; above our own 250 ms p95 target, mostly the distance between the two regions.
