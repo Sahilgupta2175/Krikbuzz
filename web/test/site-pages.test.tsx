@@ -42,7 +42,7 @@ describe('system status', () => {
     expect((await row('Database')).textContent).toMatch(/Working/);
     expect((await row('Live match')).textContent).toMatch(/Working.*2 seconds ago.*12 fans/);
     expect((await row('Sign in with MyAuth')).textContent).toMatch(/Switched on/);
-    expect(screen.getByText(/abc1234/)).toBeTruthy();
+    expect(screen.queryByText(/abc1234/)).toBeNull(); // the version is for monitors, not for fans
   });
   it.each([
     ['Database', { ...healthy, db: false, status: 'degraded' }],
@@ -65,11 +65,11 @@ describe('system status', () => {
     let up = true;
     mockApi({ '/api/health': () => (up ? { status: 'ok' } : Promise.reject(new TypeError('Failed to fetch'))), '/api/status': () => healthy });
     renderAt('/status');
-    await screen.findByText('Everything is working.');
+    await screen.findByText(/12 fans connected/);
     up = false;
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText('The server does not answer.')).toBeTruthy();
-    expect(screen.queryByText(/abc1234/)).toBeNull();
+    expect(screen.queryByText(/12 fans connected/)).toBeNull();
     up = true;
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText('Everything is working.')).toBeTruthy();
