@@ -272,6 +272,10 @@ describe('match results', () => {
   const o = { chasingTeam: 'B', firstTeam: 'A', target: 160 };
   it('chasing side wins by the wickets left', () => expect(resultText({ ...o, runs: 161, wickets: 4 })).toBe('B won by 6 wickets'));
   it('first side wins by the shortfall', () => expect(resultText({ ...o, runs: 150, wickets: 10 })).toBe('A won by 9 runs'));
+  it('one is one: 1 wicket, 1 run', () => {
+    expect(resultText({ ...o, runs: 160, wickets: 9 })).toBe('B won by 1 wicket');
+    expect(resultText({ ...o, runs: 158, wickets: 10 })).toBe('A won by 1 run');
+  });
   it('level scores tie', () => expect(resultText({ ...o, runs: 159, wickets: 7 })).toBe('Match tied'));
 });
 
@@ -301,5 +305,19 @@ describe('realistic T20 numbers', () => {
     expect(avgRuns).toBeLessThan(200);
     expect(avgWickets).toBeGreaterThan(3);
     expect(avgWickets).toBeLessThan(8.5);
+  });
+});
+
+describe('a run out on the winning run', () => {
+  it('does not cost a wicket: the match was over when the run was completed', () => {
+    const before: SimState = { ...make({ innings: 2 }), inningsInMatch: 2, target: 100, runs: 99, wickets: 9, nextBatter: 11, legalBalls: 60, overNo: 10 };
+    let wins = 0;
+    for (let rng = 1; rng < 5000; rng++) {
+      const step = nextDelivery({ ...before, rng });
+      if (!step.matchEnded || step.after.runs < 100) continue;
+      wins++;
+      expect([step.delivery.wicket, step.delivery.dismissal, step.result]).toEqual([false, null, expect.stringMatching(/ won by 1 wicket$/)]);
+    }
+    expect(wins).toBeGreaterThan(1000);
   });
 });

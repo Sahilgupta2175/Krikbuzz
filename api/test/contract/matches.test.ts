@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { pool } from '../../src/db/pool.js';
@@ -259,5 +259,31 @@ describe('C11 POST /api/matches/:id/simulate (admin only)', () => {
     expect(fourth.status).toBe(409);
     expect(fourth.body.error.code).toBe('TOO_MANY_SIMULATIONS');
     await simulator.stopAll();
+  });
+});
+
+// 50 visitors on the front page ask for the same list and the same balls every 5 seconds. With the database far away that
+// took 3 s for everybody (audit, SCALE-001): only four connections serve them all.
+describe('simultaneous readers share one query', () => {
+  it.each([
+    ['the match list', () => '/api/matches', 1],
+    ['one match', (id: string) => `/api/matches/${id}`, 2],
+    ['the balls after a number', (id: string) => `/api/matches/${id}/balls?since=0`, 1],
+  ])('%s', async (_name, path, queries) => {
+    const id = await createTestMatch({ overs: 2 });
+    const r = new MatchRunner(id, { minMs: 5, maxMs: 10, seed: () => 7 });
+    for (let i = 0; i < 3; i++) await r.stepOnce();
+    const app = createApp();
+    const server = app.listen(0);
+    const query = vi.spyOn(pool, 'query');
+    const all = await Promise.all(Array.from({ length: 50 }, () => request(server).get(path(id))));
+    expect(query.mock.calls.length).toBeLessThanOrEqual(queries * 3); // 50 readers, never 50 queries
+    query.mockRestore();
+    expect(new Set(all.map((x) => JSON.stringify([x.status, x.body]))).size).toBe(1);
+    expect(all[0]?.status).toBe(200);
+
+    await r.stepOnce(); // nothing is kept: the next reader sees the next ball
+    expect(JSON.stringify((await request(server).get(path(id))).body)).not.toBe(JSON.stringify(all[0]?.body));
+    server.close();
   });
 });

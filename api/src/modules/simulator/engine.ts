@@ -2,6 +2,7 @@
 //   nextDelivery(state) -> { delivery, after, inningsEnded, matchEnded, result }
 // No I/O and no clock. The same state always produces the same delivery, and the whole state is
 // plain JSON, so it is saved with every ball and a restart continues exactly where it stopped.
+import { plural } from '../../lib/words.js';
 import { nextRandom } from './rng.js';
 import { BOWLER_SLOTS, DEMO_PAIRINGS, FRANCHISES } from './squads.js';
 
@@ -171,9 +172,9 @@ const BYE_RUNS: readonly (readonly [number, number])[] = [[1, 60], [2, 25], [4, 
 const RUN_OUT_RUNS: readonly (readonly [number, number])[] = [[0, 60], [1, 30], [2, 10]];
 
 export function resultText(o: { chasingTeam: string; firstTeam: string; target: number; runs: number; wickets: number }): string {
-  if (o.runs >= o.target) return `${o.chasingTeam} won by ${10 - o.wickets} wickets`;
+  if (o.runs >= o.target) return `${o.chasingTeam} won by ${plural(10 - o.wickets, 'wicket')}`;
   if (o.runs === o.target - 1) return 'Match tied';
-  return `${o.firstTeam} won by ${o.target - 1 - o.runs} runs`;
+  return `${o.firstTeam} won by ${plural(o.target - 1 - o.runs, 'run')}`;
 }
 
 export function nextDelivery(prev: SimState): Step {
@@ -208,7 +209,9 @@ export function nextDelivery(prev: SimState): Step {
     if (outcome === 'wicket') {
       const dismissal = pick(DISMISSALS, draw);
       const runs = dismissal === 'run out' ? pick(RUN_OUT_RUNS, draw) : 0;
-      d = { ...base, legal: true, runs_bat: runs, extras: 0, extra_type: null, wicket: true, dismissal };
+      // Once the winning run is completed the match is over, so nobody can be run out after it
+      const won = s.target !== null && s.runs + runs >= s.target;
+      d = { ...base, ...none, legal: true, runs_bat: runs, wicket: !won, dismissal: won ? null : dismissal };
       runsRun = runs;
     } else if (outcome === 'bye' || outcome === 'legbye') {
       const extras = pick(BYE_RUNS, draw);

@@ -29,9 +29,15 @@ export class RecentBalls {
     else this.apply(msg);
   }
 
+  /** The last ball known here. 0: none yet */
+  get last(): number {
+    return this.balls.at(-1)?.seq ?? 0;
+  }
+
   /** The balls after `seq`, or null if there is no such match */
   async after(seq: number): Promise<BallMessage[] | null> {
-    if (Date.now() >= this.freshUntil && !(await (this.loading ??= this.reload()))) return null;
+    // A fan who is ahead has a ball that another server stored, or numbers of a database that was put back: look again
+    if ((Date.now() >= this.freshUntil || seq > this.last) && !(await (this.loading ??= this.reload()))) return null;
     return this.balls.slice(Math.max(0, seq + 1 - (this.balls[0]?.seq ?? 0)));
   }
 
@@ -59,7 +65,7 @@ export class RecentBalls {
       if (ball) this.balls[i] = { ...ball, commentary: msg.text as string, commentary_source: msg.source as string };
       return;
     }
-    const last = this.balls.at(-1)?.seq ?? 0;
+    const { last } = this;
     if (seq <= last) return;
     if (seq > last + 1 || this.balls.length - this.loaded >= MAX_GROWTH) {
       this.freshUntil = 0; // the next fan loads again

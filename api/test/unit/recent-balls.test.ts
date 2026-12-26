@@ -52,6 +52,16 @@ describe('RecentBalls: a crowd joining together costs one load (KB-08)', () => {
     expect(await recent.after(99_999_999)).toEqual([]);
   });
 
+  it('a fan ahead of the copy makes it load again, because another server may have stored more', async () => {
+    const { recent, db, load } = setup(1, 10);
+    await recent.after(0);
+    db.to = 12;
+    expect(await recent.after(12)).toEqual([]);
+    expect([recent.last, load.mock.calls.length]).toEqual([12, 2]);
+    expect(await recent.after(500)).toEqual([]); // ahead of the match itself: the database was put back
+    expect(recent.last).toBe(12);
+  });
+
   it('works from the first ball of a match that has none yet', async () => {
     const { recent, load } = setup(1, 0);
     expect(await recent.after(0)).toEqual([]);

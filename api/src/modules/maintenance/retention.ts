@@ -1,5 +1,7 @@
 import type { Pool } from 'pg';
+import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
+import { commentary } from '../ai/commentary.js';
 import { pruneChat } from '../chat/chat.repo.js';
 import { chatLimiter } from '../chat/chat.service.js';
 import { prunePush } from '../push/push.repo.js';
@@ -24,6 +26,7 @@ export function startRetention(pool: Pool, everyMs = 10 * 60_000): () => void {
       .then(() => pruneChat(pool, 48)) // chat is kept for 48 hours (docs/07 privacy)
       .then((n) => n > 0 && logger.info({ chat_pruned: n }, 'retention'))
       .then(() => prunePush(pool)) // a browser's address is kept only while its alerts are on
+      .then(() => (env.COMMENTARY === 'on' ? commentary.fill() : undefined))
       .catch((err: unknown) => logger.error({ err }, 'retention failed'));
   }, everyMs);
   timer.unref();

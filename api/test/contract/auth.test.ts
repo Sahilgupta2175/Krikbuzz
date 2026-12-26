@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { pool } from '../../src/db/pool.js';
@@ -130,6 +131,13 @@ describe('C3 POST /api/auth/login', () => {
     expect(unknown.status).toBe(401);
     expect(wrong.body).toEqual(unknown.body);
     expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('does the same work for an unknown email, so the time does not tell which emails exist', async () => {
+    const compare = vi.spyOn(bcrypt, 'compare');
+    await request(app).post('/api/auth/login').send({ email: uniqueEmail(), password: 'wrong-password-1' });
+    expect(compare).toHaveBeenCalledWith('wrong-password-1', expect.stringMatching(/^\$2[aby]\$04\$.{53}$/)); // a real hash with the real cost
+    compare.mockRestore();
   });
 
   it('returns 400 for a missing password', async () => {

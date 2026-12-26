@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
+import { shared } from '../../lib/shared.js';
 import { parseInput } from '../../lib/validate.js';
 import { ballsSince } from './balls.repo.js';
 import { getMatchItem, getMatchRow, listInnings, listMatches } from './matches.repo.js';
@@ -13,15 +14,18 @@ const notFound = () => new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
 
 // C4 GET /api/matches -> { matches: [...] }
 matchesRouter.get('/', async (_req, res) => {
-  res.json({ matches: await listMatches(pool) });
+  res.json({ matches: await shared('matches', () => listMatches(pool)) });
 });
 
 // GET /api/matches/:id -> { match: {..., innings: [...]} }
 matchesRouter.get('/:id', async (req, res) => {
   const id = matchIdParam(req);
-  const match = await getMatchItem(pool, id);
+  const match = await shared(`match ${id}`, async () => {
+    const item = await getMatchItem(pool, id);
+    return item && { ...item, innings: await listInnings(pool, id, item.overs_per_innings) };
+  });
   if (!match) throw notFound();
-  res.json({ match: { ...match, innings: await listInnings(pool, id, match.overs_per_innings) } });
+  res.json({ match });
 });
 
 const Limit = z.coerce.number().int().min(1).max(2000);
@@ -37,6 +41,7 @@ matchesRouter.get('/:id/balls', async (req, res) => {
   const since = rawSince === undefined ? 0 : Number(rawSince);
   const limit = req.query.limit === undefined ? 2000 : parseInput(Limit, req.query.limit);
 
-  if (!(await getMatchRow(pool, id))) throw notFound();
-  res.json({ balls: await ballsSince(pool, id, since, limit) });
+  const balls = await shared(`balls ${id} ${since} ${limit}`, () => ballsSince(pool, id, since, limit));
+  if (balls.length === 0 && !(await getMatchRow(pool, id))) throw notFound();
+  res.json({ balls });
 });

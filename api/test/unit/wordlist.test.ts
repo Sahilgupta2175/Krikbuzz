@@ -84,3 +84,8 @@ describe('wordlist moderation: abuse it once let through (KB-10)', () => {
     'call me on 9876543210', '98765 43210', '+91 98765-43210', '+919876543210'])('link or contact details: %j', (t) =>
     expect(wordlistVerdict(t)).toEqual({ blocked: true, reason: 'link' }));
 });
+
+describe('wordlist moderation: names and insults found by the audit (SEC-007)', () => {
+  it.each(['Shitij is batting well', 'Shitanshu Kotak', "Shitij's six", 'that umpire is useless', 'rubbish bowling', 'the ball is trash now'])('allows %j', (t) => expect(wordlistVerdict(t).blocked).toBe(false));
+  it.each(['you are trash', 'u r useless', 'you guys are garbage', 'go die', 'go and die', 'fu\u0441k this', '\u0455hit'])('blocks %j', (t) => expect(wordlistVerdict(t).blocked).toBe(true));
+});

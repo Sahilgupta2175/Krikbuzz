@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import { pool as defaultPool } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { wordlistVerdict } from '../chat/wordlist.js';
+import { ballsSince } from '../matches/balls.repo.js';
 import type { BallMessage } from '../matches/serializers.js';
 import { hub as defaultHub, type Hub } from '../realtime/hub.js';
 import type { LlmBudget } from './budget.js';
@@ -117,6 +118,15 @@ export function createCommentary(deps: CommentaryDeps = {}) {
       if (queue.length >= MAX_QUEUE) start({ ...(queue.shift() as (typeof queue)[number]), templateOnly: true });
       queue.push({ matchId, ball: toCommentaryBall(ball), templateOnly: false });
       pump();
+    },
+    /** Writes the lines that were lost when a server stopped or the database failed. A younger ball may still get its own. */
+    async fill(): Promise<void> {
+      const { rows } = await db.query<{ match_id: string; before: string }>(
+        `select match_id, min(seq) - 1 as before from balls where commentary is null and created_at < now() - interval '1 minute' group by match_id`);
+      for (const { match_id, before } of rows) {
+        const old = (await ballsSince(db as Pool, match_id, Number(before), 2000)).filter((b) => b.commentary === null && Date.now() - Date.parse(b.created_at) > 60_000);
+        for (const ball of old) await run({ matchId: match_id, ball: toCommentaryBall(ball), templateOnly: true });
+      }
     },
     /** Resolves when everything queued so far has finished (tests, graceful shutdown) */
     drain(): Promise<void> {

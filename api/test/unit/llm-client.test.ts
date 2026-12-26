@@ -81,6 +81,35 @@ describe('createLlmClient', () => {
     expect(fetchFn).toHaveBeenCalledTimes(4); // it failed again, so it is closed again straight away
   });
 
+  // Commentary makes most of the calls and matters least. The budget keeps room for the others; so must the breaker.
+  it('failing commentary does not stop moderation, but a 429 stops both, because it counts for the account', async () => {
+    let answer = () => status(500);
+    const fetchFn = vi.fn(async () => answer());
+    const c = createLlmClient([primary], { fetchFn: fetchFn as unknown as typeof fetch });
+    for (let i = 0; i < 4; i++) await c.complete({ ...opts, purpose: 'commentary' });
+    expect(fetchFn).toHaveBeenCalledTimes(3); // the fourth was not sent
+    answer = () => ok('block');
+    expect(await c.complete({ ...opts, purpose: 'moderation' })).toBe('block');
+
+    answer = () => status(429);
+    await c.complete({ ...opts, purpose: 'ask' });
+    const calls = fetchFn.mock.calls.length;
+    await c.complete({ ...opts, purpose: 'moderation' });
+    expect(fetchFn).toHaveBeenCalledTimes(calls);
+  });
+
+  it('the time limit is for the whole call, also with two providers that never answer', async () => {
+    const asked: string[] = [];
+    const never = (url: string, init: RequestInit) => (asked.push(url), new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted')))));
+    const c = createLlmClient([primary, fallback], { fetchFn: never as unknown as typeof fetch });
+    const alive = setInterval(() => undefined, 50); // AbortSignal.timeout alone does not keep the process running
+    const started = Date.now();
+    expect(await c.complete({ ...opts, timeoutMs: 300 })).toBeNull();
+    clearInterval(alive);
+    expect(asked).toHaveLength(2); // the first one leaves time for the second
+    expect(Date.now() - started).toBeLessThan(450);
+  });
+
   it('a success resets the failure count', async () => {
     const answers = [status(500), status(500), ok('fine'), status(500), status(500), ok('fine')];
     const fetchFn = vi.fn(async () => answers.shift() as Response);

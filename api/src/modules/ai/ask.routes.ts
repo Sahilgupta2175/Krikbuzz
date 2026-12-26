@@ -3,6 +3,7 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../lib/errors.js';
+import { cleanLine } from '../../lib/text.js';
 import { parseInput } from '../../lib/validate.js';
 import { optionalAuth } from '../auth/auth.middleware.js';
 import { matchIdParam } from '../matches/params.js';
@@ -10,11 +11,8 @@ import { asker } from './ask.service.js';
 
 export const askRouter = Router();
 
-// One clean line: control characters and invisible joiners are removed, whitespace collapsed
-const clean = (s: string) => s.replace(/[\u200B\u200C\u2060\uFEFF\u00AD]/g, '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
-
 const AskBody = z.object({
-  question: z.string().transform(clean).pipe(z.string().min(1, 'Ask a question first').max(300, 'Use at most 300 characters')),
+  question: z.string().transform(cleanLine).pipe(z.string().min(1, 'Ask a question first').max(300, 'Use at most 300 characters')),
   // Optional: limit the question to one over, numbered like the balls (innings from 1, over from 0)
   over: z.object({ innings: z.number().int().min(1).max(2_000_000_000), over: z.number().int().min(0).max(999) }).optional(),
 });

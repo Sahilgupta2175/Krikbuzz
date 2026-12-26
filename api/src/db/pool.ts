@@ -1,19 +1,17 @@
 import pg from 'pg';
-import { env } from '../config/env.js';
+import { env, isLocalDatabase } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 
 function sslOption(): pg.PoolConfig['ssl'] {
-  const host = new URL(env.DATABASE_URL).hostname;
-  const local = ['localhost', '127.0.0.1', '::1'].includes(host);
   switch (env.DATABASE_SSL) {
     case 'disable':
       return false;
     case 'no-verify':
       return { rejectUnauthorized: false };
     case 'verify':
-      return true;
+      return env.DATABASE_CA ? { ca: env.DATABASE_CA } : true;
     default:
-      return local ? false : true;
+      return !isLocalDatabase(env.DATABASE_URL);
   }
 }
 

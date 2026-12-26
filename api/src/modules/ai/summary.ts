@@ -1,6 +1,7 @@
 // Innings summary (G2, docs/12 section 7). Code works out the facts and picks the 3 highlights in a fixed order;
 // the LLM may only phrase them. Pure: no I/O.
 import { z } from 'zod';
+import { plural } from '../../lib/words.js';
 import { buildFacts, type FactBall, type FactsInput } from './facts.js';
 
 export type SummaryFacts = {
@@ -95,13 +96,12 @@ export function buildSummaryFacts(input: FactsInput, result: string | null): Sum
 
 /** The three highlights, always in this order of preference. Boundaries and run rate always exist, so there are always three. */
 export function pickHighlights(f: SummaryFacts): [string, string, string] {
-  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const candidates: (string | null)[] = [
     f.top_scorer ? `${f.top_scorer.name} top scored with ${f.top_scorer.runs} off ${plural(f.top_scorer.balls, 'ball')}` : null,
     f.best_bowler ? `${f.best_bowler.name} took ${f.best_bowler.wickets} for ${f.best_bowler.runs}` : null,
     f.turning_point ? `The turning point: ${f.turning_point.batter} was ${f.turning_point.dismissal} in over ${f.turning_point.over}, making it ${f.turning_point.score_at}` : null,
-    f.biggest_over ? `Over ${f.biggest_over.over} was the biggest, going for ${f.biggest_over.runs} runs` : null,
-    `${plural(f.fours, 'four')} and ${f.sixes === 1 ? '1 six' : `${f.sixes} sixes`} in the innings`,
+    f.biggest_over ? `Over ${f.biggest_over.over} was the biggest, going for ${plural(f.biggest_over.runs, 'run')}` : null,
+    `${plural(f.fours, 'four')} and ${plural(f.sixes, 'six', 'sixes')} in the innings`,
     `Scored at ${f.run_rate} an over`,
   ];
   const picked = candidates.filter((c): c is string => c !== null).slice(0, 3);

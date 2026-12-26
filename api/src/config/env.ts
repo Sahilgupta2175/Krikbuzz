@@ -18,6 +18,10 @@ const EnvSchema = z.object({
   // auto = verify the server certificate except for localhost. no-verify = encrypted but unverified
   // (only if the host's certificate chain cannot be verified). Do not add ?sslmode= to DATABASE_URL.
   DATABASE_SSL: z.enum(['auto', 'verify', 'no-verify', 'disable']).default('auto'),
+  // The certificate (PEM) that signed the database's own, for a host that Node does not know. Used with `verify`.
+  DATABASE_CA: optional(z.string().includes('BEGIN CERTIFICATE')),
+  // A server that is not in production changes the database at every start, so a remote one has to be asked for
+  ALLOW_REMOTE_DB: z.enum(['yes', 'no']).default('no'),
 
   // docs/07: at least 32 random bytes. `openssl rand -base64 48`
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
@@ -47,6 +51,13 @@ const EnvSchema = z.object({
 }).refine((e) => e.SIM_BALL_MIN_MS <= e.SIM_BALL_MAX_MS, {
   path: ['SIM_BALL_MIN_MS'],
   message: 'SIM_BALL_MIN_MS must not exceed SIM_BALL_MAX_MS',
+}).superRefine((e, ctx) => {
+  if (e.NODE_ENV !== 'production') return;
+  // The values of .env.example are long enough to pass the checks above, and everybody can read them
+  for (const key of ['JWT_SECRET', 'SEED_ADMIN_PASSWORD', 'SEED_FAN_PASSWORD'] as const) {
+    if (/^(replace-with|change-me)/.test(e[key])) ctx.addIssue({ code: 'custom', path: [key], message: 'still has the value of .env.example' });
+  }
+  if (e.BCRYPT_COST < 10) ctx.addIssue({ code: 'custom', path: ['BCRYPT_COST'], message: 'must be at least 10 in production' });
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -58,6 +69,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment: ${problems}`);
   }
   return parsed.data;
+}
+
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
+export const isLocalDatabase = (url: string) => LOCAL.includes(new URL(url).hostname);
+
+/** Starting migrates the schema and resets the demo logins. `onRender`: a real server, also if its NODE_ENV was forgotten. */
+export function assertOwnDatabase(e: Env, onRender: boolean): void {
+  if (e.NODE_ENV === 'production' || onRender || e.ALLOW_REMOTE_DB === 'yes' || isLocalDatabase(e.DATABASE_URL)) return;
+  throw new Error('DATABASE_URL is a remote database, and starting this server would change it. Use the local one (docker compose up -d), or set ALLOW_REMOTE_DB=yes if you mean it.');
 }
 
 export const env = loadEnv();

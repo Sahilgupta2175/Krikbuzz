@@ -1,6 +1,7 @@
 // Answers a question straight from the fact sheet with no LLM (M6, docs/12 section 4.4). Used when the LLM is not
 // configured, is down, or produced something the number guard rejected, so "Ask the match" always works and
 // never invents anything. Pure.
+import { plural } from '../../lib/words.js';
 import type { Facts } from './facts.js';
 import { mentions, normalise as norm, onlyKnownWords } from './question-words.js';
 
@@ -20,8 +21,6 @@ export function isOutOfScope(question: string): boolean {
   return FUTURE.test(q) || ELSEWHERE.test(q) || OVERRIDE.test(q);
 }
 
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-
 /** `whole`: the figure is for the whole innings, so it must not answer "who hit the most sixes?" */
 type Intent = { id: string; whole?: true; test: (q: string, f: Facts) => boolean; say: (f: Facts) => string };
 
@@ -35,8 +34,8 @@ function playerAnswer(name: string, q: string, f: Facts): string | null {
     return `${bowl.name} has figures of ${bowl.wickets}/${bowl.runs} from ${bowl.overs} overs (economy ${bowl.economy}).`;
   }
   if (!bat || onlyBowlersHave.test(q)) return null;
-  const detail = bat.fours + bat.sixes > 0 || /four|six|boundar/.test(q) ? ` (${plural(bat.fours, 'four')}, ${plural(bat.sixes, 'six').replace(/sixs$/, 'sixes')})` : '';
-  return `${bat.name} has ${bat.runs} off ${bat.balls} balls${detail}${bat.out ? `, out ${bat.out}` : ', not out'}.`;
+  const detail = bat.fours + bat.sixes > 0 || /four|six|boundar/.test(q) ? ` (${plural(bat.fours, 'four')}, ${plural(bat.sixes, 'six', 'sixes')})` : '';
+  return `${bat.name} has ${bat.runs} off ${plural(bat.balls, 'ball')}${detail}${bat.out === 'run out' ? ', run out' : bat.out ? `, out ${bat.out}` : ', not out'}.`;
 }
 
 const INTENTS: Intent[] = [
@@ -46,17 +45,17 @@ const INTENTS: Intent[] = [
   },
   {
     id: 'last_over', test: (q) => /last over|previous over|over before/.test(q),
-    say: (f) => (f.last_over ? `Over ${f.last_over.over} went for ${f.last_over.runs} runs: ${f.last_over.balls}.` : 'No over has been completed yet.'),
+    say: (f) => (f.last_over ? `Over ${f.last_over.over} went for ${plural(f.last_over.runs, 'run')}: ${f.last_over.balls}.` : 'No over has been completed yet.'),
   },
   {
     id: 'required_rate', test: (q, f) => /required|\brrr\b/.test(q) && f.required_run_rate !== undefined,
-    say: (f) => `${f.batting_team} need ${f.runs_needed} off ${f.balls_remaining} balls, a required rate of ${f.required_run_rate}.`,
+    say: (f) => `${f.batting_team} need ${f.runs_needed} off ${plural(f.balls_remaining, 'ball')}, a required rate of ${f.required_run_rate}.`,
   },
   {
     id: 'target', test: (q) => /\b(need|needs|needed|target|chase|chasing|require|required|to win|chahiye|chahie)\b/.test(q),
     say: (f) =>
       f.target !== undefined
-        ? `The target is ${f.target}. ${f.batting_team} need ${f.runs_needed} off ${f.balls_remaining} balls.`
+        ? `The target is ${f.target}. ${f.batting_team} need ${f.runs_needed} off ${plural(f.balls_remaining, 'ball')}.`
         : 'There is no target yet: this is the first innings.',
   },
   {
@@ -65,20 +64,20 @@ const INTENTS: Intent[] = [
   },
   {
     id: 'top_scorer', test: (q) => /top scor|highest scor|most runs|best bat|leading (run|scor)|who (has )?scored the most/.test(q),
-    say: (f) => (f.top_scorer ? `${f.top_scorer.name} is the top scorer with ${f.top_scorer.runs} off ${f.top_scorer.balls} balls.` : NOT_STARTED),
+    say: (f) => (f.top_scorer ? `${f.top_scorer.name} is the top scorer with ${f.top_scorer.runs} off ${plural(f.top_scorer.balls, 'ball')}.` : NOT_STARTED),
   },
   {
     id: 'best_bowler', test: (q) => /best bowl|most wickets|leading wicket|top wicket|who took the most/.test(q),
     say: (f) => (f.best_bowler ? `${f.best_bowler.name} has the best figures: ${f.best_bowler.wickets}/${f.best_bowler.runs}.` : 'No bowler has taken a wicket yet.'),
   },
   { id: 'wickets', whole: true, test: (q) => /wicket|\bdown\b|\blost\b|fallen/.test(q), say: (f) => `${plural(f.wickets, 'wicket')} ${f.wickets === 1 ? 'has' : 'have'} fallen (${f.score}).` },
-  { id: 'sixes', whole: true, test: (q) => /\bsix(es)?\b/.test(q), say: (f) => `${plural(f.sixes, 'six').replace(/sixs$/, 'sixes')} so far.` },
+  { id: 'sixes', whole: true, test: (q) => /\bsix(es)?\b/.test(q), say: (f) => `${plural(f.sixes, 'six', 'sixes')} so far.` },
   { id: 'fours', whole: true, test: (q) => /\bfours?\b|boundar/.test(q), say: (f) => `${plural(f.fours, 'four')} so far.` },
   {
     id: 'extras', whole: true, test: (q) => /extras?|\bwides?\b|no.?balls?|\bbyes?\b/.test(q),
-    say: (f) => `${f.extras} extras: ${f.extras_detail.wides} from wides, ${f.extras_detail.no_balls} no-balls, ${f.extras_detail.byes} byes and ${f.extras_detail.leg_byes} leg-byes.`,
+    say: (f) => `${plural(f.extras, 'extra')}: ${f.extras_detail.wides} from wides, ${plural(f.extras_detail.no_balls, 'no-ball')}, ${plural(f.extras_detail.byes, 'bye')} and ${plural(f.extras_detail.leg_byes, 'leg-bye')}.`,
   },
-  { id: 'balls_left', test: (q) => /\b(balls|overs)\b.*\b(left|remaining|remain|to go|baki|bacha|bache)\b|how many balls/.test(q), say: (f) => `${f.balls_remaining} balls are left in the innings.` },
+  { id: 'balls_left', test: (q) => /\b(balls|overs)\b.*\b(left|remaining|remain|to go|baki|bacha|bache)\b|how many balls/.test(q), say: (f) => `${plural(f.balls_remaining, 'ball')} ${f.balls_remaining === 1 ? 'is' : 'are'} left in the innings.` },
   { id: 'overs', test: (q) => /how many overs|overs (bowled|done|gone)|which over/.test(q), say: (f) => `${f.overs} overs have been bowled.` },
   {
     id: 'previous', test: (q) => /first innings|previous innings|batted first|set a target|they scored/.test(q),
@@ -132,7 +131,8 @@ export function answerFromFacts(question: string, f: Facts): string | null {
     if (intent.id !== 'score' || /conced/.test(q)) return null;
     return beforeScore ?? `${f.bowling_team} have not batted yet.`;
   }
-  if (f.balls_bowled === 0 && intent.id !== 'previous') return NOT_STARTED;
+  // Not balls_bowled: that counts legal balls, and an innings can open with a wide
+  if (f.current_bowler === undefined && intent.id !== 'previous') return NOT_STARTED;
   return intent.say(f);
 }
 

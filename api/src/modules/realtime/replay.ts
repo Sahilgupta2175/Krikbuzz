@@ -67,8 +67,10 @@ export class ReplayChannel {
    * stored balls in order, at most `pageSize` of them. A short page ends the replay: the fan was subscribed
    * first, so any ball stored after that query is already in the buffer. Asking again until a page came back
    * empty never finishes when queries queue for longer than the gap between balls.
+   * `matchIsAt`: only for a fan who is ahead of the match, because the database was put back. The closing message then says
+   * where the match is, so the page can start again. Without it, it would say "Live" and wait for numbers far away.
    */
-  async run(fetchPage: (afterSeq: number) => Promise<LiveMessage[]>, pageSize = 1): Promise<void> {
+  async run(fetchPage: (afterSeq: number) => Promise<LiveMessage[]>, pageSize = 1, matchIsAt?: number): Promise<void> {
     for (;;) {
       const page = await fetchPage(this.lastBallSeq);
       if (this.closed) return;
@@ -80,7 +82,7 @@ export class ReplayChannel {
     const held = this.buffer;
     this.buffer = [];
     for (const { msg, text } of held) this.emitLive(msg, text);
-    this.o.emit(JSON.stringify({ type: 'replay_complete', match_id: this.o.matchId, last_seq: this.lastBallSeq }));
+    this.o.emit(JSON.stringify({ type: 'replay_complete', match_id: this.o.matchId, last_seq: matchIsAt ?? this.lastBallSeq }));
     this.buffering = false;
   }
 
