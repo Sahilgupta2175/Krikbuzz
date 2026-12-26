@@ -15,20 +15,24 @@ Signing up with a very common password such as `password123` is refused on purpo
 
 ## Feature status
 
-| | Feature |
-| --- | --- |
-| M1 | Sign up, log in, fan and admin roles |
-| M2 | Live score, every ball stored in order |
-| M3 | Every ball to every fan within 1 second, missed balls replayed. 50 fans on the live link: slowest ball 799 ms, none missed |
-| M4 | Over predictions and live leaderboard |
-| M5 | Fan chat with rate limit and moderation |
-| M6 | AI commentary and "Ask the match" |
-| M7 | Phone-first, keyboard and screen reader basics |
-| G1 | Two servers with Redis |
-| G2 | AI summary of an innings |
-| Bonus | Offline scorecard |
-| Bonus | Wicket notifications |
-| Bonus | Ask by voice |
+✅ checked on the live link · 🟨 live, tested locally, not fully checked on the link · ⬜ not built
+
+| | Feature | Status |
+| --- | --- | --- |
+| M1 | Sign up, log in, fan and admin roles | ✅ |
+| M2 | Live score, every ball stored in order | ✅ |
+| M3 | Every ball to every fan within 1 second, missed balls replayed. 50 fans on the live link: slowest ball 799 ms, none missed | ✅ |
+| M4 | Over predictions and live leaderboard | ✅ |
+| M5 | Fan chat with rate limit and moderation | ✅ |
+| M6 | AI commentary and "Ask the match" | ✅ |
+| M7 | Phone-first, keyboard and screen reader basics | ✅ |
+| G1 | Two servers with Redis | ⬜ |
+| G2 | AI summary of an innings | ✅ |
+| Bonus | Offline scorecard | ✅ |
+| Bonus | Wicket notifications | ✅ |
+| Bonus | Ask by voice | ✅ |
+
+Not tried yet: a real screen reader, a real voice, notifications on a phone, and "Ask", moderation and the summary with the live AI model.
 
 ## Setup
 
