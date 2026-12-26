@@ -1,4 +1,4 @@
--- 009_row_level_security: closes the tables to Supabase's own public API (KB-48).
+-- 009_row_level_security: closes the tables to Supabase's own public API.
 -- That API serves every table of this schema to whoever has the project's public key. We never use it. With Row Level
 -- Security and no policy it shows and changes nothing. The server owns the tables, so nothing changes for it.
 --

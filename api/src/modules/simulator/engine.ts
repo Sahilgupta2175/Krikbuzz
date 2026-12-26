@@ -1,8 +1,8 @@
-// The simulator engine: a pure, seeded state machine (docs/13 section 5).
+// The simulator engine: a pure, seeded state machine.
 //   nextDelivery(state) -> { delivery, after, inningsEnded, matchEnded, result }
 // No I/O and no clock. The same state always produces the same delivery, and the whole state is
 // plain JSON, so it is saved with every ball and a restart continues exactly where it stopped.
-import { plural } from '../../lib/words.js';
+import { plural } from '../../lib/text.js';
 import { nextRandom } from './rng.js';
 import { BOWLER_SLOTS, DEMO_PAIRINGS, FRANCHISES } from './squads.js';
 
@@ -145,7 +145,7 @@ export const matchTeams = (s: SimState) => ({ team_a: teamName(s.firstBatting), 
 
 type LegalOutcome = 'dot' | '1' | '2' | '3' | '4' | '6' | 'wicket' | 'bye' | 'legbye';
 
-// Base weights in percent (docs/13 section 5.3), scaled by phase of the innings and chase pressure
+// Base weights in percent, scaled by phase of the innings and chase pressure
 function outcomeWeights(s: SimState): [LegalOutcome, number][] {
   const powerplay = s.overNo < 6;
   const death = s.overNo >= s.oversPerInnings - 4;

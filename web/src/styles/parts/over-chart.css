@@ -1,0 +1,110 @@
+/* The chart of runs in each over. Layout inside a part uses Tailwind classes. */
+@layer components {
+  /* Runs each over */
+  .chart:focus-visible {
+    border-radius: 8px;
+  }
+  .chart {
+    --tall: 82px;
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    height: 142px;
+    margin: 6px -4px 0;
+    touch-action: pan-y;
+    cursor: pointer;
+  }
+  .chart .c {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 24px;
+    border-radius: 8px;
+  }
+  .chart .c.on {
+    background: var(--tint);
+  }
+  .chart .b {
+    width: min(62%, 16px);
+    border-radius: 5px 5px 2px 2px;
+    background: color-mix(in srgb, var(--accent) 48%, var(--card));
+    transform-origin: 50% 100%;
+  }
+  .chart .on .b {
+    background: var(--accent);
+  }
+  .chart .b.up {
+    animation: up 0.26s var(--ease) both;
+  }
+  @keyframes up {
+    from {
+      transform: scaleY(var(--from, 0));
+    }
+  }
+  .chart .b.no {
+    height: 3px;
+    width: 5px;
+    border-radius: 3px;
+    background: var(--edge);
+    opacity: 0.55;
+  }
+  .chart .w {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--out);
+    margin-bottom: 3px;
+  }
+  .chart .v {
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart .t {
+    position: absolute;
+    bottom: 2px;
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    color: var(--soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart .o {
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--ink);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent) 48%, var(--card));
+  }
+  .legend .lw {
+    border-radius: 50%;
+    width: 8px;
+    height: 8px;
+    background: var(--out);
+  }
+  .legend .lo {
+    height: 3px;
+    width: 14px;
+    background: var(--ink);
+  }
+}

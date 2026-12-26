@@ -3,8 +3,8 @@ import { act, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfflineScorecard } from '../src/features/live/OfflineScorecard';
-import { makeBall } from './helpers';
-import { detail } from './render';
+import { makeBall } from './helpers/socket';
+import { detail } from './helpers/render';
 
 const snapshot = { saved_at: Date.now(), match: detail(), balls: [makeBall(1)] };
 const client = new QueryClient();

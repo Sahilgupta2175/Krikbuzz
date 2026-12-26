@@ -7,7 +7,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     rules: {
-      // docs/08: no `any`, use unknown + zod
+      // no `any`: use unknown and zod
       '@typescript-eslint/no-explicit-any': 'error',
       // Express identifies error handlers by their 4 arguments, so `_next` must stay
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],

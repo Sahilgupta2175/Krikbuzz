@@ -1,5 +1,5 @@
-import type { Ball } from '../src/types/api';
-import type { SocketLike } from '../src/lib/live-client';
+import type { Ball } from '../../src/types/api';
+import type { SocketLike } from '../../src/lib/live-client';
 
 export const makeBall = (seq: number, over: Partial<Ball> = {}): Ball => ({
   type: 'ball',

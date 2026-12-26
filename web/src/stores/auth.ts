@@ -11,7 +11,7 @@ type AuthState = {
 
 // The API's contract returns a bearer token in the JSON body, so it is kept in localStorage.
 // That is exposed to script injection, which is why the site sends a strict Content-Security-Policy and
-// never renders user text as HTML (docs/07 section 2.1).
+// never renders user text as HTML.
 export const useAuth = create<AuthState>()(
   persist(
     (set) => ({

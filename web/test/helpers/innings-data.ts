@@ -1,5 +1,5 @@
-import type { Ball, Score } from '../src/types/api';
-import { makeBall } from './helpers';
+import type { Ball, Score } from '../../src/types/api';
+import { makeBall } from './socket';
 
 // Bowls an innings from short codes, with the running totals the server would send:
 // a number is runs off the bat, W a wicket (W1: run out, one taken), wd/wd5, nb/nb4 (runs off the bat), b2, lb1

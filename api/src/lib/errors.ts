@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { logger } from './logger.js';
 
-// Every error leaves the API in one envelope (docs/06 section 3):
+// Every error leaves the API in one envelope:
 // { "error": { "code": "UPPER_SNAKE", "message": "..." } }
 export class AppError extends Error {
   constructor(

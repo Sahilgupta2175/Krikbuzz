@@ -1,4 +1,4 @@
-// The single HTTP gateway (docs/08 section 4.3): components never call fetch directly.
+// The single HTTP gateway: components never call fetch directly.
 import { useAuth } from '../stores/auth';
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8080').replace(/\/$/, '');
@@ -23,7 +23,7 @@ export class ApiError extends Error {
 
 type ErrorBody = { error?: { code?: string; message?: string; details?: { field: string; message: string }[] } } | null;
 
-// Every API error uses one envelope (docs/06 section 3): { error: { code, message } }.
+// Every API error uses one envelope: { error: { code, message } }.
 // The login token, when there is one, is attached to every request. A 401 on such a request means the
 // token has expired or been rejected, so the fan is logged out instead of being stuck with a dead session. A wrong password is
 // a 401 too, and says nothing about the session.

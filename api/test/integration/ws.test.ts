@@ -123,7 +123,7 @@ describe('M3 reconnect: a fan gets every missed ball, in order, before live ones
   }, 30_000);
 });
 
-describe('a crowd joining at once (KB-08)', () => {
+describe('a crowd joining at once', () => {
   // Every query is about 170 ms in production and the pool has 4 connections, so two queries per fan made the
   // last of 50 fans wait 5.9 s, and held live balls back from them for as long
   it('60 fans joining together cost a handful of queries, and each gets exactly what they missed', async () => {
@@ -271,7 +271,7 @@ describe('rooms and message types', () => {
   });
 });
 
-describe('bad requests and limits (docs/06 section 5.4)', () => {
+describe('bad requests and limits', () => {
   it.each([
     ['an unknown match', '?matchId=t-nope0000', 'UNKNOWN_MATCH', 4404],
     ['a missing matchId', '', 'UNKNOWN_MATCH', 4404],

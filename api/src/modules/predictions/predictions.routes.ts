@@ -30,7 +30,7 @@ const perUser = rateLimit({
 
 const noSuchMatch = () => new AppError(404, 'MATCH_NOT_FOUND', 'No such match');
 
-// C7 POST /api/matches/:id/predictions  { innings, over, bucket } -> 201 { prediction }
+// POST /api/matches/:id/predictions  { innings, over, bucket } -> 201 { prediction }
 predictionsRouter.post('/:id/predictions', requireUser, perUser, async (req, res) => {
   const matchId = matchIdParam(req);
   const body = parseInput(PredictionBody, req.body);
@@ -46,7 +46,7 @@ predictionsRouter.get('/:id/predictions/me', requireUser, async (req, res) => {
 
 const Limit = z.coerce.number().int().min(1).max(50);
 
-// C8 GET /api/matches/:id/leaderboard -> { match_id, leaderboard, me? }
+// GET /api/matches/:id/leaderboard -> { match_id, leaderboard, me? }
 predictionsRouter.get('/:id/leaderboard', optionalAuth, async (req, res) => {
   const matchId = matchIdParam(req);
   const limit = req.query.limit === undefined ? 20 : parseInput(Limit, req.query.limit);

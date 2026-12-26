@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
-import { App } from '../src/App';
-import type { MatchDetail, MatchSummary } from '../src/types/api';
+import { App } from '../../src/App';
+import type { MatchDetail, MatchSummary } from '../../src/types/api';
 
 export function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });

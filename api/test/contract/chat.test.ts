@@ -30,7 +30,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('C9 POST /api/matches/:id/chat', () => {
+describe('POST /api/matches/:id/chat', () => {
   it('401 without a token', async () => {
     const id = await createTestMatch();
     const res = await say(id, null, 'hello');

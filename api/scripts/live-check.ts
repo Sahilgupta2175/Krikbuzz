@@ -1,4 +1,4 @@
-// The pre-submission checks that need a running deployment (docs/09 section 11.2).
+// The pre-submission checks that need a running deployment.
 //
 //   npm run live-check -- --url https://<api>
 //

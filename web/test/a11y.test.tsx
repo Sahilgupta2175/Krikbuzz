@@ -1,15 +1,15 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeSocket, makeBall } from './helpers';
+import { FakeSocket, makeBall } from './helpers/socket';
 import userEvent from '@testing-library/user-event';
 import { saveMatchSnapshot } from '../src/lib/offline-snapshot';
 import { useAuth } from '../src/stores/auth';
-import { goLive } from './live';
-import { aUser, detail, mockApi, renderAt, summary } from './render';
+import { goLive } from './helpers/live';
+import { aUser, detail, mockApi, renderAt, summary } from './helpers/render';
 
 // axe-core finds structural problems: missing names and labels, bad roles, duplicate ids, heading order...
-// jsdom cannot compute rendered colours, so contrast is checked separately from the palette ratios (docs/03 section 3.3).
+// jsdom cannot compute rendered colours, so contrast is checked separately from the palette ratios.
 async function violationsIn(container: HTMLElement) {
   const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
   return results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(' | ')})`);

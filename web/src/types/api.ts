@@ -1,4 +1,4 @@
-// Wire types. They mirror docs/06 and are guarded by the API's contract tests.
+// What the API sends. The API's contract tests guard these shapes (api/test/contract).
 export type Score = {
   innings: number;
   runs: number;
@@ -64,7 +64,7 @@ export type InningsItem = Score & {
 
 export type MatchDetail = MatchSummary & { innings: InningsItem[] };
 
-// Messages the WebSocket sends (docs/06 section 5.2). Unknown types must be ignored.
+// Messages the WebSocket sends. Unknown types must be ignored.
 export type ServerMessage =
   | Ball
   | { type: 'replay_complete'; match_id: string; last_seq: number }

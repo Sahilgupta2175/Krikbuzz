@@ -135,7 +135,7 @@ describe('creating a prediction (M4)', () => {
   });
 
   // Every statement is a round trip of about 170 ms in production, and the match row stays locked between them,
-  // so 50 fans predicting together once held the next ball back for 14.9 s (KB-09)
+  // so 50 fans predicting together once held the next ball back for 14.9 s
   it('costs one database statement, whatever the outcome', async () => {
     const id = await createTestMatch({ overs: 3 });
     const u = await createTestUser();

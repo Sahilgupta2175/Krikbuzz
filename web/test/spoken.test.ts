@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { spoken } from '../src/lib/spoken';
-import { bowl } from './innings-data';
+import { bowl } from './helpers/innings-data';
 
 const last = (codes: string, target?: number) => {
   const balls = bowl(codes, { innings: target ? 2 : 1, target });

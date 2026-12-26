@@ -182,7 +182,7 @@ export class MatchRunner {
     this.timer = setTimeout(() => void this.tick(), delayMs);
   }
 
-  // setTimeout chain instead of setInterval: a slow database never makes ticks pile up (docs/13 section 5.2)
+  // setTimeout chain instead of setInterval: a slow database never makes ticks pile up
   private async tick(): Promise<void> {
     if (!this.running) return;
     const started = Date.now();

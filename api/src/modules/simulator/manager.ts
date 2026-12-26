@@ -44,7 +44,7 @@ export class SimulatorManager {
     await Promise.all([...this.runners.values()].map((r) => r.shutdown()));
   }
 
-  // Admin control for POST /api/matches/:id/simulate (docs/06 C11)
+  // Admin control for POST /api/matches/:id/simulate
   async command(matchId: string, action: SimAction, balls = 1): Promise<SimResult> {
     const match = await getMatchRow(pool, matchId);
     if (!match) throw new AppError(404, 'MATCH_NOT_FOUND', 'No such match');

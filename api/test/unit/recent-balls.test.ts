@@ -23,7 +23,7 @@ function setup(from: number, to: number) {
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => void vi.useRealTimers());
 
-describe('RecentBalls: a crowd joining together costs one load (KB-08)', () => {
+describe('RecentBalls: a crowd joining together costs one load', () => {
   it('fifty fans joining at once share one load, each getting what they missed', async () => {
     const { recent, load, slow, release } = setup(1, 100);
     slow();

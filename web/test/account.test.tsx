@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
-import { FakeSocket } from './helpers';
-import { goLive } from './live';
-import { apiError, aUser, detail, mockApi, renderAt, summary, type Req } from './render';
+import { FakeSocket } from './helpers/socket';
+import { goLive } from './helpers/live';
+import { apiError, aUser, detail, mockApi, renderAt, summary, type Req } from './helpers/render';
 
 let onDelete: (req: Req) => Response | object;
 let sent: Req[];

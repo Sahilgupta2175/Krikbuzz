@@ -1,4 +1,4 @@
-// Chat moderation (M5, docs/12 section 6). Order: word list (free, instant) -> cache -> LLM classifier.
+// Chat moderation (M5). Order: word list (free, instant) -> cache -> LLM classifier.
 // If the LLM is missing, slow, down or answers nonsense, the word list's "allow" stands, so chat always works.
 import { z } from 'zod';
 import { llm as defaultLlm, type LlmClient } from '../ai/llm-client.js';

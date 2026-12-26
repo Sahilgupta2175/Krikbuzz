@@ -14,7 +14,7 @@ import { useOverHistory } from './use-over-history';
 
 type Props = { snapshot: MatchSnapshot; fetching: boolean; onRetry: () => void };
 
-// The match page when the match could not be loaded but a scorecard was saved on this device (B2, docs/03 S9).
+// The match page when the match could not be loaded but a scorecard was saved on this device (B2).
 // Read only: no predicting, chat or questions here, they need the server. The page goes live by itself when
 // the connection returns, because the match request is repeated on reconnect.
 export function OfflineScorecard({ snapshot, fetching, onRetry }: Props) {

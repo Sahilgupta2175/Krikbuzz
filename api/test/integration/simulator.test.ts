@@ -234,7 +234,7 @@ describe('runner timing and control', () => {
   });
 });
 
-describe('matches an admin started, across a restart (KB-20)', () => {
+describe('matches an admin started, across a restart', () => {
   const boot = async () => {
     const m = new SimulatorManager();
     await m.resume();
@@ -262,7 +262,7 @@ describe('matches an admin started, across a restart (KB-20)', () => {
     expect(rows.map((r) => Number(r.seq))).toEqual(rows.map((_, i) => i + 1));
   });
 
-  it('go on at once, although the old server never let go of them (KB-46)', async () => {
+  it('go on at once, although the old server never let go of them', async () => {
     const id = await createTestMatch();
     const before = new SimulatorManager();
     await before.command(id, 'start');
@@ -307,7 +307,7 @@ describe('matches an admin started, across a restart (KB-20)', () => {
   });
 });
 
-describe('the next match, as soon as one ends (KB-47)', () => {
+describe('the next match, as soon as one ends', () => {
   const games = async () => (await pool.query(`select id, status from matches where id like 'final-2026%' order by id`)).rows.map((r) => `${r.id} ${r.status}`);
   const removeGames = () => pool.query(`delete from matches where id like 'final-2026%'`);
   const over = async (id: string) => (await pool.query('select status from matches where id = $1', [id])).rows[0].status === 'completed';

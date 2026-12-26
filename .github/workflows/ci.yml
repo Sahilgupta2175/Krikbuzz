@@ -53,7 +53,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # docs/07: the LLM keys and JWT secret must never reach the browser bundle
+      # The LLM keys and the JWT secret must never reach the browser bundle
       - name: Fail if the web bundle contains secret-looking strings
         if: matrix.app == 'web'
         run: |

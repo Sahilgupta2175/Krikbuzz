@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Sheet } from '../components/Sheet';
-import { ApiError, apiDelete } from '../lib/api';
-import { useAuth } from '../stores/auth';
+import { Sheet } from '../../components/Sheet';
+import { ApiError, apiDelete } from '../../lib/api';
+import { useAuth } from '../../stores/auth';
 
 const explain = (err: Error) =>
   !(err instanceof ApiError) ? 'Could not reach the server. Check your connection and try again.' : err.code === 'INVALID_CREDENTIALS' ? 'That is not your password.' : err.message;

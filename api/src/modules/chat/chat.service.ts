@@ -12,7 +12,7 @@ import { SlidingWindowLimiter } from './rate-limiter.js';
 // (G1) it moves to Redis so the limit holds across them.
 export const chatLimiter = new SlidingWindowLimiter(5, 10_000);
 
-// Order is part of the contract (docs/06): match exists -> rate limit (429) -> moderation (422) -> store -> broadcast.
+// Order is part of the contract: match exists -> rate limit (429) -> moderation (422) -> store -> broadcast.
 // Rejected text is never stored or logged.
 export async function postMessage(user: AuthUser, matchId: string, text: string): Promise<ChatMessage> {
   if (!(await getMatchRow(pool, matchId))) throw new AppError(404, 'MATCH_NOT_FOUND', 'No such match');

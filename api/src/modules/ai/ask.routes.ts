@@ -27,7 +27,7 @@ const perAsker = rateLimit({
   handler: (_req, _res, next) => next(new AppError(429, 'RATE_LIMITED', 'You are asking too fast. Try again in a minute.')),
 });
 
-// C10 POST /api/matches/:id/ask { question, over? } -> 200 { answer, refused, facts_used, as_of_seq }
+// POST /api/matches/:id/ask { question, over? } -> 200 { answer, refused, facts_used, as_of_seq }
 askRouter.post('/:id/ask', optionalAuth, perAsker, async (req, res) => {
   const matchId = matchIdParam(req);
   const { question, over } = parseInput(AskBody, req.body);

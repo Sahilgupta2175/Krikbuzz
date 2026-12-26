@@ -8,7 +8,7 @@ type Db = Pool | PoolClient;
 
 // Every stored ball with seq > since, in order, each carrying the score right after it.
 // The running totals are window sums over the whole match, filtered AFTER summing, so a replay
-// that starts mid-innings still shows the correct score (docs/05 section 5.2).
+// that starts mid-innings still shows the correct score.
 export async function ballsSince(db: Db, matchId: string, since: number, limit: number): Promise<BallMessage[]> {
   const { rows } = await db.query<BallRowWithTotals>(
     `select * from (

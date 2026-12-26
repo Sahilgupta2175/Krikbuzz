@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { withMatch } from '../src/lib/chat-lines';
 import { moments } from '../src/lib/moments';
 import type { ChatMessage } from '../src/types/api';
-import { bowl } from './innings-data';
+import { bowl } from './helpers/innings-data';
 
 const facts = (codes: string, first = '') => moments(bowl(codes, { innings: 2, target: 90 }), 20, first ? bowl(first) : [], 'Mumbai Monsoons').map((m) => m.fact + m.rest);
 

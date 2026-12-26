@@ -6,7 +6,7 @@ import { Crease } from '../src/features/live/Crease';
 import type { Current } from '../src/features/live/use-current';
 import { oversOf } from '../src/lib/innings';
 import { useLiveMatch } from '../src/stores/live-match';
-import { bowl } from './innings-data';
+import { bowl } from './helpers/innings-data';
 
 // Found on the live match: with every ball something on the page moved. What only changes its content keeps its place.
 it('a ball lands in the empty place that was waiting for it', () => {

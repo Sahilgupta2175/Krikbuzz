@@ -1,8 +1,14 @@
 @import 'tailwindcss';
-@import './components.css';
+@import './parts/base.css';
+@import './parts/top-bar.css';
+@import './parts/score-panel.css';
+@import './parts/over-chart.css';
+@import './parts/predict.css';
+@import './parts/chat.css';
+@import './parts/match.css';
 @import './landing.css';
 
-/* Almond & Oxblood. Roles and reasons: docs/KRIKBUZZ-UI-UX-DESIGN-SPECIFICATION.md, section 7. */
+/* The colours, "Almond & Oxblood". Each name is a role (page, card, accent), with one value for light and one for dark. */
 @theme inline {
   --color-*: initial;
   --color-page: var(--page);
@@ -36,14 +42,23 @@
   --font-sans: 'Anek Latin Variable', system-ui, sans-serif;
 
   --breakpoint-*: initial;
-  --breakpoint-sm: 360px;  --breakpoint-md: 768px;
-  --breakpoint-lg: 1024px; --breakpoint-xl: 1280px; --breakpoint-2xl: 1440px;
+  --breakpoint-sm: 360px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1440px;
 
   --radius-*: initial;
-  --radius-input: 14px; --radius-key: 18px; --radius-card: 20px; --radius-panel: 26px; --radius-sheet: 28px; --radius-pill: 999px;
+  --radius-input: 14px;
+  --radius-key: 18px;
+  --radius-card: 20px;
+  --radius-panel: 26px;
+  --radius-sheet: 28px;
+  --radius-pill: 999px;
 
   --shadow-*: initial;
-  --shadow-lift: 0 1px 2px color-mix(in srgb, var(--shade) 8%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--shade) 30%, transparent);
+  --shadow-lift:
+    0 1px 2px color-mix(in srgb, var(--shade) 8%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--shade) 30%, transparent);
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.9, 0.6);
@@ -76,8 +91,8 @@
   --err: #b4261a;
   --info: #2f5c86;
   --rope: #a86a08;
-  --shade: #2a181c;    /* what shadows are made of */
-  --night: #2a181c;    /* the score panel when a wicket falls */
+  --shade: #2a181c; /* what shadows are made of */
+  --night: #2a181c; /* the score panel when a wicket falls */
   --on-night: #f6eddf;
 }
 
@@ -120,26 +135,83 @@
     --g: 16px; /* gutter */
     --field: 372px; /* score panel at the side, with its margin; used from 1024 */
     --score: clamp(70px, calc((min(100vw, 640px) - 2 * var(--g) - 36px) * 0.262), 120px);
-    @media (width < 360px) { --g: 12px; }
-    @media (width >= 768px) { --g: 28px; }
-    @media (width >= 1024px) { --score: calc((var(--field) - 72px) / 2.75); }
-    @media (width >= 1280px) { --field: 424px; }
-    @media (width >= 1440px) { --g: 36px; }
-    @media (width >= 1600px) { --field: 500px; }
+    @media (width < 360px) {
+      --g: 12px;
+    }
+    @media (width >= 768px) {
+      --g: 28px;
+    }
+    @media (width >= 1024px) {
+      --score: calc((var(--field) - 72px) / 2.75);
+    }
+    @media (width >= 1280px) {
+      --field: 424px;
+    }
+    @media (width >= 1440px) {
+      --g: 36px;
+    }
+    @media (width >= 1600px) {
+      --field: 500px;
+    }
   }
-  :root[data-theme='dark'] { --seg: var(--sec2); }
-  html { background: var(--page); -webkit-text-size-adjust: 100%; scroll-padding: 80px 0 90px; }
-  body { margin: 0; background: var(--page); color: var(--ink); font: 400 1rem/1.5rem var(--font-sans); -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { text-wrap: balance; }
-  b, strong { font-weight: 600; }
-  button, summary { cursor: pointer; touch-action: manipulation; text-align: inherit; }
-  table { width: 100%; }
-  th { font-weight: inherit; text-align: left; }
-  button:disabled { cursor: default; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  ::selection { background: var(--four); color: var(--on-four); }
+  :root[data-theme='dark'] {
+    --seg: var(--sec2);
+  }
+  html {
+    background: var(--page);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding: 80px 0 90px;
+  }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 400 1rem/1.5rem var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  b,
+  strong {
+    font-weight: 600;
+  }
+  button,
+  summary {
+    cursor: pointer;
+    touch-action: manipulation;
+    text-align: inherit;
+  }
+  table {
+    width: 100%;
+  }
+  th {
+    font-weight: inherit;
+    text-align: left;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--four);
+    color: var(--on-four);
+  }
   /* The setting decides. Its default is the device's own (lib/theme, public/theme.js). */
-  :root[data-motion='less'] *, :root[data-motion='less'] *::before, :root[data-motion='less'] *::after, :root[data-motion='less'] *::backdrop { animation: none !important; transition: none !important; }
+  :root[data-motion='less'] *,
+  :root[data-motion='less'] *::before,
+  :root[data-motion='less'] *::after,
+  :root[data-motion='less'] *::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
-@utility animate-fade { animation: fade 180ms ease-out; }
+@utility animate-fade {
+  animation: fade 180ms ease-out;
+}

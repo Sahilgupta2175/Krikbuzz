@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSnapshotSaver } from '../src/features/live/use-snapshot-saver';
 import { loadMatchSnapshot, saveMatchSnapshot } from '../src/lib/offline-snapshot';
 import { useLiveMatch } from '../src/stores/live-match';
-import { makeBall } from './helpers';
-import { detail } from './render';
+import { makeBall } from './helpers/socket';
+import { detail } from './helpers/render';
 
 const ball = (seq: number) => act(() => useLiveMatch.getState().applyBall(makeBall(seq)));
 

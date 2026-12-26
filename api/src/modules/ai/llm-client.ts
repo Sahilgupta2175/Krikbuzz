@@ -1,4 +1,4 @@
-// A small gateway to OpenAI-compatible chat endpoints (Groq primary, Gemini fallback; docs/12 section 2).
+// A small gateway to OpenAI-compatible chat endpoints (Groq primary, Gemini fallback).
 // Called only from the server, so the keys never reach a browser. Every call has a hard timeout and
 // returns null on any failure: callers always have a deterministic fallback and never wait on the LLM.
 import { env } from '../../config/env.js';

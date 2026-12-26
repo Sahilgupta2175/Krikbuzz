@@ -100,7 +100,7 @@ describe('only one process drives a match', () => {
   });
 });
 
-describe('a server that starts takes the match over from the one it replaces (KB-46)', () => {
+describe('a server that starts takes the match over from the one it replaces', () => {
   const timed = (id: string) => new MatchRunner(id, { minMs: 200, maxMs: 250, seed: () => 4242, leaseMs: 5_000 });
   const pauses = async (id: string) => {
     const { rows: balls } = await pool.query<{ created_at: Date }>('select created_at from balls where match_id = $1 order by seq', [id]);

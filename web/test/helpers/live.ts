@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
-import { FakeSocket, makeBall } from './helpers';
+import { FakeSocket, makeBall } from './socket';
 
 export const send = async (msg: unknown) => {
   await act(async () => {

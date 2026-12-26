@@ -6,7 +6,7 @@ import { pruneChat } from '../chat/chat.repo.js';
 import { chatLimiter } from '../chat/chat.service.js';
 import { prunePush } from '../push/push.repo.js';
 
-// The demo loops forever, so without pruning storage would grow without bound (docs/05 section 8).
+// The demo loops forever, so without pruning storage would grow without bound.
 // Keeps the current innings plus the three before it. Deleting an innings cascades to its balls.
 // Replay semantics: a `since` older than what is kept replays from the oldest kept ball.
 export async function pruneDemoMatches(pool: Pool): Promise<number> {
@@ -23,7 +23,7 @@ export function startRetention(pool: Pool, everyMs = 10 * 60_000): () => void {
     chatLimiter.sweep(); // forget quiet fans so the limiter's memory stays flat
     pruneDemoMatches(pool)
       .then((n) => n > 0 && logger.info({ innings_pruned: n }, 'retention'))
-      .then(() => pruneChat(pool, 48)) // chat is kept for 48 hours (docs/07 privacy)
+      .then(() => pruneChat(pool, 48)) // chat is kept for 48 hours
       .then((n) => n > 0 && logger.info({ chat_pruned: n }, 'retention'))
       .then(() => prunePush(pool)) // a browser's address is kept only while its alerts are on
       .then(() => (env.COMMENTARY === 'on' ? commentary.fill() : undefined))

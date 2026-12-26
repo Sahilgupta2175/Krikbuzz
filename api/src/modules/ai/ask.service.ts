@@ -1,4 +1,4 @@
-// "Ask the match" (M6b, docs/12 section 4). Facts are computed in code, the LLM only phrases them, and the
+// "Ask the match" (M6b). Facts are computed in code, the LLM only phrases them, and the
 // guard checks what it wrote. Whatever goes wrong (no key, timeout, a made-up number or name), the fan still
 // gets a grounded answer or the fixed refusal, and never an invented figure.
 import type { Pool, PoolClient } from 'pg';

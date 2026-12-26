@@ -1,7 +1,7 @@
-// Commentary lines built from one ball's own fields, with no LLM (M6, docs/12 section 3.2). Used whenever the LLM
+// Commentary lines built from one ball's own fields, with no LLM (M6). Used whenever the LLM
 // is busy, slow, down, over budget or its line fails the guard. A line says only what the ball's fields hold: not the
 // shot, not where the ball pitched or went, and a run out is not the bowler's wicket.
-import { plural } from '../../lib/words.js';
+import { plural } from '../../lib/text.js';
 
 export type CommentaryBall = {
   seq: number;

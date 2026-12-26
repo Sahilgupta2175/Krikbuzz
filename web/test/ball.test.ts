@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ballLabel, chipOf, describeBall } from '../src/lib/ball';
 import { inningsInMatch, matchNumber } from '../src/lib/format';
-import { makeBall } from './helpers';
+import { makeBall } from './helpers/socket';
 
 const b = (over: Parameters<typeof makeBall>[1]) => makeBall(1, over);
 

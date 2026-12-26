@@ -1,4 +1,4 @@
--- 003_predictions: one runs-bucket guess per fan per over (docs/05 section 2, M4).
+-- 003_predictions: one runs-bucket guess per fan per over (M4).
 create table predictions (
   id          bigint generated always as identity primary key,
   user_id     uuid not null references users(id) on delete cascade,

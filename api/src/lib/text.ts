@@ -6,3 +6,5 @@ const INVISIBLE = /[\u200B\u200C\u200E\u200F\u2060\u202A-\u202E\u2066-\u2069\uFE
 
 /** One clean line: invisible characters are removed, control characters and runs of whitespace become one space */
 export const cleanLine = (s: string) => s.replace(INVISIBLE, '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

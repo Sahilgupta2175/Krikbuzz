@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
 import type { ChatMessage } from '../src/types/api';
-import { FakeSocket } from './helpers';
-import { goLive, send } from './live';
-import { aUser, apiError, detail, mockApi, renderAt, type Req } from './render';
+import { FakeSocket } from './helpers/socket';
+import { goLive, send } from './helpers/live';
+import { aUser, apiError, detail, mockApi, renderAt, type Req } from './helpers/render';
 
 const msg = (id: number, text: string, user = { id: 'other', name: 'Asha' }): ChatMessage => ({
   id, match_id: 'demo', user, text, created_at: '2026-12-23T10:00:00.000Z',
@@ -44,7 +44,7 @@ async function open(loggedIn = true) {
   await goLive();
 }
 
-describe('Chat tab (S5)', () => {
+describe('Chat tab', () => {
   it('shows a loading skeleton, then the empty state', async () => {
     await open();
     expect(await screen.findByText('No one has said a word yet.')).toBeTruthy();

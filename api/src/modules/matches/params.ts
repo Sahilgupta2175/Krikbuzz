@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { AppError } from '../../lib/errors.js';
 
-// Match ids are slugs (docs/05). Anything else cannot exist, so it is simply "not found".
+// Match ids are slugs. Anything else cannot exist, so it is simply "not found".
 export const MATCH_ID = /^[a-z0-9-]{2,40}$/;
 
 export function matchIdParam(req: Request): string {

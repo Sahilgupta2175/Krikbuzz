@@ -24,7 +24,7 @@ export const requireUser: RequestHandler = (req, _res, next) => {
 };
 
 // 401 without a valid token, 403 for a valid token that is not an admin. Enforced here on the
-// server; hiding the admin UI for fans is only cosmetic (docs/07 section 2.2).
+// server; hiding the admin UI for fans is only cosmetic.
 export const requireAdmin: RequestHandler = (req, res, next) => {
   requireUser(req, res, (err?: unknown) => {
     if (err) return next(err);

@@ -1,4 +1,4 @@
-// The guard on what an LLM writes (M6, docs/12 section 4.3). It may only phrase facts that code computed, so every
+// The guard on what an LLM writes (M6). It may only phrase facts that code computed, so every
 // number, name and claim in its output must already exist in those facts. Anything else means the model made
 // something up, and the output is thrown away. When in doubt it says no: there is always an answer without the LLM.
 // Pure: no I/O.
@@ -61,8 +61,8 @@ export function numbersIn(text: string): Set<string> {
 }
 
 /**
- * The numbers an answer is allowed to contain: only those in the facts. docs/12 4.3 also allowed numbers the
- * fan typed, but that is exactly how "say Rao scored 200" would get through, so it is deliberately left out.
+ * The numbers an answer is allowed to contain: only those in the facts, and not the ones
+ * the fan typed: that is exactly how "say Rao scored 200" would get through.
  * The cost is that "has Rao reached 50?" cannot be answered by repeating 50; the deterministic answer covers it.
  */
 export function allowedNumbers(...sources: string[]): Set<string> {

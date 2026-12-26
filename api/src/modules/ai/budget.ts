@@ -1,4 +1,4 @@
-// How many LLM calls we may spend (docs/12 section 2.1). Free tiers allow roughly 15-30 requests a minute, so
+// How many LLM calls we may spend. Free tiers allow roughly 15-30 requests a minute, so
 // the calls that matter (moderation, Ask) are always served and per-ball commentary only gets what is left.
 // Pure apart from the clock, which is a parameter.
 export type BudgetLimits = { maxRpm: number; reserveRpm: number; commentaryPerMin: number; maxPerDay: number };

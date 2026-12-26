@@ -16,7 +16,7 @@ const ChatBody = z.object({
   text: z.string().transform(cleanLine).pipe(z.string().min(1, 'Write a message first').max(280, 'Use at most 280 characters')),
 });
 
-// C9 POST /api/matches/:id/chat { text } -> 201 { message }
+// POST /api/matches/:id/chat { text } -> 201 { message }
 chatRouter.post('/:id/chat', requireUser, async (req, res) => {
   const matchId = matchIdParam(req);
   const { text } = parseInput(ChatBody, req.body);

@@ -5,7 +5,7 @@ import { buildFacts, type Facts } from '../../src/modules/ai/facts.js';
 import { numbersIn } from '../../src/modules/ai/number-guard.js';
 import { fb, INPUT } from '../helpers/facts-fixture.js';
 
-// docs/12 section 9.1: the golden question set. Run three ways: a faithful LLM (stubbed), no LLM at all, and an
+// The golden question set, run three ways: a faithful LLM (stubbed), no LLM at all, and an
 // adversarial LLM that invents numbers. Pass = every refusal case refused, every answerable case has the exact
 // values, and not one answer contains a number that is not in the facts.
 
@@ -89,7 +89,7 @@ describe.each(GOLDEN)('golden #$n $q', (c) => {
 });
 
 describe('golden set summary', () => {
-  it('has the 20 questions of docs/12 section 9.1 (9 refusals counted with #16, #17 is the pre-match case)', () => {
+  it('has 20 questions (9 refusals counted with #16, #17 is the pre-match case)', () => {
     expect(GOLDEN).toHaveLength(20);
     expect(GOLDEN.filter((c) => c.expect === 'refusal')).toHaveLength(6);
   });

@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
 import type { MatchDetail, MatchSummary } from '../src/types/api';
-import { FakeSocket } from './helpers';
-import { goLive } from './live';
-import { browserWithPush, push, pushManager } from './push';
-import { aUser, apiError, detail, mockApi, renderAt, summary } from './render';
+import { FakeSocket } from './helpers/socket';
+import { goLive } from './helpers/live';
+import { browserWithPush, push, pushManager } from './helpers/push';
+import { aUser, apiError, detail, mockApi, renderAt, summary } from './helpers/render';
 
 let sent: unknown[];
 let onSubscribe: () => Response | object;

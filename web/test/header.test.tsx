@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
 import { useSettings } from '../src/stores/settings';
-import { FakeSocket } from './helpers';
-import { browserWithPush } from './push';
-import { aUser, detail, mockApi, renderAt, summary } from './render';
+import { FakeSocket } from './helpers/socket';
+import { browserWithPush } from './helpers/push';
+import { aUser, detail, mockApi, renderAt, summary } from './helpers/render';
 
 const saved = () => (JSON.parse(localStorage.getItem('krikbuzz:v1:settings') ?? 'null') as { state: { theme: string } } | null)?.state.theme;
 const account = () => screen.getByRole('button', { name: /^Account/ });

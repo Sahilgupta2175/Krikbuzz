@@ -13,7 +13,7 @@ export type UserRow = {
   created_at: Date;
 };
 
-// The only shape that ever leaves the API. password_hash is never part of it (docs/07).
+// The only shape that ever leaves the API. password_hash is never part of it.
 export type PublicUser = { id: string; email: string; name: string; role: Role; created_at: string };
 
 export function toPublicUser(row: UserRow): PublicUser {

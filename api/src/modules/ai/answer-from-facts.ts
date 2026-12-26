@@ -1,7 +1,7 @@
-// Answers a question straight from the fact sheet with no LLM (M6, docs/12 section 4.4). Used when the LLM is not
+// Answers a question straight from the fact sheet with no LLM (M6). Used when the LLM is not
 // configured, is down, or produced something the number guard rejected, so "Ask the match" always works and
 // never invents anything. Pure.
-import { plural } from '../../lib/words.js';
+import { plural } from '../../lib/text.js';
 import type { Facts } from './facts.js';
 import { mentions, normalise as norm, onlyKnownWords } from './question-words.js';
 

@@ -1,5 +1,5 @@
 // The landing story: the ball turns, its stitches become the balls of the innings, it opens, and the row of stitches
-// unrolls into a straight line. Scrolling plays it, in both directions. Steps and numbers: specification, section 15.4.
+// unrolls into a straight line. Scrolling plays it, in both directions.
 import { plural } from '../../lib/words';
 import { lessMovement } from '../../stores/settings';
 import type { Ball } from '../../types/api';
@@ -75,7 +75,10 @@ export class Story {
   private el: Parts;
 
   /** `stage`: Hero's element, whose parts carry `data-part`. Its layout is already the one of step 1. */
-  constructor(private scene: Scene, private stage: HTMLElement) {
+  constructor(
+    private scene: Scene,
+    private stage: HTMLElement,
+  ) {
     this.el = Object.fromEntries(PARTS.map((name) => [name, stage.querySelector(`[data-part="${name}"]`)])) as Parts;
     this.bind();
     this.size();
@@ -163,11 +166,18 @@ export class Story {
     for (const el of [this.el.canvas, this.el.unrolled]) resized.observe(el); // the words wrap differently once the font is there
     const themed = new MutationObserver(() => this.dress());
     themed.observe(document.documentElement, { attributeFilter: ['data-theme'] });
-    this.off.push(() => resized.disconnect(), () => themed.disconnect());
+    this.off.push(
+      () => resized.disconnect(),
+      () => themed.disconnect(),
+    );
   }
 
   private show(el: HTMLElement, k: number, lift = 12) {
-    put(el, { opacity: String(k), visibility: k < 0.02 ? 'hidden' : '', transform: lessMovement() ? '' : `translateY(${(1 - k) * lift}px)` });
+    put(el, {
+      opacity: String(k),
+      visibility: k < 0.02 ? 'hidden' : '',
+      transform: lessMovement() ? '' : `translateY(${(1 - k) * lift}px)`,
+    });
     el.inert = k < 0.5;
   }
 
@@ -215,13 +225,34 @@ export class Story {
     const key = [p, u, R, cx, cy].map((n) => n.toFixed(4)).join();
     if (key !== this.key) {
       this.key = key;
-      this.scene.draw({ cx: cx - w / 2, cy: cy - h / 2, R, open, flat, data: ramp(0.18, 0.36, p), deco: 1 - open, u0: u, length: this.length, unit: this.unit, turn: this.turn, yaw: mix(LOOK.yaw, 0, straight), shadow: 1, hot: stitches > 0.02 && star ? { u: goal, k: stitches, width: 0.006 } : null });
+      this.scene.draw({
+        cx: cx - w / 2,
+        cy: cy - h / 2,
+        R,
+        open,
+        flat,
+        data: ramp(0.18, 0.36, p),
+        deco: 1 - open,
+        u0: u,
+        length: this.length,
+        unit: this.unit,
+        turn: this.turn,
+        yaw: mix(LOOK.yaw, 0, straight),
+        shadow: 1,
+        hot: stitches > 0.02 && star ? { u: goal, k: stitches, width: 0.006 } : null,
+      });
     }
     // The ball lies R behind the glass, so it is seen smaller and nearer the middle: the part to take hold of is what is seen
     const eye = h / 2 / Math.tan((13 * Math.PI) / 180);
     const near = eye / (eye + R);
     const r = (eye * R) / Math.sqrt((eye + R) ** 2 - R ** 2);
-    put(el.spin, { width: px(r * 2), height: px(r * 2), left: px(w / 2 + (cx - w / 2) * near - r), top: px(h / 2 + (cy - h / 2) * near - r), display: p < 0.09 ? '' : 'none' });
+    put(el.spin, {
+      width: px(r * 2),
+      height: px(r * 2),
+      left: px(w / 2 + (cx - w / 2) * near - r),
+      top: px(h / 2 + (cy - h / 2) * near - r),
+      display: p < 0.09 ? '' : 'none',
+    });
   }
 
   /** Names stand at the marks themselves, so nobody has to learn a legend */
@@ -243,16 +274,28 @@ export class Story {
       nodes.push(el);
       return true;
     };
-    const near = (test: (b: Ball) => boolean) => legal.filter(test).sort((a, b) => Math.abs(a.score.legal_balls - legal.length * 0.55) - Math.abs(b.score.legal_balls - legal.length * 0.55));
-    const one = (test: (b: Ball) => boolean, ...rest: [string, string, boolean, number]) => near(test).some((b) => add(b.score.legal_balls, ...rest));
+    const near = (test: (b: Ball) => boolean) =>
+      legal
+        .filter(test)
+        .sort((a, b) => Math.abs(a.score.legal_balls - legal.length * 0.55) - Math.abs(b.score.legal_balls - legal.length * 0.55));
+    const one = (test: (b: Ball) => boolean, ...rest: [string, string, boolean, number]) =>
+      near(test).some((b) => add(b.score.legal_balls, ...rest));
     one((b) => b.runs_bat === 6, 'Six', 'the longest', true, 6);
     one((b) => b.wicket, 'Wicket', 'a red pin', true, 5.4);
     one((b) => b.runs_bat === 4, 'Four', 'gold too', true, 4);
     one((b) => b.runs_bat === 0 && b.extras === 0 && !b.wicket, 'Dot ball', 'no run', false, 0);
     if (legal.length < 108) add(Math.round((legal.length + 120) / 2), 'Still to come', plural(120 - legal.length, 'ball'), false, 0);
     for (const over of [1, 5, 10, 15, 20]) {
-      const el = Object.assign(document.createElement('span'), { className: 'cap num soft label', textContent: over === 1 ? 'Over 1' : String(over) });
-      put(el, over === 1 ? { top: px(y + 12), left: px((w - this.length) / 2) } : { top: px(y + 12), left: px(w / 2 + ((over - 0.5) / 20 - 0.5) * this.length), translate: '-50% 0' });
+      const el = Object.assign(document.createElement('span'), {
+        className: 'cap num soft label',
+        textContent: over === 1 ? 'Over 1' : String(over),
+      });
+      put(
+        el,
+        over === 1
+          ? { top: px(y + 12), left: px((w - this.length) / 2) }
+          : { top: px(y + 12), left: px(w / 2 + ((over - 0.5) / 20 - 0.5) * this.length), translate: '-50% 0' },
+      );
       nodes.push(el);
     }
     this.el.labels.replaceChildren(...nodes);

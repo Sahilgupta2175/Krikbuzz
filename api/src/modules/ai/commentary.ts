@@ -1,4 +1,4 @@
-// Per-ball commentary (M6a, docs/12 section 3). It runs AFTER a ball is stored and sent, so it can never delay
+// Per-ball commentary (M6a). It runs AFTER a ball is stored and sent, so it can never delay
 // or block the feed. The LLM sees only that one ball's fields; its line must pass the guard and the word
 // list, otherwise a template line built from the same fields is used. Every ball ends up with a line.
 import type { Pool } from 'pg';

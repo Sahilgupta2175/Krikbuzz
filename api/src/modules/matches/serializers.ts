@@ -1,6 +1,6 @@
 import { scoreSnapshot, type ScoreSnapshot } from './scoreboard.js';
 
-// One shape for a ball everywhere: the REST /balls endpoint and the live WebSocket message (docs/06).
+// One shape for a ball everywhere: the REST /balls endpoint and the live WebSocket message.
 export type BallMessage = {
   type: 'ball';
   match_id: string;

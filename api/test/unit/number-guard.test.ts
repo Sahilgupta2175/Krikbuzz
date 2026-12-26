@@ -92,7 +92,7 @@ describe('passesNumberGuard: every number must come from the facts', () => {
   });
 });
 
-// A model can lie without a wrong number: every figure below is a real one, or there is none (docs/audit, KB-17)
+// A model can lie without a wrong number: every figure below is a real one, or there is none
 describe('passesGuard: names and claims must come from the facts too', () => {
   const match = buildFacts(INPUT);
 

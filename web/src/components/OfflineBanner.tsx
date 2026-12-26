@@ -10,7 +10,7 @@ type Props = {
   action?: ReactNode;
 };
 
-// One wording for every "this is not live" moment (docs/03 S9). It always says how old the numbers are.
+// One wording for every "this is not live" moment. It always says how old the numbers are.
 export function OfflineBanner({ state, savedAt, action }: Props) {
   const at = savedAt === null ? 'from earlier' : `saved at ${formatWhen(savedAt)}`;
   if (state === 'back') return <Banner kind="info" action={action}>Back online. Catching up.</Banner>;
