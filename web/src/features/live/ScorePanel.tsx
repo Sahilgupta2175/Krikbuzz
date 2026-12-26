@@ -83,7 +83,7 @@ export function ScorePanel({ match, current, onTeam, share }: { match: MatchDeta
         {pace}
         {rate && <span className="block">{rate}</span>}
       </p>
-      <div className="max-lg:hidden">
+      <div className="pb-2 max-lg:hidden">
         <div className="mt-[min(20px,2dvh)] mb-[min(12px,1.4dvh)] border-t border-ink/15" />
         <Crease current={current} />
       </div>
