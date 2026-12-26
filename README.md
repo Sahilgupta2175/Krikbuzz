@@ -86,7 +86,7 @@ Legend: ⬜ not built · 🟨 built, not fully checked on the link · ✅ checke
 | | URL |
 |---|---|
 | Web (live link) | https://krikbuzz-sg.vercel.app |
-| API | https://krikbuzz-j2se.onrender.com |
+| API | https://krikbuzz-zqhe.onrender.com |
 | Health | `GET <api>/api/health` → `{"status":"ok"}` |
 
 ## Test logins
@@ -127,8 +127,8 @@ Environment variables are documented in [docs/14 §3](docs/14-deployment-operati
 Checks against a deployment (from `api/`):
 
 ```bash
-npm run live-check -- --url https://krikbuzz-j2se.onrender.com   # set SEED_FAN_PASSWORD / SEED_ADMIN_PASSWORD for the login checks
-npm run load-test -- --url wss://krikbuzz-j2se.onrender.com/ws --match demo --clients 50 --chaos
+npm run live-check -- --url https://krikbuzz-zqhe.onrender.com   # set SEED_FAN_PASSWORD / SEED_ADMIN_PASSWORD for the login checks
+npm run load-test -- --url wss://krikbuzz-zqhe.onrender.com/ws --match demo --clients 50 --chaos
 ```
 
 ---
