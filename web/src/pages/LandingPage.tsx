@@ -7,7 +7,6 @@ import { Skeleton } from '../components/Skeleton';
 import { Hero } from '../features/landing/Hero';
 import { LiveCard } from '../features/landing/LiveCard';
 import { useInningsSoFar } from '../features/landing/use-innings';
-import { WicketAlerts } from '../features/live/WicketAlerts';
 import { MatchList } from '../features/matches/MatchList';
 import { loadMatchesSnapshot } from '../lib/offline-snapshot';
 import { useMatches, useServerStatus } from '../lib/queries';
@@ -46,7 +45,7 @@ export function LandingPage() {
   const innings = useInningsSoFar(saved ? undefined : lead);
 
   return (
-    <Page wide actions={lead && !saved && <WicketAlerts key={lead.id} match={lead} />}>
+    <Page wide>
       <Hero
         balls={innings}
         actions={

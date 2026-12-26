@@ -31,7 +31,6 @@ import { ThisOver } from './Crease';
 import { LiveSection } from './LiveSection';
 import { ScorePanel } from './ScorePanel';
 import { SinceYouLeft } from './SinceYouLeft';
-import { WicketAlerts } from './WicketAlerts';
 import { useCurrent, useOverChoice } from './use-current';
 import { useLiveFeed } from './use-live-feed';
 import { useOverHistory } from './use-over-history';
@@ -159,7 +158,7 @@ export function LiveView({ match }: { match: MatchDetail }) {
 
   return (
     <div className="match">
-      <TopBar className={onLive ? '' : 'only-nav'} actions={<><CopyScore current={current} matchId={match.id} /><WicketAlerts match={match} /></>}>
+      <TopBar className={onLive ? '' : 'only-nav'} actions={<CopyScore current={current} matchId={match.id} />}>
         <Destinations value={place} newInChat={place === 'chat' ? 0 : newInChat} onChange={go} />
       </TopBar>
       <CompactBar current={current} shown={!onLive || panelGone} onOpen={() => (onLive ? window.scrollTo(0, 0) : open('live'))} />

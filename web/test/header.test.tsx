@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../src/stores/auth';
 import { useSettings } from '../src/stores/settings';
 import { FakeSocket } from './helpers';
+import { browserWithPush } from './push';
 import { aUser, detail, mockApi, renderAt, summary } from './render';
 
 const saved = () => (JSON.parse(localStorage.getItem('krikbuzz:v1:settings') ?? 'null') as { state: { theme: string } } | null)?.state.theme;
@@ -45,47 +46,84 @@ describe('light and dark', () => {
   });
 });
 
+const PAGES = ['/', '/match/demo', '/me', '/settings', '/admin', '/nowhere'];
+const inBar = () => document.querySelector('header .tools') as HTMLElement;
+const as = (role: 'fan' | 'admin') => useAuth.getState().setSession('tok', { ...aUser, role });
+
+describe('who sees what in the top bar', () => {
+  beforeEach(browserWithPush);
+
+  it.each(PAGES)('a visitor on %s sees no account, no alerts, no settings and no match control, also not for a moment', async (path) => {
+    const seen = new Set<string>();
+    const look = () => inBar()?.querySelectorAll('a, button').forEach((e) => seen.add((e.getAttribute('aria-label') ?? e.textContent) as string));
+    const watch = new MutationObserver(look);
+    watch.observe(document.body, { childList: true, subtree: true });
+    renderAt(path);
+    look();
+    await screen.findByRole('main');
+    await new Promise((r) => setTimeout(r, 50));
+    watch.disconnect();
+    expect([...seen].sort()).toEqual([...(path === '/match/demo' ? ['Copy score'] : []), 'Log in', 'Switch to dark mode']);
+  });
+
+  it.each(PAGES)('a fan on %s has one account button, and no button of its own for alerts', async (path) => {
+    as('fan');
+    renderAt(path);
+    expect(account()).toBeTruthy(); // from the first moment
+    await screen.findByRole('main');
+    expect(screen.queryByRole('switch', { name: 'Wicket alerts' })).toBeNull();
+    expect(inBar().querySelector('a')).toBeNull();
+  });
+});
+
 describe('the account menu', () => {
-  it('a visitor finds log in, sign up and the settings in it', async () => {
+  beforeEach(browserWithPush);
+  const items = () => [...(document.querySelector('.menu') as HTMLElement).querySelectorAll('a, button')].map((e) => e.getAttribute('aria-label') ?? e.textContent?.trim());
+
+  it('a fan finds predictions, alerts, settings and log out in it, and never match control', async () => {
+    as('fan');
     renderAt('/nowhere');
+    expect(account().textContent).toContain('Priya');
     expect(account().getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(account());
     expect(account().getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe('/signup?next=%2Fnowhere');
+    expect(items()).toEqual(['Your predictions', 'Wicket alerts', 'Settings', 'Log out']);
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull(); // closed behind them
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull(); // closed behind them
   });
 
-  it('a fan finds predictions, settings and log out, and never match control', async () => {
-    useAuth.getState().setSession('tok', aUser);
+  it('an admin finds match control there, and nowhere else', async () => {
+    as('admin');
     renderAt('/nowhere');
-    expect(account().textContent).toContain('Priya');
-    await userEvent.click(account());
-    expect(screen.getByRole('link', { name: 'Your predictions' }).getAttribute('href')).toBe('/me');
     expect(screen.queryByRole('link', { name: 'Match control' })).toBeNull();
+    await userEvent.click(account());
+    expect(items()).toEqual(['Your predictions', 'Wicket alerts', 'Settings', 'Match control', 'Log out']);
+    expect(screen.getByRole('link', { name: 'Match control' }).getAttribute('href')).toBe('/admin');
+  });
+
+  it('is gone with the account when the fan logs out', async () => {
+    as('admin');
+    renderAt('/nowhere');
+    await userEvent.click(account());
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
     expect(useAuth.getState().token).toBeNull();
-  });
-
-  it('an admin has match control in the bar, and in the menu for a phone', async () => {
-    useAuth.getState().setSession('tok', { ...aUser, role: 'admin' });
-    renderAt('/nowhere');
-    expect(screen.getAllByRole('link', { name: 'Match control' })).toHaveLength(1);
-    await userEvent.click(account());
-    expect(screen.getAllByRole('link', { name: 'Match control' })).toHaveLength(2);
+    expect(document.querySelector('.menu')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Account/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Log in' })).toBeTruthy();
   });
 
   it('closes with Esc, which gives the focus back, and with a press beside it', async () => {
+    as('fan');
     renderAt('/nowhere');
     await userEvent.click(account());
     await userEvent.tab();
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+    expect(document.querySelector('.menu')).toBeNull();
     expect(document.activeElement).toBe(account());
     await userEvent.click(account());
     await userEvent.click(screen.getByRole('main'));
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull());
+    await waitFor(() => expect(document.querySelector('.menu')).toBeNull());
   });
 });
 
