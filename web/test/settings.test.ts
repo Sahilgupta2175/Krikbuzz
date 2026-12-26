@@ -10,11 +10,12 @@ beforeEach(() => {
   Object.assign(device, { dark: false, calm: false });
   document.head.innerHTML = '<meta name="theme-color" content="">';
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('dark') ? device.dark : device.calm, addEventListener: () => {} }));
-  useSettings.setState({ theme: 'device', motion: 'normal', celebrations: true, spoken: 'key' });
+  useSettings.setState({ theme: 'light', motion: 'normal', celebrations: true, spoken: 'key' });
+  localStorage.clear(); // a first visit
 });
 
 describe('appearance and movement', () => {
-  it('follow the device until the fan chooses', () => {
+  it('start as the device is, until the fan chooses', () => {
     Object.assign(device, { dark: true, calm: true });
     start();
     expect(html.dataset.theme).toBe('dark');
@@ -30,6 +31,14 @@ describe('appearance and movement', () => {
     html.dataset.theme = '';
     start();
     expect(html.dataset.theme).toBe('light');
+  });
+
+  it('"like my device", a choice of the first version, is read as the device is now', () => {
+    localStorage.setItem('krikbuzz:v1:settings', JSON.stringify({ state: { theme: 'device', motion: 'less' }, version: 0 }));
+    device.dark = true;
+    start();
+    expect(html.dataset.theme).toBe('dark');
+    expect(lessMovement()).toBe(true);
   });
 
   it('a damaged or missing entry means the defaults', () => {

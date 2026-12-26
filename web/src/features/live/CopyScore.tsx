@@ -34,7 +34,7 @@ export function CopyScore({ current, matchId }: { current: Current; matchId: str
 
   return (
     <>
-      <button type="button" className="btn bare round" aria-label="Copy score" title="Copy score" onClick={() => void copy()}>
+      <button type="button" className="tool" aria-label="Copy score" title="Copy score" onClick={() => void copy()}>
         <Icon name={copied ? 'tick' : 'copy'} />
       </button>
       <span role="status" className="sr-only">

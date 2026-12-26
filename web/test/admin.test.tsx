@@ -36,7 +36,8 @@ const log = () => screen.getByRole('log', { name: 'Action log' });
 describe('match control', () => {
   it('shows the health of the server and what each match is doing', async () => {
     const { container } = open();
-    expect((await screen.findByText('All systems working')).closest('p')?.textContent).toBe('All systems working. Up for 2 hours, 3 fans connected, version abc123.');
+    expect((await screen.findByText('All systems working')).closest('[role=status]')?.textContent).toBe('All systems working. Up for 2 hours. 3 fans connected.');
+    expect(document.body.textContent).not.toContain('abc123'); // the version stays in GET /api/status
     await controls();
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => r.textContent);
     expect(rows[0]).toContain('Running, ball 2s ago');

@@ -68,10 +68,18 @@ function Desk() {
 
   return (
     <>
-      <p role="status" className="mt-2 soft tabular-nums">
+      <p role="status" className="num mt-3 flex flex-wrap content-start items-center gap-x-5 gap-y-1 max-md:min-h-13">
         {s ? (
           <>
-            <strong className={s.db ? '' : 'text-err'}>{s.db ? 'All systems working' : 'Database not answering'}</strong>. Up for {upFor(s.uptime_s)}, {plural(s.ws_clients, 'fan')} connected, version {s.version}.
+            <strong className={`status ${s.db ? '[&>i]:bg-ok' : 'text-err [&>i]:bg-err'}`}>
+              <i aria-hidden="true" />
+              {s.db ? 'All systems working' : 'Database not answering'}
+            </strong>
+            <span className="sr-only">. </span>
+            <span className="soft">Up for {upFor(s.uptime_s)}</span>
+            <span className="sr-only">. </span>
+            <span className="soft">{plural(s.ws_clients, 'fan')} connected</span>
+            <span className="sr-only">.</span>
           </>
         ) : status.isError ? (
           <strong className="text-err">The server is not answering.</strong>

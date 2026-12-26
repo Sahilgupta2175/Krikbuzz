@@ -4,7 +4,6 @@ import { Banner } from '../../components/Banner';
 import { Destinations, type Destination } from '../../components/Destinations';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { OfflineBanner } from '../../components/OfflineBanner';
-import { Fineprint } from '../../components/Fineprint';
 import { Panel, Segments } from '../../components/Segments';
 import { TopBar } from '../../components/TopBar';
 import { formatClock } from '../../lib/format';
@@ -160,7 +159,7 @@ export function LiveView({ match }: { match: MatchDetail }) {
 
   return (
     <div className="match">
-      <TopBar className={onLive ? '' : 'only-nav'} actions={<CopyScore current={current} matchId={match.id} />}>
+      <TopBar className={onLive ? '' : 'only-nav'} actions={<><CopyScore current={current} matchId={match.id} /><WicketAlerts match={match} /></>}>
         <Destinations value={place} newInChat={place === 'chat' ? 0 : newInChat} onChange={go} />
       </TopBar>
       <CompactBar current={current} shown={!onLive || panelGone} onOpen={() => (onLive ? window.scrollTo(0, 0) : open('live'))} />
@@ -205,7 +204,6 @@ export function LiveView({ match }: { match: MatchDetail }) {
                       open('chat');
                     }}
                   />
-                  <WicketAlerts match={match} />
                 </div>
               ) : place === 'scorecard' ? (
                 <Scorecard match={match} current={current} compare={tab === 'compare'} onCompare={(on) => open(on ? 'compare' : 'scorecard')} onOpen={openOnLive} />
@@ -236,9 +234,9 @@ export function LiveView({ match }: { match: MatchDetail }) {
           )}
         </div>
         {onLive && (
-          <Fineprint>
+          <p className="small soft num px-1 pt-4">
             {current.matchName}, {current.inningsName ?? 'not started'}.<Freshness />
-          </Fineprint>
+          </p>
         )}
       </main>
       {sheet === 'matches' && <MatchesSheet current={match.id} onClose={closeSheet} />}

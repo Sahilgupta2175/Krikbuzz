@@ -5,7 +5,7 @@ import { useAuth } from '../src/stores/auth';
 import type { MatchDetail } from '../src/types/api';
 import { FakeSocket } from './helpers';
 import { goLive } from './live';
-import { aUser, apiError, detail, mockApi, renderAt } from './render';
+import { aUser, apiError, detail, mockApi, renderAt, summary } from './render';
 
 // A browser's push service, driven by the test
 let steps: string[];
@@ -61,9 +61,10 @@ beforeEach(() => {
   return () => Reflect.deleteProperty(navigator, 'serviceWorker');
 });
 
-async function open({ loggedIn = true, match = {} as Partial<MatchDetail> } = {}) {
+async function open({ loggedIn = true, match = {} as Partial<MatchDetail>, path = '/match/demo' } = {}) {
   if (loggedIn) useAuth.getState().setSession('tok', aUser);
   mockApi({
+    '/api/matches': () => ({ matches: [summary()] }),
     '/api/matches/demo': () => ({ match: detail(match) }),
     '/api/matches/demo/balls': () => ({ balls: [] }),
     '/api/matches/demo/summary': () => ({ summaries: [] }),
@@ -74,18 +75,26 @@ async function open({ loggedIn = true, match = {} as Partial<MatchDetail> } = {}
     },
     '/api/health': () => ({ status: 'ok' }),
   });
-  const page = renderAt('/match/demo');
-  await goLive();
+  const page = renderAt(path);
+  if (path !== '/') await goLive();
   return page;
 }
-const onButton = () => screen.queryByRole('button', { name: 'Alert me to wickets' });
-const offButton = () => screen.queryByRole('button', { name: 'Turn off' });
+const theSwitch = (on: boolean) => screen.queryByRole('switch', { name: 'Wicket alerts', checked: on });
+const onButton = () => theSwitch(false);
+const offButton = () => theSwitch(true);
 const switchOn = () => userEvent.click(onButton() as HTMLElement);
 
 describe('wicket alerts (B1)', () => {
   it('has no button where the browser cannot receive a push', async () => {
     await open();
     expect(onButton()).toBeNull();
+  });
+
+  it('tells an iPhone what to do first', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)');
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Wicket alerts' }));
+    expect(screen.getByText(/add Krikbuzz to your Home Screen first/)).toBeTruthy();
   });
 
   describe('in a browser that can', () => {
@@ -95,10 +104,11 @@ describe('wicket alerts (B1)', () => {
       await open();
       expect(steps).toEqual([]);
       await switchOn();
-      expect(await screen.findByText(/^Wicket alerts are on until \d\d:\d\d\.$/)).toBeTruthy();
+      expect(await screen.findByText(/^Wicket alerts are on until \d\d:\d\d, also with this page closed\.$/)).toBeTruthy();
       expect(steps).toEqual(['ask', 'subscribe {"userVisibleOnly":true,"applicationServerKey":"PUBLIC"}']);
       expect(sent).toEqual([{ match_id: 'demo', subscription: { endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: 'p', auth: 'a' } } }]);
       expect(onButton()).toBeNull();
+      expect(offButton()?.closest('header')).toBeTruthy(); // in the top bar, not below the overs
     });
 
     it('says that it is working on it: a browser that never had a push needs up to half a minute', async () => {
@@ -177,7 +187,15 @@ describe('wicket alerts (B1)', () => {
     it('sends a visitor to the login and back to this match', async () => {
       await open({ loggedIn: false });
       expect(onButton()).toBeNull();
-      expect(screen.getByRole('link', { name: 'Log in for wicket alerts' }).getAttribute('href')).toBe('/login?next=%2Fmatch%2Fdemo');
+      expect(screen.getByRole('link', { name: 'Wicket alerts, log in first' }).getAttribute('href')).toBe('/login?next=%2Fmatch%2Fdemo');
+    });
+
+    it('is in the top bar of the landing page too, for the match shown there', async () => {
+      await open({ path: '/' });
+      await waitFor(() => expect(onButton()).toBeTruthy());
+      await switchOn();
+      await waitFor(() => expect(offButton()).toBeTruthy());
+      expect(sent).toMatchObject([{ match_id: 'demo' }]);
     });
 
     it('is only offered while a match is being played', async () => {
