@@ -12,7 +12,7 @@
 
 > **The implementation plan is ready:** [2026-12-25-ui-redesign.md](superpowers/plans/2026-12-25-ui-redesign.md). Building it corrected ten details of this specification. They are listed there, and the plan is right where the two differ.
 
-> **Changed on 26 December 2026, after the owner had used the live site.** The top bar has as few buttons as possible: light or dark, and "Log in" for a guest or one menu for everyone logged in. Wicket alerts, settings and match control are in that menu. Settings has its own page. The line about the fictional league and the device theme are gone. The browser tab shows the ball. C1, C21, C23, C24, C35 and section 4.4 below say it as it is now; the pictures and the preview still show the version before.
+> **Changed on 26 December 2026, after the owner had used the live site.** The top bar has as few buttons as possible: light or dark, and "Log in" for a guest or one menu for everyone logged in. Wicket alerts, settings and match control are in that menu. "Share" replaces the copy icon and stands beside the score. Settings has its own page. The line about the fictional league and the device theme are gone. The browser tab shows the ball. C1, C21, C23, C24, C35 and section 4.4 below say it as it is now; the pictures and the preview still show the version before.
 
 ## How to read this document
 
@@ -217,7 +217,7 @@ This table is the promise that a new look loses nothing.
 | Innings report | Live, for the first overs of the next innings, and at the foot of that innings in Scorecard | Same |
 | Result of the last match, last match's overs | Scorecard segment "Kolkata, last match" while a new match has one innings | Same rules |
 | Since you left | A tinted card under the score panel | Same thresholds |
-| Copy score | Icon in the top bar | Same text |
+| Copy score | "Share" in the score panel, beside the overs | Same text. A phone opens its share menu, a computer copies |
 | Wicket alerts | A switch in the account menu, on every page | Same limits. They end when the fan logs out |
 | Scorecard: batting, extras, bowling, partnerships, fall of wickets | Scorecard | Each wicket names the partnership it ended |
 | Predict: question, counts, final choice | Predict, and a short version on Live | Adds three seconds to undo |
@@ -831,19 +831,19 @@ Brand, way home and account. Never competes with the score.
 | What it looks like | A bare line on the page. Everything to press in it is a pill or a circle on `card` with a border, so it is seen to be a button |
 | Position | Top of the landing page and of Live. From 1024 it splits: wordmark inside the side panel, sections and account at the top of the right side |
 | Screen space | 58 px high on a phone, 84 from 1024 |
-| Internal layout | Left: mark and wordmark. Right: copy score (in a match), light or dark, then "Log in" for a guest or the account button. A guest sees nothing else. The account button opens a menu: your predictions, wicket alerts, settings, match control (only for an admin), log out |
+| Internal layout | Left: mark and wordmark. Right: light or dark, then "Log in" for a guest or the account button. A guest sees nothing else. The account button opens a menu: your predictions, wicket alerts, settings, match control (only for an admin), log out |
 | Colours | `ink` on the page. The mark uses `accent` and `sec2` |
 | Type | Wordmark 22 px, 700, width 87. Links 16 px, 600 |
 | Alignment | Both ends on the gutters, items centred on one line |
 | Spacing and padding | 6 px between items on the right (4 below 360), each at least 44 px wide and high |
 | Visual priority | Low |
-| Interaction | Wordmark goes to the landing page. "Log in" goes to `/login` and returns. The account button opens the menu; Esc, a press beside it or a choice closes it. Wicket alerts are switched in the menu, which stays open: on is a filled bell, the switch to the right and "On until 21:40". The sun or moon shows what the next press brings. Copy puts the match in one sentence on the clipboard and the icon becomes a tick for 2 s |
+| Interaction | Wordmark goes to the landing page. "Log in" goes to `/login` and returns. The account button opens the menu; Esc, a press beside it or a choice closes it. Wicket alerts are switched in the menu, which stays open: on is a filled bell, the switch to the right and "On until 21:40". The sun or moon shows what the next press brings |
 | Appears and disappears | Scrolls away on a phone and is replaced by the compact bar. Always visible from 1024 |
 | Data loads | Nothing to load. The name comes from the stored session |
 | During live updates | Does not change with the match |
 | Across screen sizes | The name appears where the right side of the bar has 260 px; below that the button shows the first letter. It stays the button's name for a screen reader |
 | Movement | Hover fills with `tint`, a press moves it 1 px, 160 ms. Light to dark is one fade of the page, 280 ms; none with Less movement |
-| Loading, empty, error, success | **Loading:** the session is read before first paint, so "Log in" never flickers into a name. **Empty:** not applicable. **Error:** if the browser refuses to copy, a sheet opens with the text selected and "Copy this text". **Success:** the tick, spoken as "Score copied" |
+| Loading, empty, error, success | **Loading:** the session is read before first paint, so "Log in" never flickers into a name. **Empty, error, success:** not applicable |
 
 ### C2. Mobile navigation
 
@@ -906,7 +906,7 @@ The present. The largest, simplest and most truthful thing in the product.
 | Alignment | Everything left, status right |
 | Spacing and padding | 14 to 18 px at the edges of the phone panel, 28 px in the side panel |
 | Visual priority | **First on every screen** |
-| Interaction | The team name opens the matches sheet. The panel itself is not a control. The compact bar is, and leads back to Live |
+| Interaction | The team name opens the matches sheet. The panel itself is not a control. The compact bar is, and leads back to Live. **Share** (28 px to see, 44 to press, below the tail of the stroke in the score) gives the match in one line and its link: a touch device opens its own share menu, a mouse copies, and the button says "Copied" for 2 s. If the browser refuses both, a sheet offers the line to copy by hand |
 | Appears and disappears | Always on Live. On a phone, once its lower edge has passed the top, the compact bar takes over: score, overs, "Need 73 from 52", progress |
 | Data loads | With the match request; then from every ball. On a repeat visit the saved score is shown at once with its time |
 | During live updates | See section 17. Score, equation, bar and sentence change in the same frame. The panel never changes its height during play |
@@ -1664,7 +1664,7 @@ Address: `/match/:id`
 | Content hierarchy | Score panel; this over and who is in; runs each over; next prediction; report; every ball |
 | Component placement | See the measured column in section 9.3. "Since you left" comes first when it applies. From 1024 the score panel is at the left, from 1280 the prediction stands in an aside |
 | Alignment | One left edge for everything, figures at the right |
-| Navigation | Navigation bar, Live open. Top bar with copy and account |
+| Navigation | Navigation bar, Live open. Top bar with light or dark and account |
 | Primary action | Tap a bar to open an over |
 | Secondary actions | Predict; previous and next over; the other innings; ask, share, copy, key moments |
 | What is visible | Above the fold: score, equation, progress, this over, who is in, the bars. Below: one over in words, prediction, feed. Shown on request: the other innings, the over table, earlier balls |
