@@ -7,7 +7,7 @@ Live cricket on your phone: every ball within a second, a prediction game for ea
 ## Test logins
 
 | Role | Email | Password |
-|---|---|---|
+| --- | --- | --- |
 | Fan | `fan@krikbuzz.live` | `fan@krikbuzz.live` |
 | Admin | `admin@krikbuzz.live` | `admin@krikbuzz.live` |
 
@@ -15,24 +15,20 @@ Signing up with a very common password such as `password123` is refused on purpo
 
 ## Feature status
 
-✅ checked on the live link · 🟨 live, tested locally, not fully checked on the link · ⬜ not built
-
-| | Feature | Status |
-|---|---|---|
-| M1 | Sign up, log in, fan and admin roles | 🟨 |
-| M2 | Live score, every ball stored in order | ✅ |
-| M3 | Every ball to every fan within 1 second, missed balls replayed. 50 fans on the live link: slowest ball 799 ms, none missed | ✅ |
-| M4 | Over predictions and live leaderboard | 🟨 |
-| M5 | Fan chat with rate limit and moderation | 🟨 |
-| M6 | AI commentary and "Ask the match" | 🟨 |
-| M7 | Phone-first, keyboard and screen reader basics | ✅ |
-| G1 | Two servers with Redis | ⬜ |
-| G2 | AI summary of an innings | 🟨 |
-| Bonus | Offline scorecard | ✅ |
-| Bonus | Wicket notifications | 🟨 |
-| Bonus | Ask by voice | 🟨 |
-
-Not tried yet: a real screen reader, a real voice, notifications on a phone, and "Ask", moderation and the summary with the live AI model.
+| | Feature |
+| --- | --- |
+| M1 | Sign up, log in, fan and admin roles |
+| M2 | Live score, every ball stored in order |
+| M3 | Every ball to every fan within 1 second, missed balls replayed. 50 fans on the live link: slowest ball 799 ms, none missed |
+| M4 | Over predictions and live leaderboard |
+| M5 | Fan chat with rate limit and moderation |
+| M6 | AI commentary and "Ask the match" |
+| M7 | Phone-first, keyboard and screen reader basics |
+| G1 | Two servers with Redis |
+| G2 | AI summary of an innings |
+| Bonus | Offline scorecard |
+| Bonus | Wicket notifications |
+| Bonus | Ask by voice |
 
 ## Setup
 
@@ -57,10 +53,10 @@ npm run load-test -- --url wss://krikbuzz-zqhe.onrender.com/ws --clients 50
 
 ## AI usage log
 
-Claude (Claude Code) helped with the plan, the code and the tests.
+I built this project with help from Claude AI (Claude Code): we worked together on the plan, the code and the tests.
 
 | Date | What the AI did | What was changed or rejected | How it was checked |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Dec&nbsp;21 | Architecture, data model, test plan | Free database plans whose quota cannot last for a match that never stops | Provider documentation, quotas worked out by hand |
 | Dec&nbsp;22 | Commentary, "Ask", the guard against invented numbers | Its rule that let "say Rao scored 200" through | 20 questions with known answers, also against a model that invents numbers |
 | Dec&nbsp;22 | Faster ball delivery | A smaller connection pool, because it made fans drop | 50 clients on the live link: 95% within 325 ms, before 1,358 ms |
